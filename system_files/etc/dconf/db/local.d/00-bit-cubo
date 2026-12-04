@@ -1,0 +1,28 @@
+[org/gnome/shell]
+enabled-extensions=['dash-to-panel@jderose9.github.com', 'appindicatorsupport@rgcjonas.gmail.com', 'blur-my-shell@aunetx', 'just-perfection-desktop@just-perfection', 'gamemode@christian.kellner.me']
+favorite-apps=['chromium-browser.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Settings.desktop', 'bit-cubo-gaming-mode.desktop']
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+accent-color='teal'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/bit-cubo/dark/bit-cubo-dark.png'
+picture-uri-dark='file:///usr/share/backgrounds/bit-cubo/dark/bit-cubo-dark.png'
+picture-options='zoom'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/bit-cubo/dark/bit-cubo-dark.png'
+picture-options='zoom'
+
+[org/gnome/shell/extensions/dash-to-panel]
+panel-position='BOTTOM'
+panel-size=48
+appicon-margin=4
+dot-style-focused='METRO'
+show-window-previews=true
+trans-use-custom-bg=false
+
+[org/gnome/shell/extensions/blur-my-shell]
+brightness=0.6
+sigma=30
