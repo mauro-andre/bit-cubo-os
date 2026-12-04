@@ -34,3 +34,28 @@ dnf5 clean all
 rm -rf /var/lib/dnf/repos /var/cache/dnf /var/log/dnf5.log*
 ### bootc lint: /usr/etc e /run nao devem ir na imagem
 rm -rf /usr/etc /run/dnf
+
+### POLISH: Plymouth Bit Cubo (splash de boot)
+cp -f /usr/share/pixmaps/bit-cubo-white.png /usr/share/plymouth/themes/bit-cubo/logo.png
+mkdir -p /etc/plymouth
+printf '[Daemon]\nTheme=bit-cubo\n' > /etc/plymouth/plymouthd.conf
+plymouth-set-default-theme bit-cubo || true
+
+### POLISH: GRUB Bit Cubo (tema + distributor)
+cp -f /usr/share/backgrounds/bit-cubo/dark/bit-cubo-dark.png /usr/share/grub/themes/bit-cubo/background.png
+mkdir -p /etc/default
+cat > /etc/default/grub <<'EOF'
+GRUB_DISTRIBUTOR="Bit Cubo OS"
+GRUB_THEME=/usr/share/grub/themes/bit-cubo/theme.txt
+GRUB_TIMEOUT=5
+GRUB_TIMEOUT_STYLE=menu
+GRUB_CMDLINE_LINUX="rhgb quiet"
+EOF
+
+### POLISH: release files com a marca
+printf 'Bit Cubo OS release %s (Based on Fedora)\n' "$(. /etc/os-release; echo "$VERSION_ID")" > /etc/fedora-release
+cp -f /etc/fedora-release /usr/lib/fedora-release 2>/dev/null || true
+
+### initramfs com o tema Plymouth
+KERNEL=$(ls /usr/lib/modules | head -1)
+dracut --force --no-hostonly "/usr/lib/modules/${KERNEL}/initramfs.img" "${KERNEL}"

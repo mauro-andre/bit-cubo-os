@@ -1,0 +1,25 @@
+# Bit Cubo OS GRUB theme
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#060c11"
+
++ boot_menu {
+  left = 25%
+  width = 50%
+  top = 30%
+  height = 40%
+  item_color = "#d7e3ec"
+  selected_item_color = "#1ecdbc"
+  item_height = 32
+  item_padding = 8
+  item_spacing = 8
+}
+
++ label {
+  top = 78%
+  left = 0
+  width = 100%
+  align = "center"
+  text = "Bit Cubo OS"
+  color = "#8fa6b8"
+}

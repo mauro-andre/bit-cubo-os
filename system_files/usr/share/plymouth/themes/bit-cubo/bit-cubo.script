@@ -1,0 +1,43 @@
+// Bit Cubo OS boot splash: logo central + barra de progresso nas cores da marca
+Window.SetBackgroundTopColor(0.024, 0.047, 0.067);
+Window.SetBackgroundBottomColor(0.016, 0.027, 0.043);
+
+logo = Image("logo.png");
+scale = Math.Min(Window.GetWidth() / 4 / logo.GetWidth(), Window.GetHeight() / 4 / logo.GetHeight());
+logo = logo.Scale(scale, scale);
+logo_sprite = Sprite();
+logo_sprite.SetImage(logo);
+logo_sprite.SetX(Window.GetWidth() / 2 - logo.GetWidth() / 2);
+logo_sprite.SetY(Window.GetHeight() / 2 - logo.GetHeight() / 2 - 40);
+
+bar_w = Window.GetWidth() / 3;
+bar_h = 4;
+bar_x = Window.GetWidth() / 2 - bar_w / 2;
+bar_y = Window.GetHeight() / 2 + logo.GetHeight() / 2 + 10;
+
+bg_bar = Image.Text("█", 0.10, 0.20, 0.26);
+bg_bar = bg_bar.Scale(bar_w, bar_h);
+bg_sprite = Sprite();
+bg_sprite.SetImage(bg_bar);
+bg_sprite.SetX(bar_x);
+bg_sprite.SetY(bar_y);
+
+fg_sprite = Sprite();
+fg_sprite.SetX(bar_x);
+fg_sprite.SetY(bar_y);
+
+fun progress_callback(duration, progress) {
+    fg = Image.Text("█", 0.118, 0.804, 0.741);
+    fg = fg.Scale(Math.Max(1, bar_w * progress), bar_h);
+    fg_sprite.SetImage(fg);
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+fun message_callback(text) {
+    msg = Image.Text(text, 0.843, 0.890, 0.925);
+    msg_sprite = Sprite();
+    msg_sprite.SetImage(msg);
+    msg_sprite.SetX(Window.GetWidth() / 2 - msg.GetWidth() / 2);
+    msg_sprite.SetY(bar_y + 20);
+}
+Plymouth.SetMessageFunction(message_callback);
