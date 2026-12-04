@@ -21,10 +21,11 @@ dnf5 remove -y firefox firefox-langpacks
 ### GNOME system-wide config (tema/wallpaper/extensoes/atalho Gaming Mode)
 dconf update
 
-### Branding Bit Cubo (ID permanece fedora)
+### Branding Bit Cubo (ID=fedora p/ bootc-image-builder reconhecer a distro)
 sed -i \
     -e 's/^NAME=.*/NAME="Bit Cubo OS"/' \
     -e 's/^PRETTY_NAME=.*/PRETTY_NAME="Bit Cubo OS"/' \
+    -e 's/^ID=.*/ID=fedora/' \
     /usr/lib/os-release
 printf 'VARIANT_ID=bit-cubo\nDEFAULT_HOSTNAME=bit-cubo\nLOGO=bit-cubo\nHOME_URL=https://github.com/mauro-andre/bit-cubo-os\n' >> /usr/lib/os-release
 
