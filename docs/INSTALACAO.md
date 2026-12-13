@@ -73,6 +73,17 @@ Só se quiser do zero (apaga o disco):
    ```
 3. Reboot, criar usuário no primeiro boot.
 
+### Sem ISO própria (plano B)
+
+Qualquer live USB de Fedora atomic (ex.: Kinoite/Silverblue live) serve: bootou o live,
+instala direto do registry, sem precisar da nossa ISO:
+
+```bash
+sudo bootc install-to-disk --source-imgref ghcr.io/mauro-andre/bit-cubo-os:latest /dev/nvme0n1
+```
+
+(O live testa o hardware; a instalação puxa a imagem Bit Cubo do GHCR.)
+
 ## Assinatura (cosign)
 
 A imagem é assinada. A chave pública está em `cosign.pub` no repo.
