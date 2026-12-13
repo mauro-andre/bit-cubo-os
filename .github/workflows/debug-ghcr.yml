@@ -1,0 +1,26 @@
+---
+name: Debug GHCR token
+on:
+  workflow_dispatch:
+
+jobs:
+  debug:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: GHCR token scopes granted to GITHUB_TOKEN
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          RESP=$(curl -s -u "x:${GH_TOKEN}" \
+            "https://ghcr.io/token?scope=repository:mauro-andre/bit-cubo-os:push,pull&service=ghcr.io")
+          echo "$RESP" | jq -r '.token' | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | jq '.access' || true
+      - name: Repo workflow permissions setting
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -s -H "Authorization: Bearer ${GH_TOKEN}" \
+            https://api.github.com/repos/mauro-andre/bit-cubo-os/actions/permissions/workflow | jq .
