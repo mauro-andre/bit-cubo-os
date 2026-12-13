@@ -12,7 +12,8 @@ description = "Atualizações do sistema: badge de staged na bar + panel (verifi
 icon = "refresh"
 tags = ["bar", "panel", "system", "updates"]
 
-# Badge na bar: visível só quando há update staged pedindo reboot
+# Widget na zona da tray: sempre visível, glyph de estado (em dia / update),
+# click abre o panel de gestão
 [[widget]]
 id = "updates"
 entry = "widget.luau"

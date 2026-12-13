@@ -41,11 +41,11 @@ minimize_glyph_hover = "#252740FF"
 [appearance.blur]
 radius = 3
 
-# Barra de título nas janelas: cara de app (fechar/maximizar/minimizar).
-# "forced": SSD da marca em TODAS as janelas. Com "on" o preferência do cliente
-# vence — e o CSD do Chromium no Wayland não tem botão de minimizar.
+# Barra de título: "negotiated" = quem tem decoração própria (GTK/libadwaita,
+# Zed, Tauri…) usa a barra DELE — uma barra só. Quem não tem CSD nem preferência
+# fica sem barra, exceto pelas rules abaixo (kitty/Chromium ganham SSD da marca).
 [appearance.title_bar]
-mode = "forced"
+mode = "negotiated"
 height = 28
 title_align = "center"
 button_position = "right"
@@ -167,11 +167,22 @@ drop_zones = true
 top = "maximize"
 
 # ── Window rules ─────────────────────────────────────────────────────────────
+# kitty não tem CSD: SSD da marca com fechar/maximizar/minimizar.
+[[window_rule]]
+match.app_id = "^kitty$"
+title_bar = "on"
+
+# Chromium (browser e PWAs): CSD dele no Wayland não tem minimize → SSD forced
+# da marca, uma barra só com fechar/maximizar/minimizar.
+[[window_rule]]
+match.app_id = "^chromium"
+title_bar = "forced"
+
 # PWAs: respeitam o modo de layout do workspace (flutuante no stacking, tiled
 # nos modos tiling). O tamanho inicial só vale quando flutuam.
 [[window_rule]]
 match.app_id = "^chrome-.+-Default$"
-title_bar = "on"
+title_bar = "forced"
 default_floating_size_px = { width = 1200, height = 800 }
 
 # Blur geral (estética quiet/glass do Noctalia)

@@ -27,25 +27,36 @@ local function refresh()
 end
 
 function render()
-	if snapshot.staged ~= true then
-		barWidget.setVisible(false)
-		return
-	end
+	-- Sempre visível na zona da tray: glyph de estado, click abre o panel.
 	barWidget.setVisible(true)
-	barWidget.render(ui.row({
-		gap = 6,
-		align = "center",
-		paddingH = 8,
-		radius = 8,
-		fill = "primary/0.30",
-		tooltip = "Update pronto: " .. tostring(snapshot.stagedVersion or "?") .. " · click pra gerenciar",
-		onClick = function()
-			noctalia.togglePanel("bitcubo/system:panel")
-		end,
-	}, {
-		ui.glyph({ name = "refresh", size = 14, color = "primary" }),
-		ui.label({ text = "update", fontSize = 12, color = "primary" }),
-	}))
+	if snapshot.staged == true then
+		barWidget.render(ui.row({
+			gap = 6,
+			align = "center",
+			paddingH = 8,
+			radius = 8,
+			fill = "primary/0.30",
+			tooltip = "Update pronto: " .. tostring(snapshot.stagedVersion or "?") .. " · click pra gerenciar",
+			onClick = function()
+				noctalia.togglePanel("bitcubo/system:panel")
+			end,
+		}, {
+			ui.glyph({ name = "refresh", size = 14, color = "primary" }),
+			ui.label({ text = "update", fontSize = 12, color = "primary" }),
+		}))
+	else
+		barWidget.render(ui.row({
+			align = "center",
+			paddingH = 6,
+			radius = 8,
+			tooltip = "Sistema em dia · click pra gerenciar atualizações",
+			onClick = function()
+				noctalia.togglePanel("bitcubo/system:panel")
+			end,
+		}, {
+			ui.glyph({ name = "shield-check", size = 14, color = "on_surface_variant" }),
+		}))
+	end
 end
 
 noctalia.state.watch("bitcubo-system", function(value)
