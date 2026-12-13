@@ -5,10 +5,12 @@ A feature definidora: **PWA de primeira classe** — qualquer site vira um app i
 (launcher, taskbar, janela própria, notificações), coexistindo com apps nativos (Flatpak)
 e um browser normal.
 
-**v0.1.0** — desktop Umbriel (Stacking/flutuante) + Noctalia (quiet by design, palette da
-casa) + Luciole + Greeter + Chromium, com o plugin **`bitcubo/pwa`** baked na imagem:
-PWAs na busca global do launcher e no provider `/pwa`, taskbar nativo com pins e
-minimizados, janelas de app flutuantes com foco single-instance.
+**v0.2.1** — identidade Bit Cubo completa (light **e** dark, greeter/Plymouth/cursores
+da marca), modos de layout do Umbriel com o companion oficial + OSD, minimize com
+rastro em todos os apps, plugin **`bitcubo/pwa`** baked: PWAs na busca global e no
+provider `/pwa`, taskbar nativo com pins/minimizados, janelas de app com foco
+single-instance. **v0.3.0** — apps da casa (Bazaar, Mission Center, OnlyOffice,
+bucket-drive, Zed, Satty, calculadora) + **uupd** com panel de atualizações.
 Validado em VM (screenshots em `output/shots/`, fluxo em `docs/DEV.md`).
 
 - **Base:** Fedora bootc 45 (OCI, imutável, updates OTA + rollback)

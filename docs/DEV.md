@@ -99,6 +99,25 @@ Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
     sobrescreveria a palette da marca. `[shell] setup_wizard_enabled = false`
     no system config: o first-run da casa já vem todo baked.
 
+## Apps e atualizações (v0.3.0)
+
+- Suíte enxuta por decisão do mauro: RPM `gnome-calculator` (+ `fwupd` como
+  encanamento do uupd). Flatpaks no first-boot (`bit-cubo-apps.service`, oneshot
+  idempotente com marker em `/var/lib/bit-cubo-apps-done`; falhou sem rede →
+  tenta no próximo boot; rebase-safe): **Bazaar** (store), **Mission Center**
+  (monitor), **OnlyOffice**, **bucket-drive** (remote OCI próprio do mauro no
+  GHCR), **Zed** (editor dev feel Monaco), **Satty** (screenshot GTK4).
+- Screenshot: `Super+Shift+S` = `screenshot-annotate.sh` → `grim -g "$(slurp)" - |
+  flatpak run com.gabm.satty -f -` (sem Satty instalado cai no screenshot-region
+  do Noctalia). Tela cheia segue `Super+Shift+F` do Noctalia.
+- **uupd** (COPR ublue-os/packages, repo fedora-45 baked no build): timer de
+  update automático bootc+flatpak, checks de hardware, notify de staged,
+  polkit wheel. Override da casa em `/etc/uupd/config.json`.
+- **Plugin `bitcubo/system`**: widget badge (só com staged) + panel de gestão
+  (verificar/atualizar/reiniciar). Motor é o uupd; o plugin é só a cara da casa.
+  Plugins da comunidade (system-updater/dnf-updater) não suportam bootc — por
+  isso a integração própria, sem reinventar o motor.
+
 ## Credenciais
 
 - `.env` (gitignored): `GITHUB_USERNAME`, `GITHUB_TOKEN` (PAT: repo, workflow, write:packages).

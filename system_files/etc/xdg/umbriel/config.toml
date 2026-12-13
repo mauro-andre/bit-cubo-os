@@ -84,7 +84,7 @@ down = "overview_spread"
 "Mod+Alt+K" = { action = "layout-master-count-increase", repeat = false }
 "Mod+Escape" = "session-quit"
 "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
-"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Mod+Shift+S" = { action = "spawn /usr/libexec/bit-cubo/screenshot-annotate.sh", repeat = false }
 "Mod+Shift+F" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
 
 # Mídia/volume/brilho via Noctalia (OSD do shell)

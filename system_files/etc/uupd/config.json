@@ -1,0 +1,31 @@
+{
+    "checks": {
+        "hardware": {
+            "enable": true,
+            "bat-min-percent": 20,
+            "cpu-max-percent": 50,
+            "mem-max-percent": 90,
+            "net-max-bytes": 700000
+        }
+    },
+    "modules": {
+        "brew": {
+            "disable": true
+        },
+        "distrobox": {
+            "disable": true
+        },
+        "flatpak": {
+            "disable": false
+        },
+        "fwupd": {
+            "disable": false,
+            "binary-path": "/usr/bin/fwupdmgr"
+        },
+        "system": {
+            "disable": false,
+            "notify-staged": true,
+            "notify-staged-interval-hours": 6
+        }
+    }
+}

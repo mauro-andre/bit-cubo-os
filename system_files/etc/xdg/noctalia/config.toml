@@ -64,7 +64,7 @@ reserve_space = true
 
 start = ["launcher", "workspaces", "noctalia/umbriel-companion:bar", "taskbar"]
 center = ["clock"]
-end = ["tray", "notifications", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]
+end = ["bitcubo/system:updates", "tray", "notifications", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]
 
 # Launcher com o cubo da marca (colorizado segue o tema: claro no dark, navy no light)
 [widget.launcher]
@@ -118,5 +118,5 @@ location = "/usr/share/bit-cubo/plugins"
 enabled = true
 
 [plugins]
-enabled = ["bitcubo/pwa", "noctalia/umbriel-companion"]
+enabled = ["bitcubo/pwa", "noctalia/umbriel-companion", "bitcubo/system"]
 auto_update = "official"

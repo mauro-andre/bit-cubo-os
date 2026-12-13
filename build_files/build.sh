@@ -29,6 +29,7 @@ dnf5 install -y \
   google-noto-sans-sinhala-fonts google-noto-sans-myanmar-fonts google-noto-sans-khmer-fonts \
   google-noto-sans-lao-fonts google-noto-sans-georgian-fonts google-noto-sans-armenian-fonts \
   google-noto-sans-ethiopic-fonts jetbrains-mono-fonts \
+  gnome-calculator fwupd \
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
   gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp \
   accountsservice git-core tmux \
@@ -66,6 +67,12 @@ systemctl enable greetd.service
 mkdir -p /etc/flatpak/remotes.d
 curl -sL https://flathub.org/repo/flathub.flatpakrepo -o /etc/flatpak/remotes.d/flathub.flatpakrepo
 
+### uupd (ublue-os): motor de update bootc+flatpak+fwupd(notify), timer + polkit
+curl -sL https://copr.fedorainfracloud.org/coprs/ublue-os/packages/repo/fedora-45/ublue-os-packages-fedora-45.repo \
+  -o /etc/yum.repos.d/ublue-os-packages.repo
+dnf5 install -y uupd
+systemctl enable uupd.timer
+
 ### Serviços do sistema
 systemctl enable NetworkManager.service
 systemctl enable bluetooth.service
@@ -73,6 +80,7 @@ systemctl enable upower.service
 systemctl enable power-profiles-daemon.service
 systemctl enable accounts-daemon.service
 systemctl enable qemu-guest-agent.service
+systemctl enable bit-cubo-apps.service
 
 ### Identidade Bit Cubo (temas oficiais de bit-cubo-kde, convertidos pro stack)
 # Pastas teal no Papirus (script vendored do bit-cubo-kde, MIT)
