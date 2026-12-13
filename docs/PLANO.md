@@ -352,7 +352,12 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
 - [x] PWA lança como **janela flutuante própria** (sem chrome de browser, title bar de app).
 - [x] PWA aparece no **taskbar** com ícone; click/Enter foca; notificações chegam (toast dark).
 - [x] Greeter Noctalia com sessão Umbriel pinada; login destranca keyring (gnome-keyring-pam).
-- [x] VM de teste rootless na máquina de dev (scripts/), screenshots + crítica visual.
+- [x] Identidade Bit Cubo completa (bit-cubo-kde convertido): greeter da marca (wallpaper
+      com cubo no rodapé, palette teal, cursor BitCubo), Plymouth da marca, Papirus teal.
+- [x] **Light e dark** de ponta a ponta: palette BitCubo com as duas variantes, wallpapers
+      por modo, GTK/Qt/Umbriel seguem via templates + hook; round-trip validado em VM.
+- [x] VM de teste no **libvirt/virt-manager** (SPICE + vdagent): console gráfico pro usuário,
+      automação via virsh; screenshots + crítica visual nos dois modos.
 - [x] Máquina de dev (Bazzite/Ryzen) **intacta** — nenhum rebase/install executado nela.
 - [ ] Live USB boota no **laptop alvo** Meteor Lake (GPU Arc + Wi-Fi) — ISO anaconda upstream
       com bug (blob); plano B: live Fedora atomic + `bootc install-to-disk --source-imgref`.
