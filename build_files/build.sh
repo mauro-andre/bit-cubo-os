@@ -24,7 +24,8 @@ dnf5 install -y \
   google-noto-sans-fonts google-noto-emoji-fonts jetbrains-mono-fonts \
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
   gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp \
-  accountsservice git-core tmux
+  accountsservice git-core tmux \
+  papirus-icon-theme plymouth plymouth-scripts spice-vdagent qemu-guest-agent
 
 # Terra fora da imagem final (override em /etc vence o vendor em /usr/share/dnf5/repos.d)
 mkdir -p /etc/yum.repos.d
@@ -61,3 +62,21 @@ systemctl enable bluetooth.service
 systemctl enable upower.service
 systemctl enable power-profiles-daemon.service
 systemctl enable accounts-daemon.service
+systemctl enable qemu-guest-agent.service
+
+### Identidade Bit Cubo (temas oficiais de bit-cubo-kde, convertidos pro stack)
+# Pastas teal no Papirus (script vendored do bit-cubo-kde, MIT)
+bash /ctx/papirus-folders -C teal -t Papirus-Dark -o -u
+bash /ctx/papirus-folders -C teal -t Papirus-Light -o -u
+
+# Splash de boot da marca (plymouth) + initramfs regenerado (padrão do template)
+plymouth-set-default-theme bit-cubo
+KERNEL_VERSION="$(rpm -q --queryformat='%{VERSION}-%{RELEASE}.%{ARCH}' kernel-core)"
+DRACUT_NO_XATTR=1 dracut --no-hostonly --kver "$KERNEL_VERSION" --reproducible --add ostree \
+  -f "/usr/lib/modules/$KERNEL_VERSION/initramfs.img"
+chmod 0600 "/usr/lib/modules/$KERNEL_VERSION/initramfs.img"
+
+# Seed por usuário (palettes/include/GTK) habilitado pra todos os usuários
+mkdir -p /usr/lib/systemd/user/graphical-session-pre.target.wants
+ln -sf ../bit-cubo-seed.service \
+  /usr/lib/systemd/user/graphical-session-pre.target.wants/bit-cubo-seed.service

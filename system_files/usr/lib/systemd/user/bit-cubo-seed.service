@@ -1,0 +1,10 @@
+[Unit]
+Description=Bit Cubo user seed (palettes da casa, include do Umbriel, GTK defaults)
+Before=umbriel.service noctalia.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/bit-cubo/seed.sh
+
+[Install]
+WantedBy=graphical-session-pre.target

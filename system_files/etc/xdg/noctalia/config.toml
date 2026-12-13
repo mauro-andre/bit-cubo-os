@@ -22,25 +22,27 @@ show_icons = true
 track_usage = true
 sort_by_usage = true
 
-# ── Tema Bit Cubo: quiet by design, dark ─────────────────────────────────────
+# ── Tema Bit Cubo: palette oficial da casa (light+dark no mesmo arquivo) ─────
 [theme]
 mode = "dark"
-source = "builtin"
-builtin = "Noctalia"
+source = "custom"
+custom_palette = "BitCubo"
 
-# App-theming: GTK3/GTK4/Qt seguem a palette do shell (dialogs escuros)
+# App-theming: GTK3/GTK4/Qt + Umbriel seguem a palette (decorações dinâmicas)
 [theme.templates]
 enable_builtin_templates = true
-builtin_ids = ["gtk3", "gtk4", "qt"]
+builtin_ids = ["gtk3", "gtk4", "qt", "umbriel"]
 
-# ── Wallpaper da casa ────────────────────────────────────────────────────────
+# ── Wallpapers oficiais da marca (4K, light e dark) ──────────────────────────
 [wallpaper]
 enabled = true
 fill_mode = "crop"
-directory = "/usr/share/bit-cubo/wallpapers"
+directory = "/usr/share/bit-cubo/wallpapers/dark"
+directory_light = "/usr/share/bit-cubo/wallpapers/light"
+directory_dark = "/usr/share/bit-cubo/wallpapers/dark"
 
 [wallpaper.default]
-path = "/usr/share/bit-cubo/wallpapers/bit-cubo.png"
+path = "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark.png"
 
 # ── Bar ──────────────────────────────────────────────────────────────────────
 [bar.main]
@@ -60,10 +62,14 @@ start = ["launcher", "workspaces", "bitcubo/pwa:taskbar"]
 center = ["clock"]
 end = ["tray", "notifications", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]
 
-# Launcher com o cubo da casa
+# Launcher com o cubo da marca (colorizado segue o tema: claro no dark, navy no light)
 [widget.launcher]
-custom_image = "/usr/share/bit-cubo/assets/icon-branca.png"
-custom_image_colorize = false
+custom_image = "/usr/share/bit-cubo/assets/logo-white.png"
+custom_image_colorize = true
+
+# Hook: GTK (ícones Papirus dark/light + prefer-dark) segue o modo do shell
+[hooks]
+theme_mode_changed = "/usr/libexec/bit-cubo/mode-switch.sh"
 
 # ── Notificações / OSD / Lock: defaults do Noctalia (quiet) ─────────────────
 [notification]
