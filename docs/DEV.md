@@ -102,11 +102,13 @@ Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
 ## Apps e atualizações (v0.3.0)
 
 - Suíte enxuta por decisão do mauro: RPM `gnome-calculator` (+ `fwupd` como
-  encanamento do uupd). Flatpaks no first-boot (`bit-cubo-apps.service`, oneshot
-  idempotente com marker em `/var/lib/bit-cubo-apps-done`; falhou sem rede →
-  tenta no próximo boot; rebase-safe): **Bazaar** (store), **Mission Center**
-  (monitor), **OnlyOffice**, **bucket-drive** (remote OCI próprio do mauro no
-  GHCR), **Zed** (editor dev feel Monaco), **Satty** (screenshot GTK4).
+  encanamento do uupd). Flatpaks **--user** no first-boot de cada sessão
+  (`bit-cubo-apps.service` de usuário, graphical-session-pre; o flatpak precisa
+  do session bus, que não existe no boot system-wide): **Bazaar**, **Mission
+  Center**, **OnlyOffice** (`org.onlyoffice.desktopeditors`, minúsculo!),
+  **bucket-drive** (remote OCI próprio), **Zed**, **Satty** (bundle `.flatpak`
+  pinado do GitHub release — não está no Flathub). Sai 1 se algo faltou →
+  marker não criado → retry na próxima sessão. Rebase-safe.
 - Screenshot: `Super+Shift+S` = `screenshot-annotate.sh` → `grim -g "$(slurp)" - |
   flatpak run com.gabm.satty -f -` (sem Satty instalado cai no screenshot-region
   do Noctalia). Tela cheia segue `Super+Shift+F` do Noctalia.

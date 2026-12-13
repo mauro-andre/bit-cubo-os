@@ -80,7 +80,11 @@ systemctl enable upower.service
 systemctl enable power-profiles-daemon.service
 systemctl enable accounts-daemon.service
 systemctl enable qemu-guest-agent.service
-systemctl enable bit-cubo-apps.service
+
+# Oneshot de apps por usuário (flatpak --user precisa do session bus da sessão)
+mkdir -p /usr/lib/systemd/user/graphical-session-pre.target.wants
+ln -sf ../bit-cubo-apps.service \
+  /usr/lib/systemd/user/graphical-session-pre.target.wants/bit-cubo-apps.service
 
 ### Identidade Bit Cubo (temas oficiais de bit-cubo-kde, convertidos pro stack)
 # Pastas teal no Papirus (script vendored do bit-cubo-kde, MIT)

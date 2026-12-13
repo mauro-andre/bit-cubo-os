@@ -6,9 +6,9 @@
 local snapshot = { staged = false, version = "?" }
 
 local function refresh()
-	noctalia.runAsync({ "bootc", "status", "--json" }, function(result)
-		if type(result) == "table" and result.exitCode == 0 and type(result.out) == "string" then
-			local ok, doc = pcall(noctalia.json.decode, result.out)
+	noctalia.runAsync({ "pkexec", "bootc", "status", "--json" }, function(result)
+		if type(result) == "table" and result.exitCode == 0 and type(result.stdout) == "string" then
+			local ok, doc = pcall(noctalia.json.decode, result.stdout)
 			if ok and type(doc) == "table" and type(doc.status) == "table" then
 				local booted = doc.status.booted
 				local image = type(booted) == "table" and booted.image or nil
@@ -40,7 +40,7 @@ function render()
 		fill = "primary/0.30",
 		tooltip = "Update pronto: " .. tostring(snapshot.stagedVersion or "?") .. " · click pra gerenciar",
 		onClick = function()
-			noctalia.togglePanel("bitcubo/system:updates")
+			noctalia.togglePanel("bitcubo/system:panel")
 		end,
 	}, {
 		ui.glyph({ name = "refresh", size = 14, color = "primary" }),

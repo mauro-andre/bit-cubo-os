@@ -1,0 +1,15 @@
+// Bit Cubo OS — leitura de status bootc pelo shell (plugin bitcubo/system).
+// Só wheel ativo, só subcomandos de leitura: status e upgrade --check.
+// Update de verdade continua via uupd (regra polkit própria do pacote).
+polkit.addRule(function(action, subject) {
+  if (action.id == "org.freedesktop.policykit.exec" &&
+      subject.active && subject.isInGroup("wheel")) {
+    var program = action.lookup("program");
+    var cmdline = action.lookup("command_line") || "";
+    if (program == "/usr/bin/bootc" &&
+        (/^\/usr\/bin\/bootc status( --json)?$/.test(cmdline) ||
+         /^\/usr\/bin\/bootc upgrade --check$/.test(cmdline))) {
+      return polkit.Result.YES;
+    }
+  }
+});

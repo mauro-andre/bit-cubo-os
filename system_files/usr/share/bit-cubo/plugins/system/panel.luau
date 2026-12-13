@@ -8,9 +8,9 @@ local checkText = nil
 local busy = nil
 
 local function refresh()
-	noctalia.runAsync({ "bootc", "status", "--json" }, function(result)
-		if type(result) == "table" and result.exitCode == 0 and type(result.out) == "string" then
-			local ok, doc = pcall(noctalia.json.decode, result.out)
+	noctalia.runAsync({ "pkexec", "bootc", "status", "--json" }, function(result)
+		if type(result) == "table" and result.exitCode == 0 and type(result.stdout) == "string" then
+			local ok, doc = pcall(noctalia.json.decode, result.stdout)
 			if ok and type(doc) == "table" and type(doc.status) == "table" then
 				local booted = doc.status.booted
 				local image = type(booted) == "table" and booted.image or nil
@@ -43,9 +43,9 @@ local function onVerify()
 	busy = "Verificando…"
 	checkText = nil
 	render()
-	noctalia.runAsync({ "bootc", "upgrade", "--check" }, function(result)
+	noctalia.runAsync({ "pkexec", "bootc", "upgrade", "--check" }, function(result)
 		busy = nil
-		local out = type(result) == "table" and (result.out or result.err) or nil
+		local out = type(result) == "table" and (result.stdout or result.stderr) or nil
 		checkText = tail(out, 600) or "sem resposta do bootc"
 		render()
 	end)
@@ -57,7 +57,7 @@ local function onUpdate()
 	render()
 	noctalia.runAsync({ "pkexec", "uupd" }, function(result)
 		busy = nil
-		local out = type(result) == "table" and (result.out or result.err) or nil
+		local out = type(result) == "table" and (result.stdout or result.stderr) or nil
 		checkText = tail(out, 600)
 		refresh()
 	end)
@@ -159,6 +159,7 @@ function render()
 			onClick = onReboot,
 		}),
 	})
+	children[#children + 1] = ui.spacer({ flexGrow = 1 })
 	children[#children + 1] = ui.label({
 		text = "uupd cuida de bootc + flatpak · fwupd só notifica firmware",
 		fontSize = 10,

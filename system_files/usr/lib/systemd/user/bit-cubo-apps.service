@@ -1,0 +1,14 @@
+[Unit]
+Description=Bit Cubo OS — first-boot: Flatpaks da casa (Bazaar, Mission Center, OnlyOffice, Bucket Drive, Zed, Satty)
+After=graphical-session-pre.target
+PartOf=graphical-session-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/bit-cubo/apps-setup.sh
+ExecStartPost=/usr/bin/touch %h/.local/state/bit-cubo-apps-done
+RemainAfterExit=yes
+ConditionPathExists=!%h/.local/state/bit-cubo-apps-done
+
+[Install]
+WantedBy=graphical-session-pre.target

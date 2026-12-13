@@ -17,12 +17,12 @@ tags = ["bar", "panel", "system", "updates"]
 id = "updates"
 entry = "widget.luau"
 
-# Panel de gestão de atualizações
+# Panel de gestão de atualizações (id distinto do widget: entries são únicos)
 [[panel]]
-id = "updates"
+id = "panel"
 entry = "panel.luau"
 width = 380
-height = 520
+height = 420
 placement = "attached"
 position = "auto"
 open_near_click = true
