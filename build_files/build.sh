@@ -1,15 +1,61 @@
 #!/bin/bash
-
+# Bit Cubo OS — build da imagem (chamado pelo Containerfile, padrão image-template)
 set -ouex pipefail
 
-# Copy the contents of system_files/ of the git repo to /
+### Repositórios
+# Terra (Fyra Labs): empacotamento oficial de Umbriel/Luciole/noctalia-greeter no Fedora.
+# Habilitado só durante o build; desabilitado na imagem final (updates vêm via bootc).
+dnf5 -y install --nogpgcheck \
+  --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' \
+  --setopt='terra.gpgkey=https://repos.fyralabs.com/terra$releasever/key.asc' \
+  terra-release terra-gpg-keys
+
+### Pacotes
+# Desktop Bit Cubo: Umbriel (compositor) + Noctalia (shell) + Luciole (files) + Greeter (login)
+# Motor PWA: Chromium. Nativos: Flatpak. Terminal: kitty.
+dnf5 install -y \
+  umbriel xdg-desktop-portal-umbriel noctalia luciole noctalia-greeter \
+  greetd chromium flatpak kitty \
+  pipewire wireplumber pipewire-pulseaudio \
+  bluez upower power-profiles-daemon brightnessctl \
+  NetworkManager-wifi wpa_supplicant \
+  mesa-dri-drivers mesa-vulkan-drivers mesa-libEGL mesa-libGLES libglvnd-egl \
+  xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs \
+  google-noto-sans-fonts google-noto-emoji-fonts jetbrains-mono-fonts \
+  hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
+  gnome-keyring libnotify wl-clipboard grim slurp \
+  accountsservice git-core tmux
+
+# Terra fora da imagem final (override em /etc vence o vendor em /usr/share/dnf5/repos.d)
+mkdir -p /etc/yum.repos.d
+sed 's/^enabled=1/enabled=0/' /usr/share/dnf5/repos.d/terra.repo > /etc/yum.repos.d/terra.repo
+
+### Arquivos do sistema (configs, plugin PWA, assets)
+# Depois dos pacotes: nossas configs em /etc/xdg e /etc/greetd vencem as dos RPMs.
 cp -avf "/ctx/system_files"/. /
 
-### Install packages
-# Desktop Bit Cubo (Umbriel + Noctalia + Luciole + Greeter), motor PWA (Chromium)
-# e o plugin bitcubo/pwa entram aqui nas próximas iterações.
-# COPRs são habilitados durante o build e DESABILITADOS no final pra não
-# vazarem pra imagem final (padrão do template).
+### Sessão: Noctalia como serviço de usuário, iniciado pelo Umbriel
+# Unit oficial do pacote, com WantedBy=umbriel-session.target habilitado.
+# O symlink em umbriel-session.target.wants ativa pra TODOS os usuários
+# (inclusive usuários existentes no rebase), sem tocar em ~/.config.
+install -Dm644 /usr/share/noctalia/assets/noctalia.service /usr/lib/systemd/user/noctalia.service
+sed -i 's/^# WantedBy=umbriel-session.target/WantedBy=umbriel-session.target/' \
+  /usr/lib/systemd/user/noctalia.service
+mkdir -p /usr/lib/systemd/user/umbriel-session.target.wants
+ln -sf ../noctalia.service /usr/lib/systemd/user/umbriel-session.target.wants/noctalia.service
 
-### Services
-# (systemd user services do Noctalia/sessão entram com o desktop)
+### Greeter (receita oficial: noctalia-greeter-print-greetd-config)
+# /etc/greetd/config.toml vem do system_files (sessão Umbriel pinada).
+useradd -r -s /usr/bin/nologin -d /var/lib/noctalia-greeter greetd 2>/dev/null || true
+GREETER_USER=greetd noctalia-greeter-apply-appearance --setup-system || true
+systemctl enable greetd.service
+
+### Flatpak: Flathub system-wide
+flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+
+### Serviços do sistema
+systemctl enable NetworkManager.service
+systemctl enable bluetooth.service
+systemctl enable upower.service
+systemctl enable power-profiles-daemon.service
+systemctl enable accounts-daemon.service

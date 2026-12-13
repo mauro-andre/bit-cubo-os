@@ -1,0 +1,31 @@
+# Bit Cubo OS — plugin PWA-first (core, baked na imagem)
+# PWAs do Chromium como apps de primeira classe: launcher (busca global),
+# taskbar com ícones e foco de janelas. Registry via .desktop + Umbriel IPC.
+
+id = "bitcubo/pwa"
+name = "PWA"
+version = "0.1.0"
+plugin_api = 54
+author = "bitcubo"
+license = "Apache-2.0"
+description = "PWA-first: PWAs do Chromium no launcher, taskbar e foco de janelas"
+icon = "apps"
+tags = ["bar", "launcher", "service", "pwa"]
+
+# Ponte: registry de PWAs instalados (.desktop) + janelas rodando (compositor.subscribe)
+[[service]]
+id = "registry"
+entry = "service.luau"
+
+# PWAs na busca global do launcher (include_in_global_search) e via prefixo /pwa
+[[launcher_provider]]
+id = "apps"
+entry = "launcher.luau"
+prefix = "pwa"
+glyph = "apps"
+include_in_global_search = true
+
+# Taskbar: PWAs rodando na bar, ícone do app, click = focus
+[[widget]]
+id = "taskbar"
+entry = "taskbar.luau"

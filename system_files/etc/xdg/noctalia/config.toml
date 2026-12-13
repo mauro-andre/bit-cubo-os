@@ -1,0 +1,100 @@
+# Bit Cubo OS — Noctalia (shell)
+# Config system-wide: mesclada com ~/.config/noctalia do usuário (usuário vence).
+# Referência: example.toml do repo noctalia-dev/noctalia.
+
+[shell]
+# Apps lançados como serviços systemd (sobrevivem a restarts do shell)
+launch_apps_as_systemd_services = true
+# Noctalia como agente polkit (desktop sem outro agent)
+polkit_agent = true
+# Ícones vêm dos .desktop (PWAs incluídos)
+app_icon_source = "desktop"
+time_format = "{:%H:%M}"
+date_format = "%A, %x"
+
+[shell.panel]
+transparency_mode = "soft"
+launcher_placement = "floating"
+launcher_position = "center"
+
+[shell.launcher]
+layout = "full"
+default_view = "recent"
+show_icons = true
+track_usage = true
+sort_by_usage = true
+
+# ── Tema Bit Cubo: quiet by design, dark ─────────────────────────────────────
+[theme]
+mode = "dark"
+source = "builtin"
+builtin = "Noctalia"
+
+# ── Wallpaper da casa ────────────────────────────────────────────────────────
+[wallpaper]
+enabled = true
+fill_mode = "crop"
+directory = "/usr/share/bit-cubo/wallpapers"
+
+[wallpaper.default]
+path = "/usr/share/bit-cubo/wallpapers/bit-cubo.png"
+
+# ── Bar ──────────────────────────────────────────────────────────────────────
+[bar.main]
+position = "top"
+thickness = 36
+radius = 12
+margin_ends = 120
+margin_edge = 8
+padding = 12
+widget_spacing = 6
+background_opacity = 0.85
+compositor_blur = true
+shadow = true
+reserve_space = true
+
+start = ["launcher", "workspaces", "bitcubo/pwa:taskbar"]
+center = ["clock"]
+end = ["tray", "notifications", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]
+
+# Launcher com o cubo da casa
+[widget.launcher]
+custom_image = "/usr/share/bit-cubo/assets/icon-branca.png"
+custom_image_colorize = false
+
+# ── Notificações / OSD / Lock: defaults do Noctalia (quiet) ─────────────────
+[notification]
+enable_daemon = true
+show_app_name = true
+show_actions = true
+group_by_app = true
+
+[lockscreen]
+enabled = true
+blur_intensity = 0.5
+tint_intensity = 0.3
+
+# ── Plugins: PWA-first é core ────────────────────────────────────────────────
+# Fonte "bitcubo" = plugin baked na imagem (path source, read-only).
+# As fontes official/community seguem disponíveis pra o usuário instalar mais.
+[[plugins.source]]
+name = "official"
+kind = "git"
+location = "https://github.com/noctalia-dev/official-plugins"
+enabled = true
+
+[[plugins.source]]
+name = "community"
+kind = "git"
+location = "https://github.com/noctalia-dev/community-plugins"
+enabled = true
+
+[[plugins.source]]
+name = "bitcubo"
+kind = "path"
+location = "/usr/share/bit-cubo/plugins"
+enabled = true
+
+[plugins]
+enabled = ["bitcubo/pwa"]
+auto_update = "official"

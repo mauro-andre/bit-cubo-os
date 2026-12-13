@@ -1,0 +1,174 @@
+# Bit Cubo OS — Umbriel (compositor)
+# Config system-wide: vale pra todos os usuários; ~/.config/umbriel/config.toml
+# do usuário tem precedência (personalização nunca é sobrescrita).
+# Referência: https://docs.noctalia.dev/umbriel/configuration/
+
+[general]
+# Noctalia sobe como serviço systemd (noctalia.service → umbriel-session.target).
+xwayland = true
+
+# ── Aparência ────────────────────────────────────────────────────────────────
+[appearance.blur]
+radius = 3
+
+# Barra de título nas janelas: cara de app (fechar/maximizar/minimizar).
+[appearance.title_bar]
+mode = "on"
+height = 28
+title_align = "center"
+button_position = "right"
+buttons = ["minimize", "maximize", "close"]
+button_glyph = "hover"
+
+# ── Input ────────────────────────────────────────────────────────────────────
+[input.keyboard]
+numlock_toggle = true
+
+[input.touchpad]
+# Gestos de 4 dedos: overview (não-tiling, fluxo flutuante)
+[input.touchpad.gestures.four_finger]
+up = "overview"
+down = "overview_spread"
+
+# ── Keybinds ─────────────────────────────────────────────────────────────────
+# Definir esta tabela SUBSTITUI os binds built-in; tudo que importa está aqui.
+[keybinds]
+
+# Apps e sessão
+"Mod+Return" = { action = "spawn kitty", repeat = false }
+"Mod" = "spawn noctalia msg panel-toggle launcher"
+"Mod+Q" = { action = "window-close", repeat = false }
+"Mod+Escape" = "session-quit"
+"Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
+"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Mod+Shift+F" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
+
+# Mídia/volume/brilho via Noctalia (OSD do shell)
+"XF86AudioRaiseVolume" = { action = "spawn noctalia msg volume-up", allow_when_locked = true }
+"XF86AudioLowerVolume" = { action = "spawn noctalia msg volume-down", allow_when_locked = true }
+"XF86AudioMute" = { action = "spawn noctalia msg volume-mute", allow_when_locked = true, repeat = false }
+"XF86AudioPlay" = { action = "spawn noctalia msg media toggle", allow_when_locked = true, repeat = false }
+"XF86AudioNext" = { action = "spawn noctalia msg media next", allow_when_locked = true }
+"XF86AudioPrev" = { action = "spawn noctalia msg media previous", allow_when_locked = true }
+"XF86MonBrightnessUp" = { action = "spawn noctalia msg brightness-up", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down", allow_when_locked = true }
+
+# Foco (stacking: foco espacial entre janelas)
+"Mod+Left" = "window-focus-left"
+"Mod+Down" = "window-focus-down"
+"Mod+Up" = "window-focus-up"
+"Mod+Right" = "window-focus-right"
+"Mod+H" = "window-focus-left"
+"Mod+J" = "window-focus-down"
+"Mod+K" = "window-focus-up"
+"Mod+L" = "window-focus-right"
+"Mod+F1" = "window-focus-next"
+"Alt+Tab" = "window-focus-next"
+"Alt+Shift+Tab" = "window-focus-previous"
+
+# Estado da janela
+"Mod+T" = { action = "window-toggle-floating", repeat = false }
+"Mod+P" = { action = "window-toggle-pinned", repeat = false }
+"Mod+M" = { action = "window-toggle-maximize-to-edges", repeat = false }
+"Mod+F" = { action = "window-toggle-fullscreen", repeat = false }
+"Mod+Ctrl+F" = { action = "window-toggle-maximize", repeat = false }
+"Mod+O" = { action = "overview-toggle", repeat = false }
+"Mod+Shift+O" = { action = "overview-toggle spread", repeat = false }
+
+# Workspaces
+"Mod+1" = "workspace-switch --index 1"
+"Mod+2" = "workspace-switch --index 2"
+"Mod+3" = "workspace-switch --index 3"
+"Mod+4" = "workspace-switch --index 4"
+"Mod+5" = "workspace-switch --index 5"
+"Mod+6" = "workspace-switch --index 6"
+"Mod+7" = "workspace-switch --index 7"
+"Mod+8" = "workspace-switch --index 8"
+"Mod+9" = "workspace-switch --index 9"
+"Mod+Shift+1" = "window-move-to-workspace --index 1"
+"Mod+Shift+2" = "window-move-to-workspace --index 2"
+"Mod+Shift+3" = "window-move-to-workspace --index 3"
+"Mod+Shift+4" = "window-move-to-workspace --index 4"
+"Mod+Shift+5" = "window-move-to-workspace --index 5"
+"Mod+Shift+6" = "window-move-to-workspace --index 6"
+"Mod+Shift+7" = "window-move-to-workspace --index 7"
+"Mod+Shift+8" = "window-move-to-workspace --index 8"
+"Mod+Shift+9" = "window-move-to-workspace --index 9"
+"Mod+Ctrl+Page_Down" = "workspace-move-to-output-next"
+"Mod+Ctrl+Page_Up" = "workspace-move-to-output-previous"
+
+# Scratchpad
+"Mod+Shift+Space" = { action = "window-move-to-scratchpad", repeat = false }
+"Mod+Space" = "scratchpad-toggle"
+"Mod+Ctrl+Space" = { action = "window-restore-from-scratchpad", repeat = false }
+"Mod+Tab" = "scratchpad-focus-next"
+
+# ── Layout: STACKING (flutuante, não-tiling — decisão do projeto) ────────────
+[layout]
+mode = "stacking"
+gap = 8
+
+[layout.stacking]
+drop_zones = true
+
+[layout.stacking.drop_zone_actions]
+top = "maximize"
+
+# ── Window rules ─────────────────────────────────────────────────────────────
+# PWAs: janelas de app de primeira classe (chrome-<appid>-<profile>).
+[[window_rule]]
+match.app_id = "^chrome-.+-Default$"
+title_bar = "on"
+default_floating = true
+default_floating_size_px = { width = 1200, height = 800 }
+
+# Blur geral (estética quiet/glass do Noctalia)
+[[window_rule]]
+blur = true
+
+# Superfícies do próprio shell
+[[window_rule]]
+match.app_id = "^dev.noctalia.Noctalia$"
+default_floating = true
+default_floating_size_px = { width = 1020, height = 900 }
+
+[[window_rule]]
+match.app_id = "^dev.noctalia.UmbrielSharePicker$"
+default_floating = true
+default_floating_size_px = { width = 800, height = 600 }
+
+[[window_rule]]
+match.app_id = "^dev.noctalia.UmbrielShortcuts$"
+default_floating = true
+default_floating_size_px = { width = 940, height = 640 }
+
+# Picture-in-Picture flutuante no canto
+[[window_rule]]
+match.title = "^(Picture-in-Picture|Picture in picture)$"
+default_floating = true
+default_maximize = false
+default_position = { x = 20, y = 20, anchor = "bottom_right" }
+
+# Toasts de notificação
+[[window_rule]]
+match.title = "^notificationtoasts_.+_desktop"
+default_position = { x = 0, y = 0, anchor = "bottom_right" }
+default_focused = false
+default_pinned = true
+
+# ── Layer rules (blur nas superfícies do shell) ──────────────────────────────
+[[layer_rule]]
+match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$"
+blur = true
+blur_ignore_alpha = 0.4
+blur_popups = true
+
+[[layer_rule]]
+match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$"
+blur_optimized = false
+
+# ── Overview ─────────────────────────────────────────────────────────────────
+[hot_corners.top_left]
+enabled = true
+delay_ms = 500
+action = "overview-open"
