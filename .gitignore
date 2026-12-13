@@ -7,6 +7,7 @@ cosign.key
 # Artefatos de build (template)
 _build_*
 output
+output-verify/
 _build-*/**
 *_chunkah_*
 *_rpm-ostree_*

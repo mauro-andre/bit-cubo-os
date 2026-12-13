@@ -94,6 +94,10 @@ Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
     `bitcubo/pwa` mantém só o OSD do shell na mudança de modo (complementar).
     Vendored em `/usr/share/bit-cubo/plugins/umbriel-companion` (fonte path,
     read-only, sobrevive a rebase) + `plugins.enabled`.
+18. **Wizard de first-run do Noctalia:** em usuário novo ele abre "Welcome to
+    Noctalia" (owl de terceiros) com defaults Built-In/Noctalia — concluir
+    sobrescreveria a palette da marca. `[shell] setup_wizard_enabled = false`
+    no system config: o first-run da casa já vem todo baked.
 
 ## Credenciais
 
