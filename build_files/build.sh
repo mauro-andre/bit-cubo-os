@@ -21,7 +21,7 @@ dnf5 install -y \
   NetworkManager-wifi wpa_supplicant \
   mesa-dri-drivers mesa-vulkan-drivers mesa-libEGL mesa-libGLES libglvnd-egl \
   xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs \
-  google-noto-sans-fonts google-noto-emoji-fonts jetbrains-mono-fonts \
+  google-noto-sans-fonts google-noto-emoji-fonts google-noto-sans-cjk-ttc-fonts jetbrains-mono-fonts \
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
   gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp \
   accountsservice git-core tmux \

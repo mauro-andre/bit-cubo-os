@@ -39,9 +39,18 @@ local function render()
 	local children = {}
 	for _, record in ipairs(running) do
 		local path = iconFor(record.appid)
+		-- Fallback da marca: cubo branco no dark, teal no light (contraste nos dois).
 		local icon = if path
 			then ui.image({ key = "icon", path = path, width = 20, height = 20, fit = "contain" })
-			else ui.glyph({ name = "apps", size = 16, color = "on_surface" })
+			else ui.image({
+				key = "icon",
+				path = if noctalia.isDarkMode()
+					then "/usr/share/bit-cubo/assets/icon-branca.png"
+					else "/usr/share/bit-cubo/assets/icon-teal.png",
+				width = 20,
+				height = 20,
+				fit = "contain",
+			})
 		local windowId = record.window
 		children[#children + 1] = ui.row({
 			key = "pwa:" .. tostring(windowId),

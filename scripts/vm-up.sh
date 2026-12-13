@@ -9,10 +9,9 @@ if [[ ! -f "$DISK" ]]; then
   echo "Baixe o artifact disk-qcow2 do workflow build-disk.yml (Actions) pra output/." >&2
   exit 1
 fi
-if ! virsh dominfo bit-cubo-os >/dev/null 2>&1; then
-  sed "s|__DISK__|${DISK}|" scripts/bit-cubo-os.xml > /tmp/opencode/bit-cubo-os.xml
-  virsh define /tmp/opencode/bit-cubo-os.xml
-fi
+# (Re)define sempre: mantém o domínio em sincronia com o XML do repo.
+sed "s|__DISK__|${DISK}|" scripts/bit-cubo-os.xml > /tmp/opencode/bit-cubo-os.xml
+virsh define /tmp/opencode/bit-cubo-os.xml >/dev/null
 if [[ "$(virsh domstate bit-cubo-os)" != "running" ]]; then
   virsh start bit-cubo-os
 fi

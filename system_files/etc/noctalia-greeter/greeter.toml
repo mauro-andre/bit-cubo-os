@@ -32,7 +32,8 @@ hover = "#23bdbc"
 on_hover = "#060c11"
 
 [appearance.wallpaper]
-path = "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark.png"
+# Variante pro greeter: cubo como marca no rodapé (o painel de login cobre o centro).
+path = "/usr/share/bit-cubo/wallpapers/greeter/bit-cubo-greeter.png"
 fill_mode = "crop"
 
 [cursor]

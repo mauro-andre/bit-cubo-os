@@ -27,7 +27,9 @@ editar repo → git push → Actions build.yml (OCI → GHCR + cosign)
 
 Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
 - `color-schemes/*.colors` → `palettes/BitCubo.json` (Noctalia v2, dark+light, terminal incluso)
-- `wallpapers/*` → wallpapers 4K por modo; `assets/logo-*` → launcher/greeter
+- `wallpapers/*` → wallpapers 4K por modo (`wallpapers/{dark,light}/`); variante
+  `wallpapers/greeter/` com o cubo no rodapé (o painel de login cobre o centro);
+  `assets/logo-*` → launcher/greeter; `icon-teal.png` = cubo teal pro modo light
 - `cursors/BitCubo` → `/usr/share/icons/BitCubo` + `XCURSOR_THEME` em `/etc/environment`
 - `plymouth/bit-cubo` → splash de boot (initramfs regenerado no build)
 - `konsole/BitCubo.colorscheme` → tema do kitty
@@ -60,6 +62,28 @@ Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
 9. **app_id de janelas Chromium:** PWA instalado = `chrome-<hex>-Default`; janela
    `--app=URL` = id derivado da URL (`chrome-example.com__-Default`). O plugin casa
    ambos com `^chrome%-(.-)%-(%w+)$`.
+10. **PAM do greetd limpa o environment:** drop-ins `Environment=` no greetd.service
+    NÃO chegam ao greeter. Env que o greeter precisa (state dir, software rendering)
+    vai inline no `command = "env ... /usr/bin/noctalia-greeter-session ..."` do
+    `/etc/greetd/config.toml`.
+11. **Template oficial umbriel do Noctalia gerencia o include:** o `apply.sh` dele
+    insere/remove `"noctalia.toml"` (relativo) em `[include.optional]` do config do
+    usuário. O seed deve usar a MESMA forma (relativa), senão sobra entrada absoluta
+    duplicata → warning "include cycle or duplicate skipped" no Umbriel.
+12. **Wallpaper por modo não é automático:** `directory_light/dark` só são usados pela
+    automation (shuffle). Com wallpaper fixo, o hook `theme_mode_changed` faz
+    `noctalia msg wallpaper-set` (só se o atual ainda é wallpaper da marca), e um
+    `ExecStartPost` no noctalia.service sincroniza no boot com modo light salvo.
+13. **`noctalia.appIconPath` com Icon inexistente devolve ícone genérico de exec**
+    (Papirus), não nil — fallback da marca só entra quando não há .desktop/Icon.
+    PWA real do Chromium sempre escreve favicon válido; fixture de teste precisa
+    apontar Icon pra arquivo que existe na imagem.
+14. **libvirt session não tem rede `default`:** usar `<interface type='user'>` com
+    backend passt + `<portForward>` 2222→22 (sem root). O domain XML precisa de UUID
+    fixo, senão `virsh define` repetido gera UUID novo e conflita com o existente.
+15. **Recolor de ícone monocromático com alpha:** `-colorize` preenche o alpha inteiro
+    (vira bloco sólido). Certo: extrair alpha como máscara e compor cor sólida com
+    `-compose CopyOpacity`.
 
 ## Credenciais
 

@@ -21,7 +21,9 @@ if [ ! -e "$cfg/umbriel/config.toml" ]; then
 files = ["/etc/xdg/umbriel/config.toml"]
 
 [include.optional]
-files = ["$cfg/umbriel/noctalia.toml"]
+# Relativo (resolve no dir deste config) — mesma forma que o template oficial
+# umbriel do Noctalia usa, pra ele reconhecer e não duplicar a entrada.
+files = ["noctalia.toml"]
 EOF
 fi
 

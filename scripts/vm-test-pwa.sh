@@ -32,7 +32,7 @@ scripts/vm-ssh.sh "mkdir -p ~/.local/share/applications && cat > ~/.local/share/
 Type=Application
 Name=${NAME}
 Exec=chromium-browser --disable-gpu --app=${URL} %U
-Icon=/usr/share/bit-cubo/assets/icon-branca.png
+Icon=/usr/share/bit-cubo/assets/icon-teal.png
 StartupWMClass=${APPID}
 Terminal=false
 Categories=Network;

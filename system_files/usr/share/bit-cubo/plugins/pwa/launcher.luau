@@ -39,7 +39,10 @@ function onQuery(query)
 				id = app.id,
 				title = app.name,
 				subtitle = if record then "PWA · rodando" else "PWA",
-				icon = noctalia.appIconPath(app.desktop_id, 64) or app.icon,
+				icon = noctalia.appIconPath(app.desktop_id, 64) or app.icon
+					or (if noctalia.isDarkMode()
+						then "/usr/share/bit-cubo/assets/icon-branca.png"
+						else "/usr/share/bit-cubo/assets/icon-teal.png"),
 				score = score,
 			}
 		end

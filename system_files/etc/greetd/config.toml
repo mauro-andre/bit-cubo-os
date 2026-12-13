@@ -6,5 +6,6 @@
 vt = 1
 
 [default_session]
-command = "/usr/bin/noctalia-greeter-session -- --session umbriel"
+# env inline: o PAM do greetd limpa o environment do serviço (drop-ins não chegam).
+command = "env NOCTALIA_GREETER_STATE_DIR=/etc/noctalia-greeter WLR_RENDERER_ALLOW_SOFTWARE=1 /usr/bin/noctalia-greeter-session -- --session umbriel"
 user = "greetd"
