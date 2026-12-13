@@ -51,6 +51,8 @@ ln -sf ../noctalia.service /usr/lib/systemd/user/umbriel-session.target.wants/no
 useradd -r -s /usr/bin/nologin -d /var/lib/noctalia-greeter greetd 2>/dev/null || true
 GREETER_USER=greetd noctalia-greeter-apply-appearance --setup-system || true
 chown -R greetd:greetd /var/lib/noctalia-greeter
+# State dir do greeter em /etc (persiste em rebase/update); config da marca baked.
+chown -R greetd:greetd /etc/noctalia-greeter
 systemctl enable greetd.service
 
 ### Flatpak: Flathub system-wide via /etc (persistente em bootc; /var não propaga no rebase)

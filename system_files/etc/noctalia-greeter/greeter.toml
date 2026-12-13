@@ -1,0 +1,40 @@
+# Bit Cubo OS — greeter da marca (admin config; UI/Sync nunca escrevem aqui).
+# State dir via NOCTALIA_GREETER_STATE_DIR=/etc/noctalia-greeter (persiste em bootc).
+
+[session]
+default = "umbriel"
+
+[appearance]
+scheme = "Synced"
+# O cubo do wallpaper é a marca na tela de login (sem o owl do Noctalia).
+hide_logo = true
+theme_mode = "dark"
+scheme_selector_position = "hidden"
+power_buttons_position = "bottom-right"
+
+# Palette Bit Cubo dark (convertida de bit-cubo-kde/color-schemes/BitCuboDark.colors)
+[appearance.palette]
+primary = "#1ecdbc"
+on_primary = "#060c11"
+secondary = "#23bdbc"
+on_secondary = "#060c11"
+tertiary = "#e0a82e"
+on_tertiary = "#060c11"
+error = "#d64545"
+on_error = "#d7e3ec"
+surface = "#060c11"
+on_surface = "#d7e3ec"
+surface_variant = "#14212e"
+on_surface_variant = "#8fa6b8"
+outline = "#263646"
+shadow = "#060c11"
+hover = "#23bdbc"
+on_hover = "#060c11"
+
+[appearance.wallpaper]
+path = "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark.png"
+fill_mode = "crop"
+
+[cursor]
+theme = "BitCubo"
+size = 24
