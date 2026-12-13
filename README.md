@@ -41,17 +41,23 @@ just build-iso        # ISO bootável (live USB / install)
 just lint             # shellcheck
 ```
 
-### VM rootless (sem sudo) — fluxo usado no desenvolvimento
+### VM de teste com console gráfico (virt-manager) — sem sudo
 
-O qcow2 é gerado pelo workflow **build-disk.yml** (Actions) e baixado como artifact
-pra `output/qcow2/disk.qcow2`. A VM roda com QEMU rootless (KVM):
+O qcow2 é gerado pelo workflow **build-disk.yml** (Actions); baixe o artifact
+`disk-qcow2` pra `output/qcow2/disk.qcow2`. A VM roda no **libvirt** com SPICE:
 
 ```bash
-scripts/run-vm.sh        # sobe a VM (SSH em 127.0.0.1:2222)
-scripts/vm-autologin.sh  # só VM: auto-login pra subir a sessão sem GUI
-scripts/vm-ssh.sh        # shell na VM
-scripts/vm-shot.sh nome  # screenshot da sessão → output/shots/nome.png
+scripts/vm-up.sh      # define + sobe a VM; abra o console no virt-manager
+                      # (login: mauro / bitcubo — usuário só de VM)
+scripts/vm-ssh.sh     # shell na VM
+scripts/vm-shot.sh nome   # screenshot do console → output/shots/nome.png
+scripts/vm-type.sh "texto"  # teclas via QMP (automação de GUI)
+scripts/vm-down.sh    # desliga
 ```
+
+No **virt-manager**: conexão QEMU/KVM → domínio `bit-cubo-os` → abrir console.
+Clipboard e resolução dinâmica funcionam (spice-vdagent baked).
+Trocar light/dark dentro da VM: `noctalia msg theme-mode-set light` (ou dark).
 
 Usuário de teste da VM: `mauro` / `bitcubo` (definido em `disk_config/disk.toml`,
 que também embute a chave SSH de teste). **Não existe na instalação real**

@@ -7,22 +7,33 @@
 
 ```
 editar repo → git push → Actions build.yml (OCI → GHCR + cosign)
-           → build-disk.yml (qcow2/iso) → download do artifact → VM local → screenshots → crítica
+           → build-disk.yml (qcow2/iso) → download do artifact → VM libvirt → screenshots → crítica
 ```
 
 - `just build` — build local rápido (podman, cache quente) pra validar o Containerfile/build.sh.
-- `scripts/run-vm.sh` — VM rootless (KVM, sem sudo), SSH em 127.0.0.1:2222.
-- `scripts/vm-software-render.sh` — **só VM**: `WLR_RENDERER_ALLOW_SOFTWARE=1` (VM não tem GPU
-  acelerada; wlroots recusa software sem isso). Hardware real não precisa.
+- `scripts/vm-up.sh` — VM no libvirt (console gráfico no **virt-manager**, SPICE + vdagent).
+- `scripts/vm-ssh.sh` / `vm-shot.sh` / `vm-type.sh` / `vm-down.sh` — automação via virsh.
 - `scripts/vm-autologin.sh` — **só VM**: initial_session do greetd pra subir sessão sem GUI.
   (Alternativa: digitar a senha no greeter via `scripts/vm-type.sh`.)
-- `scripts/vm-shot.sh nome` — screenshot da sessão (grim) → `output/shots/nome.png`.
-- `scripts/vm-type.sh "texto"` / `--key ret` — teclas via QMP (automação de GUI).
 - `scripts/vm-plugin-dev.sh` — sincroniza o plugin pro local dev dir do Noctalia na VM
   (`~/.local/share/noctalia/plugins`, precedência máxima) + restart do shell.
   **`/usr` é read-only em bootc** — iteração de plugin sem rebuild é por aí.
 - `scripts/vm-test-pwa.sh` — fluxo PWA end-to-end (janela-app Chromium → registry →
   launcher `/pwa` → taskbar → focus).
+- Light/dark: `noctalia msg theme-mode-set light|dark` (palette BitCubo tem as duas variantes;
+  wallpapers, GTK e decorações do Umbriel seguem o modo).
+
+## Identidade visual (bit-cubo-kde → stack Noctalia/Umbriel)
+
+Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
+- `color-schemes/*.colors` → `palettes/BitCubo.json` (Noctalia v2, dark+light, terminal incluso)
+- `wallpapers/*` → wallpapers 4K por modo; `assets/logo-*` → launcher/greeter
+- `cursors/BitCubo` → `/usr/share/icons/BitCubo` + `XCURSOR_THEME` em `/etc/environment`
+- `plymouth/bit-cubo` → splash de boot (initramfs regenerado no build)
+- `konsole/BitCubo.colorscheme` → tema do kitty
+- Papirus + pastas teal via script vendored (`build_files/papirus-folders`, MIT)
+- Kvantum/Aurorae/Plasma/SDDM são KDE-específicos: não se aplicam ao stack; as cores
+  equivalentes vêm da palette + templates (gtk3/gtk4/qt/umbriel) + hook de modo.
 
 ## Lições aprendidas (não repetir)
 
