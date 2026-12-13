@@ -34,6 +34,7 @@ qemu-system-x86_64 \
   -device virtio-net-pci,netdev=n0 \
   -device qemu-xhci -device usb-tablet \
   -serial file:output/vm-serial.log \
+  -qmp unix:output/vm-qmp.sock,server=on,wait=off \
   -pidfile output/vm.pid \
   -daemonize
 
