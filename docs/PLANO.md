@@ -52,7 +52,7 @@ O resto (base, compositor, shell, files, login, motor Chromium) é **emprestado*
 | Camada | Componente | Fonte / nota |
 |---|---|---|
 | Base image | `ublue-os/image-template` | https://github.com/ublue-os/image-template — Containerfile + GitHub Actions → GHCR OCI + cosign |
-| Base OS | Fedora bootc (kernel/Mesa recentes) | suporta Intel Arc Meteor Lake; usuário já roda Fedora Kinoite |
+| Base OS | Fedora bootc (kernel/Mesa recentes) | suporta Intel Arc Meteor Lake (máquina alvo, que já roda Fedora Kinoite) |
 | Compositor | **Umbriel** v1.0.0+ | https://github.com/noctalia-dev/umbriel — stacking layout, TOML, IPC, window rules |
 | Shell | **Noctalia** (rolling) | https://noctalia.dev — plugins **Luau**, plugin.toml |
 | Files | **Luciole** | https://github.com/noctalia-dev/luciole |
@@ -63,7 +63,16 @@ O resto (base, compositor, shell, files, login, motor Chromium) é **emprestado*
 | Taskbar (molde) | Unified Taskbar (community) | https://noctalia.dev/plugins/community/unified-taskbar — padrão service+widget |
 | Compositor companion | Umbriel Companion | https://noctalia.dev/plugins/official/umbriel-companion |
 
-### Hardware alvo
+### Máquinas (REGRA CRÍTICA)
+- **Máquina de desenvolvimento (esta, onde o agente roda):** desktop **AMD Ryzen 5 9600X +
+  Radeon RX 9070 (Navi 48) + Wi-Fi MT7922**, rodando **Bazzite 45 (Kinoite)**.
+  Uso: SOMENTE build/criação do sistema (Containerfile, plugin, Actions, ISO).
+  **NUNCA instalar, rebasear ou fazer `bootc switch` aqui.** Ela continua intacta.
+- **Máquina alvo (outra máquina, já roda Fedora Kinoite):** laptop **Intel Core Ultra 9 185H +
+  Intel Arc (Meteor Lake)** — onde o Bit Cubo OS será instalado (rebase via `bootc switch`,
+  preservando dados). Live USB de teste acontece nela.
+
+### Hardware alvo (a instalação)
 - **Intel Core Ultra 9 185H + Intel Arc (Meteor Lake, 2024).**
 - Requer kernel/Mesa recentes (Fedora base atende).
 - **FydeOS/openFyde/ChromiumOS NÃO suportam bem** (reports de black screen/reboot em Core Ultra; amd64 mira Intel HD antigo). Por isso base Fedora normal, não ChromiumOS.
@@ -236,14 +245,15 @@ Chromium
 - Testar: instalar PWA via Chromium → aparece no launcher → lança janela flutuante → taskbar → focus.
 - **Entregável:** PWA-first básico funcionando, baked na imagem.
 
-### Fase 4 — Instalação (validar no hardware real)
-- Gerar ISO bootável (bootc image builder / osbuild) a partir da imagem.
-- **Live USB:** flashar USB, bootar live no laptop Meteor Lake, testar desktop + PWA **sem tocar no disco**.
+### Fase 4 — Entrega e instalação (na máquina ALVO, nunca nesta)
+- Gerar ISO bootável (bootc image builder / osbuild) a partir da imagem — o build acontece aqui ou no Actions.
+- **Live USB na máquina alvo (laptop Meteor Lake com Kinoite):** flashar USB, bootar live, testar desktop + PWA **sem tocar no disco**.
 - Confirmar: GPU Arc funciona, Wi-Fi funciona, Noctalia/Umbriel bootam, PWA core funciona.
-- **Instalar via rebase** (preserva dados; usuário já roda Kinoite):
-  `sudo bootc switch ghcr.io/<user>/bitcubo-os:<tag>` → reboot.
-- Alternativa install limpo: `sudo bootc install-to-disk /dev/nvme0n1` (wipe).
-- **Entregável:** Bit Cubo OS rodando no laptop, PWA-first de fábrica.
+- **Instalar via rebase NA MÁQUINA ALVO** (preserva dados; ela já roda Kinoite):
+  `sudo bootc switch ghcr.io/mauro-andre/bit-cubo-os:<tag>` → reboot.
+- Alternativa install limpo (na alvo): `sudo bootc install-to-disk /dev/nvme0n1` (wipe).
+- **Esta máquina de dev NÃO é tocada** — só builda e publica a imagem/ISO.
+- **Entregável:** Bit Cubo OS rodando no laptop alvo, PWA-first de fábrica.
 
 ### Fase 5 — PWA deep (v0.2, OTA)
 - Extensão Chrome + native messaging host (Node/TS).
@@ -271,14 +281,18 @@ Chromium
 
 Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive):
 
-1. **Build:** image-template + Actions → `ghcr.io/<user>/bitcubo-os:<tag>` (OCI, cosign).
-2. **Live USB (teste):** ISO bootável gerada da imagem → flash USB → boot live → validar hardware (Arc/Wi-Fi) + desktop + PWA. **Não toca no disco.**
-3. **Rebase (recomendado, não-destrutivo):** usuário já roda Fedora Kinoite (ostree).
-   `sudo bootc switch ghcr.io/<user>/bitcubo-os:<tag>` → reboot. Transiciona Kinoite → Bit Cubo, **preserva /home e dados**.
-4. **Install limpo (alternativa):** boot ISO → `sudo bootc install-to-disk /dev/<disk>` (wipe).
-5. **Updates:** nova tag → `bootc switch` / `bootc upgrade` (OTA). Rollback bootc se falhar.
+> **Separação de máquinas:** esta máquina (desktop Bazzite/Ryzen) é a FÁBRICA — só build/publish.
+> A instalação (live USB, rebase, install limpo) acontece **exclusivamente na máquina alvo**
+> (laptop Meteor Lake com Fedora Kinoite). Nenhum comando de instalação/rebase roda aqui.
 
-**Recomendação:** live USB → confirma boot no Meteor Lake → **rebase** (aproveita Kinoite, preserva dados).
+1. **Build (aqui / Actions):** image-template + Actions → `ghcr.io/mauro-andre/bit-cubo-os:<tag>` (OCI, cosign).
+2. **Live USB (teste, na alvo):** ISO bootável gerada da imagem → flash USB → boot live no laptop → validar hardware (Arc/Wi-Fi) + desktop + PWA. **Não toca no disco.**
+3. **Rebase (recomendado, não-destrutivo, NA ALVO):** a máquina alvo já roda Fedora Kinoite (ostree).
+   `sudo bootc switch ghcr.io/mauro-andre/bit-cubo-os:<tag>` → reboot. Transiciona Kinoite → Bit Cubo, **preserva /home e dados**.
+4. **Install limpo (alternativa, na alvo):** boot ISO → `sudo bootc install-to-disk /dev/<disk>` (wipe).
+5. **Updates (na alvo):** nova tag → `bootc switch` / `bootc upgrade` (OTA). Rollback bootc se falhar.
+
+**Recomendação:** live USB → confirma boot no Meteor Lake → **rebase na máquina alvo** (aproveita Kinoite, preserva dados).
 
 ---
 
@@ -303,11 +317,13 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
 
 ## 8. Decisões pendentes / inputs necessários (do usuário)
 
-1. **Usuário GitHub** + nome do repo (pro registry `ghcr.io/<user>/bitcubo-os`).
-2. **Rebase** (preserva dados) vs **install limpo**.
-3. Confirmar **escopo v0.1**: base + desktop Noctalia/Umbriel + PWA core + install. (Resto incremental.)
+1. ~~Usuário GitHub + nome do repo~~ ✅ **Resolvido:** `mauro-andre/bit-cubo-os` → `ghcr.io/mauro-andre/bit-cubo-os`.
+2. ~~Rebase vs install limpo~~ ✅ **Resolvido:** **rebase na máquina ALVO** (laptop Meteor Lake com Kinoite).
+   **Esta máquina de dev é somente build — nunca instalar/rebasear aqui.**
+3. Confirmar **escopo v0.1**: base + desktop Noctalia/Umbriel + PWA core + entrega (imagem/ISO). (Resto incremental.)
 4. Nome/identidade visual final (cubo branco, cores da casa — já existem no devbox).
 5. Quais PWAs/apps entram já na v0.1 (devbox/PodCubo remotos? bucket-drive Flatpak?).
+6. Confirmar hardware exato da máquina alvo (assumido: Core Ultra 9 185H + Arc Meteor Lake, Fedora Kinoite).
 
 ---
 
@@ -328,12 +344,13 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
 ## 10. Critérios de sucesso do MVP (v0.1)
 
 - [ ] Imagem OCI bootc builda via Actions → GHCR.
-- [ ] Live USB boota no laptop Meteor Lake (GPU Arc + Wi-Fi funcionam).
+- [ ] Live USB boota no **laptop alvo** Meteor Lake (GPU Arc + Wi-Fi funcionam).
 - [ ] Desktop Noctalia + Umbriel (Stacking/flutuante) com tema Bit Cubo.
 - [ ] Instalar um PWA via Chromium → aparece no **launcher** (busca global) com ícone.
 - [ ] PWA lança como **janela flutuante própria** (sem chrome de browser).
 - [ ] PWA aparece no **taskbar**; click foca; notificações chegam.
-- [ ] Instalação via **rebase** do Kinoite preserva dados e boota no Bit Cubo.
+- [ ] Instalação via **rebase na máquina alvo** (Kinoite) preserva dados e boota no Bit Cubo.
+- [ ] Máquina de dev (Bazzite/Ryzen) **intacta** — nenhum rebase/install executado nela.
 - [ ] `bootc upgrade`/rollback funciona (OTA).
 
 ---
@@ -363,10 +380,12 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
 2. Escrever o plugin `bitcubo/pwa` core (Luau): service + launcher_provider + taskbar + window rules.
 3. Configs Umbriel (stacking) + Noctalia (tema Bit Cubo).
 4. Actions → GHCR.
-5. Gerar ISO → live USB → validar no Meteor Lake.
-6. Rebase do Kinoite → Bit Cubo v0.1 rodando, PWA-first de fábrica.
+5. Gerar ISO → live USB → validar no **laptop alvo** (Meteor Lake).
+6. Rebase do Kinoite **na máquina alvo** → Bit Cubo v0.1 rodando, PWA-first de fábrica.
+   (Esta máquina de dev: somente build. Nunca instalar aqui.)
 
-**Inputs necessários antes de começar:** usuário GitHub, nome do repo, rebase vs limpo, escopo v0.1 confirmado.
+**Inputs já resolvidos:** GitHub `mauro-andre/bit-cubo-os`; instalação = rebase na máquina alvo.
+**Pendente:** confirmar escopo v0.1 e hardware exato da alvo.
 
 ---
 
