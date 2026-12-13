@@ -12,7 +12,8 @@ NAME="${2:-Example PWA}"
 ENV='export XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus'
 
 echo "→ abrindo janela-app do Chromium: $URL"
-scripts/vm-ssh.sh "$ENV; nohup chromium-browser --app=$URL >/tmp/chromium-app.log 2>&1 & sleep 1"
+# --disable-gpu: só VM (rendering por software); hardware real não precisa.
+scripts/vm-ssh.sh "$ENV; nohup chromium-browser --disable-gpu --app=$URL >/tmp/chromium-app.log 2>&1 & sleep 1"
 sleep 8
 
 echo "→ descobrindo app_id via Umbriel IPC"
@@ -30,7 +31,7 @@ scripts/vm-ssh.sh "mkdir -p ~/.local/share/applications && cat > ~/.local/share/
 [Desktop Entry]
 Type=Application
 Name=${NAME}
-Exec=chromium-browser --app=${URL} %U
+Exec=chromium-browser --disable-gpu --app=${URL} %U
 Icon=/usr/share/bit-cubo/assets/icon-branca.png
 StartupWMClass=${APPID}
 Terminal=false
