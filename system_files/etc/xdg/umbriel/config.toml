@@ -172,17 +172,11 @@ top = "maximize"
 match.app_id = "^kitty$"
 title_bar = "on"
 
-# Chromium (browser e PWAs): CSD dele no Wayland não tem minimize → SSD forced
-# da marca, uma barra só com fechar/maximizar/minimizar.
-[[window_rule]]
-match.app_id = "^chromium"
-title_bar = "forced"
-
 # PWAs: respeitam o modo de layout do workspace (flutuante no stacking, tiled
-# nos modos tiling). O tamanho inicial só vale quando flutuam.
+# nos modos tiling). O tamanho inicial só vale quando flutuam. Decoração:
+# regra geral (negotiated) — o Chromium desenha a barra dele.
 [[window_rule]]
 match.app_id = "^chrome-.+-Default$"
-title_bar = "forced"
 default_floating_size_px = { width = 1200, height = 800 }
 
 # Blur geral (estética quiet/glass do Noctalia)

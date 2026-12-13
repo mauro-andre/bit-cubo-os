@@ -100,10 +100,12 @@ Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
     no system config: o first-run da casa já vem todo baked.
 19. **Double titlebar:** `forced` em tudo = SSD + headerbar CSD dos apps GTK
     (duas barras). Certo: `mode = "negotiated"` (CSD de quem tem decoração
-    própria é a única barra) + rules `title_bar` por app: kitty `on` (sem CSD),
-    Chromium/PWAs `forced` (CSD dele não tem minimize). E **Umbriel não watchea
-    os arquivos incluídos** do system config: editar `/etc/xdg/umbriel/…` exige
-    `umbriel config-replace <user config>` pra reload ao vivo.
+    própria é a única barra). Regra da casa: **sem exceções de decoração** —
+    Chromium e PWAs seguem negotiated e usam o CSD deles (sem minimize nativo;
+    minimize por `Super+Shift+M`/taskbar). Única rule de title bar: kitty `on`
+    (não tem CSD). E **Umbriel não watchea os arquivos incluídos** do system
+    config: editar `/etc/xdg/umbriel/…` exige `umbriel config-replace
+    <user config>` pra reload ao vivo.
 20. **Tray de plugin:** a API não registra itens SNI; o lugar do widget é a zona
     da tray da bar (seção `end`). Widget de updates sempre visível com glyph de
     estado (shield-check / refresh+label), click abre o panel.
