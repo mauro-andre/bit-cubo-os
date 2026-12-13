@@ -21,7 +21,14 @@ dnf5 install -y \
   NetworkManager-wifi wpa_supplicant \
   mesa-dri-drivers mesa-vulkan-drivers mesa-libEGL mesa-libGLES libglvnd-egl \
   xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs \
-  google-noto-sans-fonts google-noto-emoji-fonts google-noto-sans-cjk-ttc-fonts jetbrains-mono-fonts \
+  google-noto-sans-fonts google-noto-emoji-fonts google-noto-sans-cjk-ttc-fonts \
+  google-noto-sans-arabic-fonts google-noto-sans-hebrew-fonts google-noto-sans-devanagari-fonts \
+  google-noto-sans-bengali-fonts google-noto-sans-thai-fonts google-noto-sans-tamil-fonts \
+  google-noto-sans-telugu-fonts google-noto-sans-kannada-fonts google-noto-sans-malayalam-fonts \
+  google-noto-sans-gujarati-fonts google-noto-sans-gurmukhi-fonts google-noto-sans-oriya-fonts \
+  google-noto-sans-sinhala-fonts google-noto-sans-myanmar-fonts google-noto-sans-khmer-fonts \
+  google-noto-sans-lao-fonts google-noto-sans-georgian-fonts google-noto-sans-armenian-fonts \
+  google-noto-sans-ethiopic-fonts jetbrains-mono-fonts \
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
   gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp \
   accountsservice git-core tmux \
