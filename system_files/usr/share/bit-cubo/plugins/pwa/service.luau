@@ -55,8 +55,8 @@ local function scan()
 	local names = noctalia.listDir(appDir)
 	if type(names) == "table" then
 		for _, name in ipairs(names) do
-			-- chrome-<appid hex>-<profile>.desktop (profile usual: Default)
-			local appid, profile = string.match(name, "^chrome%-(%x+)%-(%w+)%.desktop$")
+			-- chrome-<id>-<profile>.desktop: id hex (PWA instalado) ou derivado da URL (--app)
+			local appid, profile = string.match(name, "^chrome%-(.-)%-(%w+)%.desktop$")
 			if appid then
 				local entry = parseDesktop(appDir .. "/" .. name)
 				if entry and entry.Name and entry.Exec then
@@ -84,7 +84,7 @@ local function onCompositorEvent(event, data)
 		local running = {}
 		for _, window in ipairs(data) do
 			if type(window) == "table" and type(window.app_id) == "string" then
-				local appid = string.match(window.app_id, "^chrome%-(%x+)%-(%w+)$")
+				local appid = string.match(window.app_id, "^chrome%-(.-)%-(%w+)$")
 				if appid then
 					running[#running + 1] = {
 						appid = appid,

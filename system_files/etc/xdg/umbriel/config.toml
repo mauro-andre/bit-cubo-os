@@ -8,6 +8,36 @@
 xwayland = true
 
 # ── Aparência ────────────────────────────────────────────────────────────────
+# Cores da palette Noctalia dark (mesma do shell) — title bars e borders quiet.
+[colors]
+background = "#20213dFF"
+text_primary = "#ece9f4FF"
+text_muted = "#a5a7c6FF"
+accent_primary = "#f7e9a8FF"
+accent_secondary = "#b3b8edFF"
+warning = "#a0ddc0FF"
+error = "#ed8296FF"
+backdrop = "#15162eFF"
+
+[colors.border]
+focused = "#b3b8edFF"
+unfocused = "#3e4166FF"
+
+[colors.title_bar]
+background = "#20213dFF"
+background_unfocused = "#15162eFF"
+text = "#ece9f4FF"
+text_unfocused = "#a5a7c6FF"
+close = "#ed8296FF"
+close_glyph = "#3b2029FF"
+close_glyph_hover = "#3b2029FF"
+maximize = "#f7e9a8FF"
+maximize_glyph = "#302c1eFF"
+maximize_glyph_hover = "#302c1eFF"
+minimize = "#b3b8edFF"
+minimize_glyph = "#252740FF"
+minimize_glyph_hover = "#252740FF"
+
 [appearance.blur]
 radius = 3
 

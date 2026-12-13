@@ -23,7 +23,7 @@ dnf5 install -y \
   xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs \
   google-noto-sans-fonts google-noto-emoji-fonts jetbrains-mono-fonts \
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
-  gnome-keyring libnotify wl-clipboard grim slurp \
+  gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp \
   accountsservice git-core tmux
 
 # Terra fora da imagem final (override em /etc vence o vendor em /usr/share/dnf5/repos.d)
@@ -48,6 +48,7 @@ ln -sf ../noctalia.service /usr/lib/systemd/user/umbriel-session.target.wants/no
 # /etc/greetd/config.toml vem do system_files (sessão Umbriel pinada).
 useradd -r -s /usr/bin/nologin -d /var/lib/noctalia-greeter greetd 2>/dev/null || true
 GREETER_USER=greetd noctalia-greeter-apply-appearance --setup-system || true
+chown -R greetd:greetd /var/lib/noctalia-greeter
 systemctl enable greetd.service
 
 ### Flatpak: Flathub system-wide via /etc (persistente em bootc; /var não propaga no rebase)

@@ -7,8 +7,6 @@
 launch_apps_as_systemd_services = true
 # Noctalia como agente polkit (desktop sem outro agent)
 polkit_agent = true
-# Ícones vêm dos .desktop (PWAs incluídos)
-app_icon_source = "desktop"
 time_format = "{:%H:%M}"
 date_format = "%A, %x"
 
@@ -29,6 +27,11 @@ sort_by_usage = true
 mode = "dark"
 source = "builtin"
 builtin = "Noctalia"
+
+# App-theming: GTK3/GTK4/Qt seguem a palette do shell (dialogs escuros)
+[theme.templates]
+enable_builtin_templates = true
+builtin_ids = ["gtk3", "gtk4", "qt"]
 
 # ── Wallpaper da casa ────────────────────────────────────────────────────────
 [wallpaper]

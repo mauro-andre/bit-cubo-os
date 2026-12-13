@@ -17,7 +17,7 @@ sleep 8
 
 echo "→ descobrindo app_id via Umbriel IPC"
 WINDOWS=$(scripts/vm-ssh.sh "$ENV; umbriel windows --json")
-APPID=$(echo "$WINDOWS" | jq -r '(if type == "array" then . else .windows end)[] | select((.app_id // "") | test("^chrome-[0-9a-f]+-")) | .app_id' | head -1)
+APPID=$(echo "$WINDOWS" | jq -r '(if type == "array" then . else .windows end)[] | select((.app_id // "") | test("^chrome-.+-")) | .app_id' | head -1)
 if [[ -z "$APPID" ]]; then
   echo "erro: nenhuma janela chrome-* encontrada. Janelas:" >&2
   echo "$WINDOWS" | jq -r '(if type == "array" then . else .windows end)[].app_id' >&2
