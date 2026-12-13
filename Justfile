@@ -347,6 +347,31 @@ build-qcow2 $target_image=("localhost/" + image_name) $tag=default_tag: && (_bui
 [group('Build Virtal Machine Image')]
 build-raw $target_image=("localhost/" + image_name) $tag=default_tag: && (_build-bib target_image tag "raw" "disk_config/disk.toml")
 
+# Build the installer ISO (Anaconda com a marca da casa) via image-builder.
+# mode: netinst (payload do GHCR) | offline (payload embutido no ISO).
+# Precisa de sudo: o image-builder monta filesystems (container privilegiado).
+[group('Build Installer')]
+build-installer-iso $mode="netinst" $tag=default_tag:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    PAYLOAD="ghcr.io/${repo_organization}/${image_name}:${tag}"
+    sudo podman build \
+      --build-arg CONTAINER_NAME="$PAYLOAD" \
+      -t localhost/bit-cubo-installer:latest \
+      -f installer/Containerfile .
+    EXTRA=()
+    if [ "$mode" = "offline" ]; then
+      sudo podman pull "$PAYLOAD"
+      EXTRA+=(--bootc-installer-payload-ref "$PAYLOAD")
+    fi
+    mkdir -p output-installer
+    sudo podman run --privileged --rm \
+      -v "$PWD/output-installer:/output" \
+      ghcr.io/osbuild/image-builder-cli:latest \
+      build --bootc-ref localhost/bit-cubo-installer:latest \
+      --bootc-default-fs btrfs "${EXTRA[@]}" generic-iso
+    echo "ISO em output-installer/"
+
 # Build an ISO virtual machine image
 [group('Build Virtal Machine Image')]
 build-iso $target_image=("localhost/" + image_name) $tag=default_tag: && (_build-bib target_image tag "iso" "disk_config/iso.toml")

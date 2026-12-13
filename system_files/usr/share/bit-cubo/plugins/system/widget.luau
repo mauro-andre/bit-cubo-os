@@ -38,7 +38,7 @@ function render()
 		paddingH = 8,
 		radius = 8,
 		fill = "primary/0.30",
-		tooltip = "Update pronto: reinicie pra aplicar · click pra gerenciar",
+		tooltip = "Update pronto: " .. tostring(snapshot.stagedVersion or "?") .. " · click pra gerenciar",
 		onClick = function()
 			noctalia.togglePanel("bitcubo/system:updates")
 		end,

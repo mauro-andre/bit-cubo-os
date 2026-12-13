@@ -1,8 +1,7 @@
 --!nonstrict
--- bitcubo/system — panel "updates": gestão de atualizações do sistema.
--- Motor = uupd (bootc stage + flatpak + fwupd notify); aqui a cara da casa:
--- versão bootada/staged, verificar (bootc upgrade --check), atualizar (uupd
--- via pkexec/polkit wheel), reiniciar pra aplicar (session menu do Noctalia).
+-- bitcubo/system — panel "updates": gestão de atualizações, cara da casa.
+-- Motor = uupd (bootc stage + flatpak + fwupd notify); aqui só a integração:
+-- cards quietos, chip de versão, cubo da marca, logs em mono, ações claras.
 
 local snapshot = { staged = false, version = "?" }
 local checkText = nil
@@ -47,19 +46,19 @@ local function onVerify()
 	noctalia.runAsync({ "bootc", "upgrade", "--check" }, function(result)
 		busy = nil
 		local out = type(result) == "table" and (result.out or result.err) or nil
-		checkText = tail(out, 400) or "sem resposta do bootc"
+		checkText = tail(out, 600) or "sem resposta do bootc"
 		render()
 	end)
 end
 
 local function onUpdate()
-	busy = "Atualizando (uupd)…"
+	busy = "Atualizando…"
 	checkText = nil
 	render()
 	noctalia.runAsync({ "pkexec", "uupd" }, function(result)
 		busy = nil
 		local out = type(result) == "table" and (result.out or result.err) or nil
-		checkText = tail(out, 400)
+		checkText = tail(out, 600)
 		refresh()
 	end)
 end
@@ -68,59 +67,105 @@ local function onReboot()
 	noctalia.runAsync({ "noctalia", "msg", "session", "reboot" })
 end
 
+local function card(children, fill)
+	return ui.column({ gap = 6, padding = 12, radius = 12, fill = fill or "on_surface/0.06" }, children)
+end
+
+local function chip(text, color)
+	return ui.column({ paddingH = 8, paddingV = 3, radius = 8, fill = (color or "primary") .. "/0.15" }, {
+		ui.label({ text = text, fontSize = 11, color = color or "primary" }),
+	})
+end
+
 function render()
+	local cube = noctalia.isDarkMode()
+		and "/usr/share/bit-cubo/assets/icon-branca.png"
+		or "/usr/share/bit-cubo/assets/icon-teal.png"
+
+	local statusGlyph = snapshot.staged == true and "refresh" or "shield-check"
+	local statusText = snapshot.staged == true and "Update pronto pra aplicar" or "Sistema em dia"
+	local statusColor = snapshot.staged == true and "primary" or "on_surface_variant"
+
 	local children = {
-		ui.row({ align = "center", gap = 8 }, {
-			ui.glyph({ name = "refresh", size = 20, color = "primary" }),
+		-- Header: cubo da marca + título + fechar
+		ui.row({ align = "center", gap = 10 }, {
+			ui.image({ path = cube, width = 22, height = 22, fit = "contain" }),
 			ui.label({ text = "Atualizações", fontSize = 16, fontWeight = "bold", flexGrow = 1 }),
 			ui.button({ glyph = "close", variant = "ghost", onClick = function() panel.close() end }),
 		}),
-		ui.column({ gap = 4, padding = 10, radius = 10, fill = "on_surface/0.06" }, {
-			ui.label({ text = "Sistema no ar", color = "on_surface_variant", fontSize = 11 }),
-			ui.label({ text = tostring(snapshot.version), fontSize = 13 }),
+
+		-- Card do sistema no ar: nome + chip de versão + status
+		card({
+			ui.row({ align = "center", gap = 8 }, {
+				ui.label({ text = "Bit Cubo OS", fontSize = 13, fontWeight = "bold", flexGrow = 1 }),
+				chip(tostring(snapshot.version)),
+			}),
+			ui.row({ align = "center", gap = 6 }, {
+				ui.glyph({ name = statusGlyph, size = 14, color = statusColor }),
+				ui.label({ text = statusText, fontSize = 12, color = statusColor }),
+			}),
+			snapshot.staged == true and ui.label({
+				text = "Nova imagem: " .. tostring(snapshot.stagedVersion or "?") .. " · reinicie pra entrar nela",
+				fontSize = 11,
+				color = "on_surface_variant",
+			}) or ui.label({
+				text = "O timer do uupd verifica em background (bootc + flatpak).",
+				fontSize = 11,
+				color = "on_surface_variant",
+			}),
 		}),
 	}
 
-	if snapshot.staged == true then
-		children[#children + 1] = ui.column({ gap = 4, padding = 10, radius = 10, fill = "primary/0.15" }, {
-			ui.label({ text = "Update pronto pra aplicar", color = "primary", fontSize = 11 }),
-			ui.label({ text = tostring(snapshot.stagedVersion or "?"), fontSize = 13 }),
-			ui.label({ text = "Reinicie pra entrar na nova imagem.", color = "on_surface_variant", fontSize = 11 }),
-		})
-	else
-		children[#children + 1] = ui.label({
-			text = "Nenhum update staged. O timer do uupd verifica em background.",
-			color = "on_surface_variant",
-			fontSize = 11,
-		})
-	end
-
+	-- Estado de trabalho / log do último comando
 	if busy ~= nil then
-		children[#children + 1] = ui.label({ text = busy, color = "primary", fontSize = 12 })
+		children[#children + 1] = card({
+			ui.row({ align = "center", gap = 8 }, {
+				ui.glyph({ name = "loader-2", size = 14, color = "primary" }),
+				ui.label({ text = busy, fontSize = 12, color = "primary" }),
+			}),
+		}, "primary/0.10")
 	end
 	if checkText ~= nil and checkText ~= "" then
-		children[#children + 1] = ui.label({ text = checkText, color = "on_surface_variant", fontSize = 11, maxWidth = 340, maxLines = 8 })
+		children[#children + 1] = card({
+			ui.scroll({ height = 110, gap = 4 }, {
+				ui.label({
+					text = checkText,
+					fontSize = 11,
+					fontFamily = "JetBrains Mono",
+					color = "on_surface_variant",
+					maxWidth = 320,
+					maxLines = 30,
+				}),
+			}),
+		}, "on_surface/0.04")
 	end
 
-	children[#children + 1] = ui.separator({})
+	-- Ações: primária cheia, secundárias lado a lado
+	children[#children + 1] = ui.button({
+		text = "Atualizar agora",
+		glyph = "download",
+		variant = "primary",
+		enabled = busy == nil,
+		onClick = onUpdate,
+	})
 	children[#children + 1] = ui.row({ gap = 6 }, {
 		ui.button({ text = "Verificar", glyph = "search", flexGrow = 1, enabled = busy == nil, onClick = onVerify }),
-		ui.button({ text = "Atualizar", glyph = "download", variant = "primary", flexGrow = 1, enabled = busy == nil, onClick = onUpdate }),
-	})
-	children[#children + 1] = ui.button({
-		text = "Reiniciar pra aplicar",
-		glyph = "restart",
-		variant = "secondary",
-		enabled = snapshot.staged == true and busy == nil,
-		onClick = onReboot,
+		ui.button({
+			text = "Reiniciar",
+			glyph = "restart",
+			variant = "secondary",
+			flexGrow = 1,
+			enabled = snapshot.staged == true and busy == nil,
+			onClick = onReboot,
+		}),
 	})
 	children[#children + 1] = ui.label({
-		text = "Flatpaks e firmware: o uupd cuida junto (fwupd só notifica).",
-		color = "on_surface_variant",
+		text = "uupd cuida de bootc + flatpak · fwupd só notifica firmware",
 		fontSize = 10,
+		color = "on_surface_variant",
 	})
 
-	panel.render(ui.column({ flexGrow = 1, gap = 8, padding = 10 }, children))
+	panel.render(ui.column({ flexGrow = 1, gap = 10, padding = 12 }, children))
 end
 
 function onOpen(_context)

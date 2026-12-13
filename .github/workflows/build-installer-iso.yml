@@ -1,0 +1,74 @@
+---
+name: Build installer ISO
+on:
+  workflow_dispatch:
+    inputs:
+      payload-tag:
+        description: "Tag da imagem bootc que o installer instala"
+        required: false
+        default: "latest"
+      offline:
+        description: "Embutir o payload no ISO (install sem rede)"
+        required: false
+        type: boolean
+        default: false
+  # push tags v* entra na v0.4.0, quando o installer estiver validado em VM
+
+env:
+  IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"
+  IMAGE_NAME: ${{ github.event.repository.name }}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer-iso:
+    name: Build installer ISO (Anaconda da marca)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman
+
+      - name: Build installer environment image
+        run: |
+          TAG="${{ github.event.inputs.payload-tag || 'latest' }}"
+          sudo podman build \
+            --build-arg CONTAINER_NAME="${IMAGE_REGISTRY}/${IMAGE_NAME}:${TAG}" \
+            -t localhost/bit-cubo-installer:latest \
+            -f installer/Containerfile .
+
+      - name: Pull payload (offline embed)
+        if: ${{ github.event.inputs.offline == 'true' }}
+        run: |
+          TAG="${{ github.event.inputs.payload-tag || 'latest' }}"
+          sudo podman pull "${IMAGE_REGISTRY}/${IMAGE_NAME}:${TAG}"
+
+      - name: Build generic-iso with image-builder
+        run: |
+          TAG="${{ github.event.inputs.payload-tag || 'latest' }}"
+          mkdir -p output-installer
+          EXTRA=()
+          if [ "${{ github.event.inputs.offline }}" = "true" ]; then
+            EXTRA+=(--bootc-installer-payload-ref "${IMAGE_REGISTRY}/${IMAGE_NAME}:${TAG}")
+          fi
+          sudo podman run --privileged --rm \
+            -v "$PWD/output-installer:/output" \
+            ghcr.io/osbuild/image-builder-cli:latest \
+            build --bootc-ref localhost/bit-cubo-installer:latest \
+            --bootc-default-fs btrfs "${EXTRA[@]}" generic-iso
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-iso
+          path: output-installer/**/*.iso
+          compression-level: 0

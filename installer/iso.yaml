@@ -1,0 +1,13 @@
+# Bit Cubo OS — menu GRUB do ISO installer (processado pelo image-builder)
+label: "Bit-Cubo-OS"
+kernel_args:
+  - console=tty0
+grub2:
+  timeout: 5
+  entries:
+    - name: "Install Bit Cubo OS"
+      linux: ${kernelpath} ${root} inst.stage2=hd:LABEL=Bit-Cubo-OS inst.graphical rhgb quiet
+      initrd: ${initrdpath}
+    - name: "Install Bit Cubo OS (basic graphics)"
+      linux: ${kernelpath} ${root} inst.stage2=hd:LABEL=Bit-Cubo-OS inst.graphical nomodeset
+      initrd: ${initrdpath}

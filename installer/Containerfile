@@ -1,0 +1,71 @@
+# Bit Cubo OS — installer ISO (Anaconda GTK com a marca da casa).
+# Receita upstream: osbuild image-builder "generic-iso" + Anaconda installer
+# Containerfile (docs/developer-guide/projects/image-builder/advanced/bootc/isos).
+# O BIB/anaconda-iso legado foi deprecado; este é o caminho novo.
+#
+# Build local:  sudo just build-installer-iso
+# CI:           .github/workflows/build-installer-iso.yml
+
+FROM quay.io/fedora/fedora-bootc:45
+
+# Imagem bootc que o Anaconda instala (payload)
+ARG CONTAINER_NAME=ghcr.io/mauro-andre/bit-cubo-os:latest
+# registry: = baixa do GHCR na hora; containers-storage: = payload embutido (offline)
+ARG SOURCE_PREFIX=registry
+
+# Anaconda + deps de ISO + ferramentas de build do generic-iso
+RUN dnf5 install -qy \
+    anaconda anaconda-install-img-deps anaconda-dracut \
+    dracut-config-generic dracut-network net-tools \
+    grub2-efi-x64-cdboot \
+    plymouth plymouth-plugin-two-step abattis-cantarell-fonts \
+    default-fonts-core-sans default-fonts-other-sans google-noto-sans-cjk-fonts \
+    xorrisofs squashfs-tools jq \
+    && dnf5 clean all
+
+# Marca: Plymouth Bit Cubo no boot do installer
+COPY system_files/usr/share/plymouth/themes/bit-cubo /usr/share/plymouth/themes/bit-cubo
+RUN plymouth-set-default-theme bit-cubo
+
+# Shim/grub EFI pro ISO
+RUN mkdir -p /boot/efi && cp -ra /usr/lib/efi/*/*/EFI /boot/efi
+
+# Menu GRUB do ISO (label casa + entradas de install)
+COPY installer/iso.yaml /usr/lib/image-builder/bootc/iso.yaml
+
+# Kickstart interativo: idioma/teclado da casa + payload bootc
+RUN mkdir -p /usr/share/anaconda && \
+    { echo "lang pt_BR.UTF-8"; \
+      echo "keyboard br"; \
+      echo "timezone America/Sao_Paulo"; \
+      echo "bootc --source-imgref ${SOURCE_PREFIX}:${CONTAINER_NAME} --target-imgref ${CONTAINER_NAME}"; \
+    } > /usr/share/anaconda/interactive-defaults.ks
+
+# Marca no Anaconda: nome do produto + logo da sidebar
+RUN mkdir -p /etc/anaconda/product.d && \
+    printf '[Product]\nname=Bit Cubo OS\nvariant=Workstation\n' > /etc/anaconda/product.d/bit-cubo.conf
+COPY system_files/usr/share/bit-cubo/assets/logo-white.png /usr/share/anaconda/pixmaps/sidebar-logo.png
+
+# O que o lorax normalmente faz; mínimo pro Anaconda subir (receita upstream)
+RUN echo "install:x:0:0:root:/root:/usr/libexec/anaconda/run-anaconda" >> /etc/passwd && \
+    echo "install::14438:0:99999:7:::" >> /etc/shadow && \
+    passwd -d root
+RUN mv /usr/share/anaconda/list-harddrives-stub /usr/bin/list-harddrives && \
+    mv /usr/share/dnf5/repos.d /etc/anaconda.repos.d && \
+    ln -s /lib/systemd/system/anaconda.target /etc/systemd/system/default.target && \
+    rm -v /usr/lib/systemd/system-generators/systemd-gpt-auto-generator
+RUN ln -s /usr/lib/systemd/system/anaconda-shell@.service /usr/lib/systemd/system/autovt@.service
+RUN mkdir -p /usr/lib/systemd/logind.conf.d && \
+    printf '[Login]\nReserveVT=2\n' > /usr/lib/systemd/logind.conf.d/anaconda-shell.conf
+
+# Initramfs com o módulo anaconda (dracut-live/dmsquash não precisa: installer, não live)
+RUN mkdir -p "$(realpath /root)" && \
+    kernel=$(kernel-install list --json pretty | jq -r '.[] | select(.has_kernel == true) | .version') && \
+    DRACUT_NO_XATTR=1 dracut --force -v --zstd --reproducible --no-hostonly \
+      --add "anaconda" \
+      "/usr/lib/modules/${kernel}/initramfs.img" "${kernel}"
+
+# Pipewire no ambiente do installer (root)
+RUN mkdir -p /etc/systemd/user/pipewire.service.d /etc/systemd/user/pipewire.socket.d && \
+    printf '[Unit]\nConditionUser=\n' > /etc/systemd/user/pipewire.service.d/allowroot.conf && \
+    printf '[Unit]\nConditionUser=\n' > /etc/systemd/user/pipewire.socket.d/allowroot.conf

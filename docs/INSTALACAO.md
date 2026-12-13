@@ -84,6 +84,20 @@ sudo bootc install-to-disk --source-imgref ghcr.io/mauro-andre/bit-cubo-os:lates
 
 (O live testa o hardware; a instalação puxa a imagem Bit Cubo do GHCR.)
 
+## Installer próprio da casa (v0.4.0 — em construção)
+
+ISO Anaconda com a marca Bit Cubo (GRUB/Plymouth/produto/sidebar), particionamento
+completo (blivet: manual, LVM, btrfs, LUKS), payload opcional embutido (offline).
+Caminho novo upstream: osbuild `image-builder` + `generic-iso` (o BIB/anaconda-iso
+legado foi deprecado e hit bug de blob no fedora-45).
+
+Peças: `installer/Containerfile`, `installer/iso.yaml`, kickstart pt_BR/br gerado
+no build, workflow `build-installer-iso.yml`, receita `just build-installer-iso
+[offline]`. Detalhes e checklist de teste: `installer/README.md`.
+
+Quando pronto, o fluxo USB será: gravar o ISO → boot → "Install Bit Cubo OS" →
+particionar como quiser → usuário → install → reboot no greeter da marca.
+
 ## Assinatura (cosign)
 
 A imagem é assinada. A chave pública está em `cosign.pub` no repo.
