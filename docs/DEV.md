@@ -114,6 +114,10 @@ Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
     graphical-session-pre com `--user` + remote flathub --user explícito.
     Ids Flathub são case-sensitive (`org.onlyoffice.desktopeditors`); Satty não
     está no Flathub → bundle `.flatpak` pinado do GitHub release (`org.satty.Satty`).
+22. **OnlyOffice (CEF/XWayland) e o band preto:** o CEF desenha moldura/sombra
+    própria sem alpha no primeiro map → faixa preta nas bordas em modo janela.
+    Rule `default_maximize = true` pro `^ONLYOFFICE$`: abre maximizado e
+    renderiza limpo; desmaximizar (configure roundtrip) repinta certo.
 
 ## Apps e atualizações (v0.3.0)
 
