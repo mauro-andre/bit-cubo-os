@@ -343,15 +343,21 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
 
 ## 10. Critérios de sucesso do MVP (v0.1)
 
-- [ ] Imagem OCI bootc builda via Actions → GHCR.
-- [ ] Live USB boota no **laptop alvo** Meteor Lake (GPU Arc + Wi-Fi funcionam).
-- [ ] Desktop Noctalia + Umbriel (Stacking/flutuante) com tema Bit Cubo.
-- [ ] Instalar um PWA via Chromium → aparece no **launcher** (busca global) com ícone.
-- [ ] PWA lança como **janela flutuante própria** (sem chrome de browser).
-- [ ] PWA aparece no **taskbar**; click foca; notificações chegam.
+- [x] Imagem OCI bootc builda via Actions → GHCR (+ cosign; pacote público e linkado ao repo).
+- [x] Desktop Noctalia + Umbriel (Stacking/flutuante) com tema Bit Cubo (palette da casa,
+      wallpaper 4K com cubo, title bars pastel, GTK/Qt dark via templates).
+- [x] PWA aparece no **launcher** (busca global e `/pwa`) com ícone.
+      (Validado em VM com janela-app real do Chromium + registry; instalação via UI do
+      Chromium na máquina alvo segue como teste de aceitação.)
+- [x] PWA lança como **janela flutuante própria** (sem chrome de browser, title bar de app).
+- [x] PWA aparece no **taskbar** com ícone; click/Enter foca; notificações chegam (toast dark).
+- [x] Greeter Noctalia com sessão Umbriel pinada; login destranca keyring (gnome-keyring-pam).
+- [x] VM de teste rootless na máquina de dev (scripts/), screenshots + crítica visual.
+- [x] Máquina de dev (Bazzite/Ryzen) **intacta** — nenhum rebase/install executado nela.
+- [ ] Live USB boota no **laptop alvo** Meteor Lake (GPU Arc + Wi-Fi) — ISO anaconda upstream
+      com bug (blob); plano B: live Fedora atomic + `bootc install-to-disk --source-imgref`.
 - [ ] Instalação via **rebase na máquina alvo** (Kinoite) preserva dados e boota no Bit Cubo.
-- [ ] Máquina de dev (Bazzite/Ryzen) **intacta** — nenhum rebase/install executado nela.
-- [ ] `bootc upgrade`/rollback funciona (OTA).
+- [ ] `bootc upgrade`/rollback funciona (OTA) — mecanismo nativo bootc; validar na alvo.
 
 ---
 
