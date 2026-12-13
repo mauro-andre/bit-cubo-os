@@ -33,11 +33,7 @@ jobs:
       - name: Push test sem e com authfile
         run: |
           set -x
-          ls -la "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/containers/" 2>/dev/null || true
-          cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/containers/auth.json" 2>/dev/null || true
-          printf 'FROM scratch\n' > /tmp/Containerfile.empty
+          printf 'FROM scratch\nLABEL org.opencontainers.image.source=https://github.com/mauro-andre/bit-cubo-os\n' > /tmp/Containerfile.empty
           podman build -q -t ghcr-push-test -f /tmp/Containerfile.empty /tmp
-          echo "--- sem authfile:"
-          podman push ghcr-push-test ghcr.io/mauro-andre/bit-cubo-os:debugtest || true
-          echo "--- com authfile:"
+          echo "--- com label source + authfile:"
           podman push --authfile "${HOME}/.docker/config.json" ghcr-push-test ghcr.io/mauro-andre/bit-cubo-os:debugtest
