@@ -79,7 +79,8 @@ local function scan()
 end
 
 -- Janelas PWA rodando: snapshot completo do compositor a cada evento "windows".
--- Layout ativo: evento "workspaces" → estado "layout" + OSD do shell no change.
+-- Layout ativo: evento "workspaces" → OSD do shell na mudança de modo.
+-- (Widget/panel de layout = plugin oficial noctalia/umbriel-companion, baked.)
 local LAYOUT_GLYPH = {
 	stacking = "stack-2",
 	scrolling = "columns-3",
@@ -102,7 +103,6 @@ local function onWorkspaces(data)
 	end
 	local changed = lastLayout ~= nil and lastLayout ~= active.layout
 	lastLayout = active.layout
-	noctalia.state.set("layout", { mode = active.layout, workspace = active.name or tostring(active.index or "") })
 	if changed then
 		pcall(noctalia.osd.show, LAYOUT_GLYPH[active.layout] or "layout-2", active.layout)
 	end

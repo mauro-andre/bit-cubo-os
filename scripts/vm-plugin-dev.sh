@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/vm-ssh.sh 'mkdir -p ~/.local/share/noctalia/plugins/pwa'
-for f in plugin.toml service.luau launcher.luau layout.luau; do
+for f in plugin.toml service.luau launcher.luau; do
   scripts/vm-ssh.sh "cat > ~/.local/share/noctalia/plugins/pwa/$f" \
     < "system_files/usr/share/bit-cubo/plugins/pwa/$f"
 done

@@ -58,7 +58,7 @@ compositor_blur = true
 shadow = true
 reserve_space = true
 
-start = ["launcher", "workspaces", "bitcubo/pwa:layout", "taskbar"]
+start = ["launcher", "workspaces", "noctalia/umbriel-companion:bar", "taskbar"]
 center = ["clock"]
 end = ["tray", "notifications", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]
 
@@ -71,6 +71,10 @@ custom_image_colorize = true
 # Pins da casa: browser e terminal; PWAs o usuário pina com botão direito.
 [widget.taskbar]
 pinned = ["chromium-browser.desktop", "kitty.desktop"]
+
+# Companion oficial: nome do modo visível na bar (glyph + label).
+[widget."noctalia/umbriel-companion:bar"]
+show_layout_name = true
 
 # Hook: GTK (ícones Papirus dark/light + prefer-dark) segue o modo do shell
 [hooks]
@@ -110,5 +114,5 @@ location = "/usr/share/bit-cubo/plugins"
 enabled = true
 
 [plugins]
-enabled = ["bitcubo/pwa"]
+enabled = ["bitcubo/pwa", "noctalia/umbriel-companion"]
 auto_update = "official"
