@@ -1,1 +1,15 @@
+# Credenciais locais (NUNCA commitar)
 .env
+
+# Assinatura cosign (só a .pub vai pro git)
+cosign.key
+
+# Artefatos de build (template)
+_build_*
+output
+_build-*/**
+*_chunkah_*
+*_rpm-ostree_*
+previous.manifest.json
+changelog.md
+output.env
