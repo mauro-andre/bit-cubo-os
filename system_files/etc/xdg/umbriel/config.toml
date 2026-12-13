@@ -42,8 +42,10 @@ minimize_glyph_hover = "#252740FF"
 radius = 3
 
 # Barra de título nas janelas: cara de app (fechar/maximizar/minimizar).
+# "forced": SSD da marca em TODAS as janelas. Com "on" o preferência do cliente
+# vence — e o CSD do Chromium no Wayland não tem botão de minimizar.
 [appearance.title_bar]
-mode = "on"
+mode = "forced"
 height = 28
 title_align = "center"
 button_position = "right"
@@ -68,6 +70,10 @@ down = "overview_spread"
 "Mod+Return" = { action = "spawn kitty", repeat = false }
 "Mod" = "spawn noctalia msg panel-toggle launcher"
 "Mod+Q" = { action = "window-close", repeat = false }
+# Minimize com rastro: o taskbar nativo do Noctalia mostra minimizados (dimmed)
+# e click restaura; estes atalhos são o caminho teclado.
+"Mod+Shift+M" = { action = "window-minimize", repeat = false }
+"Mod+Shift+U" = { action = "window-restore-minimized", repeat = false }
 "Mod+Escape" = "session-quit"
 "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
 "Mod+Shift+S" = { action = "spawn noctalia msg screenshot-region", repeat = false }

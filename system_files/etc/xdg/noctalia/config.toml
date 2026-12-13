@@ -58,7 +58,7 @@ compositor_blur = true
 shadow = true
 reserve_space = true
 
-start = ["launcher", "workspaces", "bitcubo/pwa:taskbar"]
+start = ["launcher", "workspaces", "taskbar"]
 center = ["clock"]
 end = ["tray", "notifications", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]
 
@@ -66,6 +66,11 @@ end = ["tray", "notifications", "network", "bluetooth", "volume", "brightness", 
 [widget.launcher]
 custom_image = "/usr/share/bit-cubo/assets/logo-white.png"
 custom_image_colorize = true
+
+# Taskbar nativo: rodando + minimizados (dimmed, click restaura) + pins = dock.
+# Pins da casa: browser e terminal; PWAs o usuário pina com botão direito.
+[widget.taskbar]
+pinned = ["chromium-browser.desktop", "kitty.desktop"]
 
 # Hook: GTK (ícones Papirus dark/light + prefer-dark) segue o modo do shell
 [hooks]

@@ -19,7 +19,7 @@ editar repo → git push → Actions build.yml (OCI → GHCR + cosign)
   (`~/.local/share/noctalia/plugins`, precedência máxima) + restart do shell.
   **`/usr` é read-only em bootc** — iteração de plugin sem rebuild é por aí.
 - `scripts/vm-test-pwa.sh` — fluxo PWA end-to-end (janela-app Chromium → registry →
-  launcher `/pwa` → taskbar → focus).
+  launcher `/pwa` → Enter foca instância existente; taskbar nativo mostra o app).
 - Light/dark: `noctalia msg theme-mode-set light|dark` (palette BitCubo tem as duas variantes;
   wallpapers, GTK e decorações do Umbriel seguem o modo).
 

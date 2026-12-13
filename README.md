@@ -7,7 +7,8 @@ e um browser normal.
 
 **v0.1.0** — desktop Umbriel (Stacking/flutuante) + Noctalia (quiet by design, palette da
 casa) + Luciole + Greeter + Chromium, com o plugin **`bitcubo/pwa`** baked na imagem:
-PWAs na busca global do launcher, taskbar com ícone e focus, janelas de app flutuantes.
+PWAs na busca global do launcher e no provider `/pwa`, taskbar nativo com pins e
+minimizados, janelas de app flutuantes com foco single-instance.
 Validado em VM (screenshots em `output/shots/`, fluxo em `docs/DEV.md`).
 
 - **Base:** Fedora bootc 45 (OCI, imutável, updates OTA + rollback)
