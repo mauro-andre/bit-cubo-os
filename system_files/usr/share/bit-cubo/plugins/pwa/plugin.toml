@@ -25,3 +25,8 @@ entry = "launcher.luau"
 prefix = "pwa"
 glyph = "apps"
 include_in_global_search = true
+
+# Feedback do modo de layout do Umbriel (workspace ativo) na bar
+[[widget]]
+id = "layout"
+entry = "layout.luau"

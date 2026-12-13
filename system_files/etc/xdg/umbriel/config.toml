@@ -74,6 +74,14 @@ down = "overview_spread"
 # e click restaura; estes atalhos são o caminho teclado.
 "Mod+Shift+M" = { action = "window-minimize", repeat = false }
 "Mod+Shift+U" = { action = "window-restore-minimized", repeat = false }
+# Modos de layout do Umbriel por workspace: stacking (default da casa) →
+# scrolling (tira horizontal estilo niri) → dwindle → master → volta.
+"Mod+Ctrl+L" = { action = "workspace-set-layout toggle stacking scrolling dwindle master", repeat = false }
+# Master ao vivo: largura da área mestre e nº de janelas master.
+"Mod+Alt+H" = { action = "window-modify-primary-extent -0.05", repeat = true }
+"Mod+Alt+L" = { action = "window-modify-primary-extent 0.05", repeat = true }
+"Mod+Alt+J" = { action = "layout-master-count-decrease", repeat = false }
+"Mod+Alt+K" = { action = "layout-master-count-increase", repeat = false }
 "Mod+Escape" = "session-quit"
 "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
 "Mod+Shift+S" = { action = "spawn noctalia msg screenshot-region", repeat = false }
@@ -144,6 +152,14 @@ down = "overview_spread"
 mode = "stacking"
 gap = 8
 
+# Knobs por modo: master = largura da área mestre (fração do output), lado,
+# e comportamento de janelas novas. Ao vivo: Super+Alt+H/L (largura),
+# Super+Alt+J/K (nº de masters).
+[layout.master]
+default_width_fraction = 0.55
+position = "left"
+new_becomes_master = false
+
 [layout.stacking]
 drop_zones = true
 
@@ -151,11 +167,11 @@ drop_zones = true
 top = "maximize"
 
 # ── Window rules ─────────────────────────────────────────────────────────────
-# PWAs: janelas de app de primeira classe (chrome-<appid>-<profile>).
+# PWAs: respeitam o modo de layout do workspace (flutuante no stacking, tiled
+# nos modos tiling). O tamanho inicial só vale quando flutuam.
 [[window_rule]]
 match.app_id = "^chrome-.+-Default$"
 title_bar = "on"
-default_floating = true
 default_floating_size_px = { width = 1200, height = 800 }
 
 # Blur geral (estética quiet/glass do Noctalia)

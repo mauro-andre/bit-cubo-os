@@ -58,7 +58,7 @@ compositor_blur = true
 shadow = true
 reserve_space = true
 
-start = ["launcher", "workspaces", "taskbar"]
+start = ["launcher", "workspaces", "bitcubo/pwa:layout", "taskbar"]
 center = ["clock"]
 end = ["tray", "notifications", "network", "bluetooth", "volume", "brightness", "battery", "control-center", "session"]
 

@@ -79,6 +79,35 @@ local function scan()
 end
 
 -- Janelas PWA rodando: snapshot completo do compositor a cada evento "windows".
+-- Layout ativo: evento "workspaces" → estado "layout" + OSD do shell no change.
+local LAYOUT_GLYPH = {
+	stacking = "stack-2",
+	scrolling = "columns-3",
+	dwindle = "binary-tree",
+	master = "layout-sidebar",
+}
+
+local lastLayout = nil
+
+local function onWorkspaces(data)
+	local active = nil
+	for _, ws in ipairs(data) do
+		if type(ws) == "table" and ws.active == true then
+			active = ws
+			break
+		end
+	end
+	if active == nil or type(active.layout) ~= "string" then
+		return
+	end
+	local changed = lastLayout ~= nil and lastLayout ~= active.layout
+	lastLayout = active.layout
+	noctalia.state.set("layout", { mode = active.layout, workspace = active.name or tostring(active.index or "") })
+	if changed then
+		pcall(noctalia.osd.show, LAYOUT_GLYPH[active.layout] or "layout-2", active.layout)
+	end
+end
+
 local function onCompositorEvent(event, data)
 	if event == "windows" and type(data) == "table" then
 		local running = {}
@@ -97,8 +126,11 @@ local function onCompositorEvent(event, data)
 			end
 		end
 		noctalia.state.set("running", running)
+	elseif event == "workspaces" and type(data) == "table" then
+		onWorkspaces(data)
 	elseif event == "reset" or event == "error" then
 		noctalia.state.set("running", {})
+		lastLayout = nil
 	end
 end
 
@@ -111,7 +143,7 @@ local function subscribe()
 	if type(noctalia.compositor) ~= "table" or type(noctalia.compositor.subscribe) ~= "function" then
 		return
 	end
-	local ok, id = pcall(noctalia.compositor.subscribe, { events = { "windows" } }, onCompositorEvent)
+	local ok, id = pcall(noctalia.compositor.subscribe, { events = { "windows", "workspaces" } }, onCompositorEvent)
 	if ok and type(id) == "number" then
 		subscription = id
 	end
