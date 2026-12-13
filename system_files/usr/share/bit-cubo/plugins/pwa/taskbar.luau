@@ -16,12 +16,16 @@ end
 
 local function iconFor(appid)
 	local cached = iconCache[appid]
-	if cached == nil then
-		local target = desktopIdFor(appid) or ("chrome-" .. appid .. "-Default")
-		cached = noctalia.appIconPath(target, 20) or false
-		iconCache[appid] = cached
+	if cached then
+		return cached
 	end
-	return cached or nil
+	local target = desktopIdFor(appid) or ("chrome-" .. appid .. "-Default")
+	local path = noctalia.appIconPath(target, 20)
+	-- Só cacheia sucesso: miss antes do registry existir não pode virar permanente.
+	if path then
+		iconCache[appid] = path
+	end
+	return path
 end
 
 local function render()
