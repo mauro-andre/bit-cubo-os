@@ -98,6 +98,20 @@ Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
     Noctalia" (owl de terceiros) com defaults Built-In/Noctalia — concluir
     sobrescreveria a palette da marca. `[shell] setup_wizard_enabled = false`
     no system config: o first-run da casa já vem todo baked.
+19. **Double titlebar:** `forced` em tudo = SSD + headerbar CSD dos apps GTK
+    (duas barras). Certo: `mode = "negotiated"` (CSD de quem tem decoração
+    própria é a única barra) + rules `title_bar` por app: kitty `on` (sem CSD),
+    Chromium/PWAs `forced` (CSD dele não tem minimize). E **Umbriel não watchea
+    os arquivos incluídos** do system config: editar `/etc/xdg/umbriel/…` exige
+    `umbriel config-replace <user config>` pra reload ao vivo.
+20. **Tray de plugin:** a API não registra itens SNI; o lugar do widget é a zona
+    da tray da bar (seção `end`). Widget de updates sempre visível com glyph de
+    estado (shield-check / refresh+label), click abre o panel.
+21. **Flatpak --user no first-boot:** install system-wide no boot falha sem
+    session bus ("Cannot autolaunch D-Bus"); oneshot de USUÁRIO em
+    graphical-session-pre com `--user` + remote flathub --user explícito.
+    Ids Flathub são case-sensitive (`org.onlyoffice.desktopeditors`); Satty não
+    está no Flathub → bundle `.flatpak` pinado do GitHub release (`org.satty.Satty`).
 
 ## Apps e atualizações (v0.3.0)
 
