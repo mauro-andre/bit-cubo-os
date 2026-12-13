@@ -4,7 +4,7 @@ minsize = "20 GiB"
 
 # Usuário de TESTE pras VMs locais (qcow2). A instalação real usa ISO (Anaconda
 # cria o usuário) ou rebase (preserva o usuário existente do Kinoite).
-[customizations.user]
+[[customizations.user]]
 name = "mauro"
 password = "bitcubo"
 groups = ["wheel"]
