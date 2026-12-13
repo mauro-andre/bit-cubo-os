@@ -84,6 +84,9 @@ Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
 15. **Recolor de ícone monocromático com alpha:** `-colorize` preenche o alpha inteiro
     (vira bloco sólido). Certo: extrair alpha como máscara e compor cor sólida com
     `-compose CopyOpacity`.
+16. **example.com é teste real de cobertura de fontes:** a página injeta traduções
+    via `/s.js` (árabe RTL, chinês, francês, russo, espanhol). Tofu nela = script
+    sem fonte (árabe foi o caso); CJK+árabe+índicos/SEA agora baked.
 
 ## Credenciais
 
