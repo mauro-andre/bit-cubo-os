@@ -30,11 +30,27 @@ docs/                    # plano, instalação
 
 ```bash
 just build            # imagem OCI local (podman)
-just build-qcow2      # imagem de VM (bootc-image-builder)
+just build-qcow2      # imagem de VM (bootc-image-builder; requer sudo)
 just run-vm-qcow2     # sobe a VM (QEMU, browser em localhost:8006)
 just build-iso        # ISO bootável (live USB / install)
 just lint             # shellcheck
 ```
+
+### VM rootless (sem sudo) — fluxo usado no desenvolvimento
+
+O qcow2 é gerado pelo workflow **build-disk.yml** (Actions) e baixado como artifact
+pra `output/qcow2/disk.qcow2`. A VM roda com QEMU rootless (KVM):
+
+```bash
+scripts/run-vm.sh        # sobe a VM (SSH em 127.0.0.1:2222)
+scripts/vm-autologin.sh  # só VM: auto-login pra subir a sessão sem GUI
+scripts/vm-ssh.sh        # shell na VM
+scripts/vm-shot.sh nome  # screenshot da sessão → output/shots/nome.png
+```
+
+Usuário de teste da VM: `mauro` / `bitcubo` (definido em `disk_config/disk.toml`,
+que também embute a chave SSH de teste). **Não existe na instalação real**
+(ISO cria usuário via Anaconda; rebase preserva o usuário do Kinoite).
 
 ## Instalação (na máquina alvo, que roda Fedora Kinoite)
 
