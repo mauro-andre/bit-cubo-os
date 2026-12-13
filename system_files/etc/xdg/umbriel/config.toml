@@ -167,6 +167,13 @@ drop_zones = true
 top = "maximize"
 
 # ── Window rules ─────────────────────────────────────────────────────────────
+# OnlyOffice (CEF/XWayland): abre maximizado — o CEF desenha uma moldura/sombra
+# própria sem alpha no primeiro map (band preto nas bordas em modo janela).
+# Maximizado ele renderiza limpo; o usuário desmaximiza quando quiser.
+[[window_rule]]
+match.app_id = "^ONLYOFFICE$"
+default_maximize = true
+
 # kitty não tem CSD: SSD da marca com fechar/maximizar/minimizar.
 [[window_rule]]
 match.app_id = "^kitty$"
