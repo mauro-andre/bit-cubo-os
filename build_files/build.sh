@@ -50,8 +50,9 @@ useradd -r -s /usr/bin/nologin -d /var/lib/noctalia-greeter greetd 2>/dev/null |
 GREETER_USER=greetd noctalia-greeter-apply-appearance --setup-system || true
 systemctl enable greetd.service
 
-### Flatpak: Flathub system-wide
-flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+### Flatpak: Flathub system-wide via /etc (persistente em bootc; /var não propaga no rebase)
+mkdir -p /etc/flatpak/remotes.d
+curl -sL https://flathub.org/repo/flathub.flatpakrepo -o /etc/flatpak/remotes.d/flathub.flatpakrepo
 
 ### Serviços do sistema
 systemctl enable NetworkManager.service

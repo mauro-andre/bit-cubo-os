@@ -8,3 +8,4 @@ minsize = "20 GiB"
 name = "mauro"
 password = "bitcubo"
 groups = ["wheel"]
+key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHccu79Yucvw6OPvuaKLMrJMYSkyoGC8cWXxUmdM78YE bit-cubo-vm"
