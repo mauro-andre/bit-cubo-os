@@ -87,6 +87,13 @@ Os temas oficiais KDE (`~/dev-projects/bit-cubo-kde`) são convertidos e baked:
 16. **example.com é teste real de cobertura de fontes:** a página injeta traduções
     via `/s.js` (árabe RTL, chinês, francês, russo, espanhol). Tofu nela = script
     sem fonte (árabe foi o caso); CJK+árabe+índicos/SEA agora baked.
+17. **Não reinventar a roda, de novo:** o plugin oficial `noctalia/umbriel-companion`
+    (vendored v1.4.1, MIT) já faz widget de layout/submap na bar + panel com picker
+    de layouts, steppers de master, presets de largura e switcher de workspaces.
+    Nosso widget `layout.luau` nasceu e foi removido em favor dele; o service do
+    `bitcubo/pwa` mantém só o OSD do shell na mudança de modo (complementar).
+    Vendored em `/usr/share/bit-cubo/plugins/umbriel-companion` (fonte path,
+    read-only, sobrevive a rebase) + `plugins.enabled`.
 
 ## Credenciais
 
