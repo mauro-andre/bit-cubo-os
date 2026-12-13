@@ -17,7 +17,9 @@ jobs:
           set -euo pipefail
           RESP=$(curl -s -u "x:${GH_TOKEN}" \
             "https://ghcr.io/token?scope=repository:mauro-andre/bit-cubo-os:push,pull&service=ghcr.io")
-          echo "$RESP" | jq -r '.token' | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | jq '.access' || true
+          echo "$RESP" | jq -r '.token' | cut -d. -f2 | tr '_-' '/+' | \
+            awk '{printf "%s", $0; for(i=length($0)%4; i<4; i++) printf "="}' | \
+            base64 -d 2>/dev/null | jq '{access, aud, sub}' || true
       - name: Repo workflow permissions setting
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
