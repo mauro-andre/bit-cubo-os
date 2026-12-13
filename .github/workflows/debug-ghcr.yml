@@ -24,3 +24,20 @@ jobs:
         run: |
           curl -s -H "Authorization: Bearer ${GH_TOKEN}" \
             https://api.github.com/repos/mauro-andre/bit-cubo-os/actions/permissions/workflow | jq .
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push test sem e com authfile
+        run: |
+          set -x
+          ls -la "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/containers/" 2>/dev/null || true
+          cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/containers/auth.json" 2>/dev/null || true
+          printf 'FROM scratch\n' > /tmp/Containerfile.empty
+          podman build -q -t ghcr-push-test -f /tmp/Containerfile.empty /tmp
+          echo "--- sem authfile:"
+          podman push ghcr-push-test ghcr.io/mauro-andre/bit-cubo-os:debugtest || true
+          echo "--- com authfile:"
+          podman push --authfile "${HOME}/.docker/config.json" ghcr-push-test ghcr.io/mauro-andre/bit-cubo-os:debugtest
