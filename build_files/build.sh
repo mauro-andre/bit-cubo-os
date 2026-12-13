@@ -25,7 +25,8 @@ dnf5 install -y \
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
   gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp \
   accountsservice git-core tmux \
-  papirus-icon-theme plymouth plymouth-scripts spice-vdagent qemu-guest-agent
+  papirus-icon-theme plymouth plymouth-scripts plymouth-plugin-two-step cantarell-fonts \
+  spice-vdagent qemu-guest-agent
 
 # Terra fora da imagem final (override em /etc vence o vendor em /usr/share/dnf5/repos.d)
 mkdir -p /etc/yum.repos.d
