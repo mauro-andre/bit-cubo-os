@@ -40,7 +40,7 @@ systemctl reboot
 - [ ] Boot direto na sessão Bit Cubo (Dux Greeter → niri + Dux Shell).
 - [ ] GPU/Wi-Fi/som/bluetooth funcionando.
 - [ ] Launcher abre (atalho configurado), PWAs aparecem na busca global.
-- [ ] Instalar um PWA pelo Chromium → ícone no launcher → janela no niri → taskbar (barra/dock) → foco single-instance.
+- [ ] Instalar um PWA pelo Chromium → ícone no launcher → janela no niri → taskbar (`bitcuboTasks` na barra) → foco single-instance.
 - [ ] Flatpak funcionando (`flatpak remote-add --if-not-exists flathub ...` se necessário).
 
 ### 4. Rollback (se algo der errado)

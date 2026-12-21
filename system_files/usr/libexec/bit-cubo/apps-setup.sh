@@ -29,7 +29,6 @@ install_if_missing() {
 
 install_if_missing io.github.kolunmi.Bazaar flathub
 install_if_missing io.missioncenter.MissionCenter flathub
-install_if_missing org.onlyoffice.desktopeditors flathub
 install_if_missing io.github.mauro_andre.bucket-drive bucket-drive
 install_if_missing dev.zed.Zed flathub
 
@@ -43,7 +42,6 @@ fi
 for app in \
   io.github.kolunmi.Bazaar \
   io.missioncenter.MissionCenter \
-  org.onlyoffice.desktopeditors \
   io.github.mauro_andre.bucket-drive \
   dev.zed.Zed \
   org.satty.Satty; do

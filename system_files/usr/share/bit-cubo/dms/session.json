@@ -3,10 +3,17 @@
   "isLightMode": false,
   "perModeWallpaper": true,
   "perMonitorWallpaper": false,
-  "wallpaperPath": "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark.png",
-  "wallpaperPathDark": "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark.png",
-  "wallpaperPathLight": "/usr/share/bit-cubo/wallpapers/light/bit-cubo-light.png",
+  "wallpaperPath": "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark-wave-center.png",
+  "wallpaperPathDark": "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark-wave-center.png",
+  "wallpaperPathLight": "/usr/share/bit-cubo/wallpapers/light/bit-cubo-light-wave-center.png",
   "terminalOverride": "kitty",
+  "barPinnedApps": [
+    "chromium-browser",
+    "kitty",
+    "dev.duxlabs.files",
+    "dev.duxlabs.calendar",
+    "dev.duxlabs.edit"
+  ],
   "dockPins": {
     "dock": [
       "chromium-browser",

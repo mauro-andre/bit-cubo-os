@@ -1,0 +1,799 @@
+import QtQuick
+import Quickshell
+import Quickshell.Widgets
+import qs.Common
+import qs.Services
+import qs.Widgets
+import qs.DCommon.Widgets
+import qs.Modules.Plugins
+
+// bitcuboTasks — barra de tarefas do Bit Cubo OS:
+// - pins fixos (SessionData.barPinnedApps) à esquerda;
+// - separador;
+// - colunas do workspace atual do niri na ordem do layout (esquerda→direita),
+//   um ícone por coluna (badge de contagem quando há janelas empilhadas).
+PluginComponent {
+    id: root
+
+    layerNamespacePlugin: "bitcubo-tasks"
+
+    readonly property int iconPx: Math.max(16, Math.round(root.iconSizeLarge * 1.25))
+    readonly property int cellW: root.iconPx + 10
+    readonly property int cellH: Math.max(root.iconPx + 6, Math.min(root.widgetThickness, root.iconPx + 10))
+
+    property int desktopRevision: 0
+
+    // Drag state (pins reordenam barPinnedApps; colunas usam move-column-to-index no niri).
+    property bool dragging: false
+    property string dragKind: ""
+    property int dragIndex: -1
+    property int dropSlot: -1
+    property string pressKind: ""
+    property int pressIndex: -1
+    property real pressX: 0
+    property real dropMarkerX: 0
+    property Item barRowItem: null
+    property var pinsRep: null
+    property var runsRep: null
+
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() {
+            root.desktopRevision++;
+        }
+    }
+
+    readonly property var pinModel: {
+        var pins = SessionData.barPinnedApps;
+        var out = [];
+        if (Array.isArray(pins)) {
+            for (var i = 0; i < pins.length; i++) {
+                if (typeof pins[i] === "string" && pins[i].length > 0) {
+                    out.push({
+                        "key": "pin_" + pins[i],
+                        "kind": "pin",
+                        "appId": pins[i],
+                        "title": "",
+                        "count": 0,
+                        "focused": false,
+                        "floating": false,
+                        "index": i
+                    });
+                }
+            }
+        }
+        return out;
+    }
+
+    readonly property var niriModel: buildNiriModel()
+
+    function buildNiriModel() {
+        var result = {
+            "items": [],
+            "tiledCount": 0
+        };
+        if (!NiriService || !NiriService.windows)
+            return result;
+
+        var wsId = String(NiriService.focusedWorkspaceId || "");
+        var wins = NiriService.windows || [];
+        var activeWindowId = null;
+        var allWs = NiriService.allWorkspaces || [];
+        for (var wi = 0; wi < allWs.length; wi++) {
+            if (String(allWs[wi].id) === wsId) {
+                activeWindowId = allWs[wi].active_window_id;
+                break;
+            }
+        }
+
+        var colsByKey = ({});
+        var colOrder = [];
+        var floats = [];
+
+        for (var i = 0; i < wins.length; i++) {
+            var w = wins[i];
+            if (String(w.workspace_id) !== wsId)
+                continue;
+            if (w.is_floating) {
+                floats.push(w);
+                continue;
+            }
+            var pos = w.layout && w.layout.pos_in_scrolling_layout;
+            var col = (pos && pos.length >= 2) ? pos[0] : 1000000000;
+            var row = (pos && pos.length >= 2) ? pos[1] : 0;
+            var key = "col_" + col;
+            if (!colsByKey[key]) {
+                colsByKey[key] = {
+                    "col": col,
+                    "entries": []
+                };
+                colOrder.push(key);
+            }
+            colsByKey[key].entries.push({
+                "win": w,
+                "row": row
+            });
+        }
+
+        colOrder.sort(function(a, b) {
+            return (colsByKey[a].col - colsByKey[b].col) || (a < b ? -1 : 1);
+        });
+
+        var items = [];
+        for (var ci = 0; ci < colOrder.length; ci++) {
+            var group = colsByKey[colOrder[ci]];
+            group.entries.sort(function(a, b) {
+                return (a.row - b.row) || (a.win.id - b.win.id);
+            });
+            var colWins = [];
+            for (var e = 0; e < group.entries.length; e++)
+                colWins.push(group.entries[e].win);
+
+            var active = null;
+            for (var a = 0; a < colWins.length; a++) {
+                if (colWins[a].id === activeWindowId) {
+                    active = colWins[a];
+                    break;
+                }
+            }
+            if (!active) {
+                for (var b = 0; b < colWins.length; b++) {
+                    if (colWins[b].is_focused) {
+                        active = colWins[b];
+                        break;
+                    }
+                }
+            }
+            if (!active)
+                active = colWins[0];
+
+            var focused = false;
+            for (var f = 0; f < colWins.length; f++) {
+                if (colWins[f].is_focused) {
+                    focused = true;
+                    break;
+                }
+            }
+
+            items.push({
+                "key": "col_" + group.col,
+                "kind": "column",
+                "appId": active.app_id || "",
+                "title": active.title || "",
+                "windows": colWins,
+                "activeWindowId": active.id,
+                "count": colWins.length,
+                "focused": focused,
+                "floating": false,
+                "draggable": true,
+                "index": items.length
+            });
+        }
+
+        var tiledCount = items.length;
+        for (var fl = 0; fl < floats.length; fl++) {
+            var fw = floats[fl];
+            items.push({
+                "key": "float_" + fw.id,
+                "kind": "floating",
+                "appId": fw.app_id || "",
+                "title": fw.title || "",
+                "windows": [fw],
+                "activeWindowId": fw.id,
+                "count": 1,
+                "focused": !!fw.is_focused,
+                "floating": true,
+                "draggable": false,
+                "index": items.length
+            });
+        }
+
+        result.items = items;
+        result.tiledCount = tiledCount;
+        return result;
+    }
+
+    function appIconSource(appId, title) {
+        var effective = Paths.moddedAppId(appId || "");
+        var coreIcon = AppSearchService.windowIcon(appId || "", {
+            "title": title || ""
+        });
+        if (coreIcon)
+            return IconThemeService.bareIcon(coreIcon);
+        var entry = DesktopEntries.heuristicLookup(effective);
+        return IconThemeService.bareIcon(Paths.getAppIcon(effective, entry));
+    }
+
+    function appDisplayName(appId, title) {
+        var effective = Paths.moddedAppId(appId || "");
+        var entry = DesktopEntries.heuristicLookup(effective);
+        var name = Paths.getAppName(effective, entry);
+        return name || appId || "?";
+    }
+
+    function focusWindowId(id) {
+        if (id === undefined || id === null || id === "")
+            return;
+        NiriService.focusWindow(id);
+    }
+
+    function findAppWindow(appId) {
+        var target = Paths.moddedAppId(appId || "");
+        var wins = NiriService.windows || [];
+        var best = null;
+        var bestScore = -1;
+        for (var i = 0; i < wins.length; i++) {
+            var w = wins[i];
+            var wid = Paths.moddedAppId(w.app_id || "");
+            if (wid !== target && w.app_id !== appId)
+                continue;
+            var ts = w.focus_timestamp;
+            var ft = ts ? (ts.secs || 0) * 1000000000 + (ts.nanos || 0) : 0;
+            var score = (w.is_focused ? 1e30 : 0) + ft;
+            if (score > bestScore) {
+                bestScore = score;
+                best = w;
+            }
+        }
+        return best;
+    }
+
+    function launchApp(appId) {
+        if (!appId)
+            return;
+        var effective = Paths.moddedAppId(appId);
+        var entry = DesktopEntries.heuristicLookup(effective);
+        if (entry) {
+            SessionService.launchDesktopEntry(entry);
+            return;
+        }
+        Quickshell.execDetached(["gtk-launch", appId]);
+    }
+
+    function activatePinned(appId) {
+        if (!appId)
+            return;
+        var w = findAppWindow(appId);
+        if (w) {
+            focusWindowId(w.id);
+            return;
+        }
+        launchApp(appId);
+    }
+
+    function isPinnedApp(appId) {
+        var pins = SessionData.barPinnedApps || [];
+        return pins.indexOf(appId) !== -1;
+    }
+
+    function pinApp(appId) {
+        if (!appId || isPinnedApp(appId))
+            return;
+        var pins = (SessionData.barPinnedApps || []).slice();
+        pins.push(appId);
+        SessionData.setBarPinnedApps(pins);
+    }
+
+    function unpinApp(appId) {
+        var pins = (SessionData.barPinnedApps || []).filter(function(p) {
+            return p !== appId;
+        });
+        SessionData.setBarPinnedApps(pins);
+    }
+
+    function openCellMenu(cellItem, data, kind) {
+        if (!cellItem || !data)
+            return;
+        var p = cellItem.mapToItem(null, cellItem.width / 2, cellItem.height);
+        cellMenu.targetData = data;
+        cellMenu.targetKind = kind;
+        cellMenu.openFromBar({
+            "x": p.x + (root.parentScreen?.x ?? 0),
+            "y": p.y + (root.parentScreen?.y ?? 0),
+            "edge": root.axis?.edge ?? "top",
+            "isVertical": root.axis?.isVertical ?? false,
+            "screen": root.parentScreen
+        });
+    }
+
+    function activateColumn(item) {
+        if (!item || !item.activeWindowId)
+            return;
+        if (!item.focused) {
+            focusWindowId(item.activeWindowId);
+            return;
+        }
+        if (item.windows && item.windows.length > 1) {
+            var idx = -1;
+            for (var i = 0; i < item.windows.length; i++) {
+                if (item.windows[i].id === item.activeWindowId) {
+                    idx = i;
+                    break;
+                }
+            }
+            var next = item.windows[(idx + 1) % item.windows.length];
+            if (next)
+                focusWindowId(next.id);
+        }
+    }
+
+    function closeColumn(item) {
+        if (!item || !item.activeWindowId)
+            return;
+        Quickshell.execDetached(["niri", "msg", "action", "close-window", "--id", String(item.activeWindowId)]);
+    }
+
+    function beginPress(kind, index, x) {
+        root.pressKind = kind;
+        root.pressIndex = index;
+        root.pressX = x;
+        root.dragging = false;
+        root.dragKind = "";
+        root.dragIndex = -1;
+        root.dropSlot = -1;
+    }
+
+    function updatePress(kind, index, x) {
+        if (root.pressKind === "" || root.pressKind !== kind || root.pressIndex !== index)
+            return;
+        var canDrag = false;
+        if (kind === "pin") {
+            canDrag = true;
+        } else if (kind === "run") {
+            var item = root.niriModel.items[index];
+            canDrag = !!(item && item.draggable);
+        }
+        if (!root.dragging) {
+            if (!canDrag || Math.abs(x - root.pressX) < 6)
+                return;
+            root.dragging = true;
+            root.dragKind = kind;
+            root.dragIndex = index;
+        }
+        var slot = root.computeDropSlot(kind, x);
+        root.dropSlot = slot;
+        root.dropMarkerX = root.computeDropMarkerX(kind, slot);
+    }
+
+    function cancelPress() {
+        root.pressKind = "";
+        root.pressIndex = -1;
+        root.pressX = 0;
+        root.dragging = false;
+        root.dragKind = "";
+        root.dragIndex = -1;
+        root.dropSlot = -1;
+    }
+
+    function computeDropSlot(kind, x) {
+        var count = kind === "pin" ? root.pinModel.length : root.niriModel.tiledCount;
+        var rep = kind === "pin" ? root.pinsRep : root.runsRep;
+        if (!rep || count <= 0)
+            return 0;
+        for (var i = 0; i < count; i++) {
+            var cell = rep.itemAt(i);
+            if (!cell)
+                continue;
+            var center = cell.mapToItem(root.barRowItem, cell.width / 2, cell.height / 2).x;
+            if (x < center)
+                return i;
+        }
+        return count;
+    }
+
+    function computeDropMarkerX(kind, slot) {
+        var count = kind === "pin" ? root.pinModel.length : root.niriModel.tiledCount;
+        var rep = kind === "pin" ? root.pinsRep : root.runsRep;
+        if (!rep || !root.barRowItem || count <= 0)
+            return 0;
+        if (slot <= 0) {
+            var first = rep.itemAt(0);
+            return first ? first.mapToItem(root.barRowItem, 0, 0).x - 1 : 0;
+        }
+        if (slot >= count) {
+            var last = rep.itemAt(count - 1);
+            return last ? last.mapToItem(root.barRowItem, last.width, 0).x + 1 : 0;
+        }
+        var prev = rep.itemAt(slot - 1);
+        var next = rep.itemAt(slot);
+        if (!prev || !next)
+            return 0;
+        var a = prev.mapToItem(root.barRowItem, prev.width, 0).x;
+        var b = next.mapToItem(root.barRowItem, 0, 0).x;
+        return (a + b) / 2;
+    }
+
+    function finishDrag() {
+        if (!root.dragging) {
+            root.cancelPress();
+            return;
+        }
+        var kind = root.dragKind;
+        var from = root.dragIndex;
+        var slot = root.dropSlot;
+        var count = kind === "pin" ? root.pinModel.length : root.niriModel.tiledCount;
+        if (slot < 0)
+            slot = from + 1;
+        var to = slot > from ? slot - 1 : slot;
+        if (to < 0)
+            to = 0;
+        if (to >= count)
+            to = count - 1;
+        if (to !== from) {
+            if (kind === "pin")
+                reorderPins(from, to);
+            else if (kind === "run")
+                moveNiriColumn(from, to);
+        }
+        root.cancelPress();
+    }
+
+    function reorderPins(from, to) {
+        var order = [];
+        for (var i = 0; i < root.pinModel.length; i++)
+            order.push(root.pinModel[i].appId);
+        if (from < 0 || from >= order.length || to < 0 || to >= order.length)
+            return;
+        var moved = order.splice(from, 1)[0];
+        order.splice(to, 0, moved);
+        SessionData.setBarPinnedApps(order);
+    }
+
+    function moveNiriColumn(from, to) {
+        var items = root.niriModel.items || [];
+        var item = items[from];
+        if (!item || !item.draggable || !item.activeWindowId)
+            return;
+        var targetIndex = to + 1;
+        var cmd = "niri msg action focus-window --id " + String(item.activeWindowId) + " && niri msg action move-column-to-index " + String(targetIndex);
+        Quickshell.execDetached(["sh", "-c", cmd]);
+    }
+
+    component TaskCell: Item {
+        id: cell
+
+        property var cellData: null
+        property string cellKind: "run"
+        property int cellIndex: -1
+
+        readonly property bool isPin: cellKind === "pin"
+        readonly property bool focused: !isPin && cellData && cellData.focused === true
+        readonly property bool hovered: mouseArea.containsMouse
+
+        signal activated()
+        signal middleClicked()
+        signal rightClicked(var item)
+
+        width: root.cellW
+        height: root.cellH
+
+        opacity: root.dragging && root.dragKind === cellKind && root.dragIndex === cellIndex ? 0.35 : 1
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 80
+            }
+        }
+
+        readonly property string iconSource: {
+            root.desktopRevision;
+            return root.appIconSource(cellData ? cellData.appId : "", cellData ? cellData.title : "");
+        }
+
+        Rectangle {
+            id: pill
+            anchors.centerIn: parent
+            width: root.iconPx + 8
+            height: root.iconPx + 8
+            radius: Theme.cornerRadiusS
+            color: cell.focused ? Theme.selectedContainer : (mouseArea.containsMouse ? Theme.withAlpha(Theme.surfaceText, 0.08) : "transparent")
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: 100
+                }
+            }
+        }
+
+        IconImage {
+            id: iconImg
+            anchors.centerIn: parent
+            width: root.iconPx
+            height: root.iconPx
+            source: cell.iconSource
+            smooth: true
+            mipmap: true
+            asynchronous: true
+            visible: status === Image.Ready
+            opacity: cellData && cellData.floating ? 0.92 : 1
+        }
+
+        StyledText {
+            anchors.centerIn: parent
+            visible: !iconImg.visible
+            text: {
+                var name = root.appDisplayName(cellData ? cellData.appId : "", cellData ? cellData.title : "");
+                return name.charAt(0).toUpperCase();
+            }
+            font.pixelSize: 11
+            font.weight: Font.Medium
+            color: cell.focused ? Theme.onSelectedContainer : Theme.surfaceText
+        }
+
+        Rectangle {
+            visible: !cell.isPin && cellData && (cellData.count || 1) > 1
+            anchors.right: pill.right
+            anchors.top: pill.top
+            anchors.rightMargin: -3
+            anchors.topMargin: -3
+            width: 14
+            height: 14
+            radius: 7
+            color: Theme.primary
+            z: 2
+
+            StyledText {
+                anchors.centerIn: parent
+                text: cellData && cellData.count > 9 ? "9+" : String(cellData ? cellData.count : "")
+                font.pixelSize: 9
+                font.weight: Font.Bold
+                color: Theme.onPrimary
+            }
+        }
+
+        DIcon {
+            visible: !cell.isPin && cellData && cellData.floating === true
+            name: "picture_in_picture_alt"
+            size: 10
+            color: Theme.surfaceVariantText
+            anchors.right: pill.right
+            anchors.bottom: pill.bottom
+            anchors.rightMargin: -2
+            anchors.bottomMargin: -2
+            z: 2
+        }
+
+        Rectangle {
+            visible: cell.focused
+            anchors.horizontalCenter: pill.horizontalCenter
+            anchors.bottom: pill.bottom
+            anchors.bottomMargin: 1
+            width: 4
+            height: 4
+            radius: 2
+            color: Theme.onSelectedContainer
+            opacity: 0.9
+            z: 3
+        }
+
+        MouseArea {
+            id: mouseArea
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+            cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+            property bool pressActive: false
+
+            function rowX(mouse) {
+                var p = cell.mapToItem(root.barRowItem, mouse.x, mouse.y);
+                return p.x;
+            }
+
+            onPressed: mouse => {
+                if (mouse.button === Qt.LeftButton) {
+                    pressActive = true;
+                    root.beginPress(cell.cellKind, cell.cellIndex, rowX(mouse));
+                }
+            }
+
+            onPositionChanged: mouse => {
+                if (!pressActive || !(mouse.buttons & Qt.LeftButton))
+                    return;
+                root.updatePress(cell.cellKind, cell.cellIndex, rowX(mouse));
+            }
+
+            onReleased: mouse => {
+                if (mouse.button !== Qt.LeftButton)
+                    return;
+                var wasDragging = root.dragging;
+                pressActive = false;
+                if (wasDragging) {
+                    root.finishDrag();
+                    return;
+                }
+                root.cancelPress();
+                if (contains(Qt.point(mouse.x, mouse.y)))
+                    cell.activated();
+            }
+
+            onCanceled: {
+                pressActive = false;
+                root.cancelPress();
+            }
+
+            onClicked: mouse => {
+                if (mouse.button === Qt.MiddleButton)
+                    cell.middleClicked();
+                else if (mouse.button === Qt.RightButton)
+                    cell.rightClicked(cell);
+            }
+        }
+    }
+
+    DContextMenu {
+        id: cellMenu
+
+        property var targetData: null
+        property string targetKind: ""
+
+        layerNamespace: "dms:bitcubo-tasks-menu"
+        menuItems: {
+            var items = [];
+            var d = cellMenu.targetData;
+            if (!d)
+                return items;
+            if (cellMenu.targetKind === "pin") {
+                items.push({
+                    "type": "item",
+                    "icon": "open_in_new",
+                    "text": "Abrir " + root.appDisplayName(d.appId, ""),
+                    "action": () => root.launchApp(d.appId)
+                });
+                items.push({
+                    "type": "separator"
+                });
+                items.push({
+                    "type": "item",
+                    "icon": "keep_off",
+                    "text": "Desafixar da barra",
+                    "action": () => root.unpinApp(d.appId)
+                });
+                return items;
+            }
+            var wins = d.windows || [];
+            for (var i = 0; i < wins.length; i++) {
+                const win = wins[i];
+                items.push({
+                    "type": "item",
+                    "icon": "open_in_full",
+                    "text": (win.title || root.appDisplayName(win.app_id || "", "")) + (win.is_focused ? "  •" : ""),
+                    "action": () => root.focusWindowId(win.id)
+                });
+            }
+            if (wins.length > 1)
+                items.push({
+                    "type": "separator"
+                });
+            var pinned = root.isPinnedApp(d.appId || "");
+            items.push({
+                "type": "item",
+                "icon": pinned ? "keep_off" : "push_pin",
+                "text": pinned ? "Desafixar da barra" : "Fixar na barra",
+                "action": () => {
+                    if (pinned)
+                        root.unpinApp(d.appId);
+                    else
+                        root.pinApp(d.appId);
+                }
+            });
+            items.push({
+                "type": "item",
+                "icon": "close",
+                "text": "Fechar janela",
+                "isDestructive": true,
+                "action": () => root.closeColumn(d)
+            });
+            return items;
+        }
+        onOpenStateChanged: {
+            const screenName = root.parentScreen?.name;
+            if (!screenName)
+                return;
+            if (openState)
+                TrayMenuManager.registerMenu(screenName, cellMenu.contextWindow);
+            else
+                TrayMenuManager.unregisterMenu(screenName);
+        }
+        Component.onDestruction: {
+            if (openState && root.parentScreen?.name)
+                TrayMenuManager.unregisterMenu(root.parentScreen.name);
+        }
+    }
+
+    horizontalBarPill: Component {
+        Item {
+            id: barItem
+
+            implicitWidth: row.implicitWidth
+            implicitHeight: row.implicitHeight
+
+            Component.onCompleted: root.barRowItem = barItem
+            Component.onDestruction: {
+                if (root.barRowItem === barItem)
+                    root.barRowItem = null;
+            }
+
+            Row {
+                id: row
+                spacing: 0
+
+                Row {
+                    id: pinsRow
+                    visible: root.pinModel.length > 0
+                    spacing: 2
+
+                    Repeater {
+                        id: pinsRepeater
+                        model: root.pinModel
+
+                        Component.onCompleted: root.pinsRep = pinsRepeater
+                        Component.onDestruction: {
+                            if (root.pinsRep === pinsRepeater)
+                                root.pinsRep = null;
+                        }
+
+                        delegate: TaskCell {
+                            cellData: modelData
+                            cellKind: "pin"
+                            cellIndex: index
+                            onActivated: root.activatePinned(modelData.appId)
+                            onRightClicked: item => root.openCellMenu(item, modelData, "pin")
+                        }
+                    }
+                }
+
+                Item {
+                    visible: root.pinModel.length > 0 && root.niriModel.items.length > 0
+                    width: visible ? 10 : 0
+                    height: row.height
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 1
+                        height: Math.round(row.height * 0.42)
+                        radius: 1
+                        color: Theme.withAlpha(Theme.outline, 0.8)
+                    }
+                }
+
+                Row {
+                    id: runsRow
+                    visible: root.niriModel.items.length > 0
+                    spacing: 2
+
+                    Repeater {
+                        id: runsRepeater
+                        model: root.niriModel.items
+
+                        Component.onCompleted: root.runsRep = runsRepeater
+                        Component.onDestruction: {
+                            if (root.runsRep === runsRepeater)
+                                root.runsRep = null;
+                        }
+
+                        delegate: TaskCell {
+                            cellData: modelData
+                            cellKind: "run"
+                            cellIndex: index
+                            onActivated: root.activateColumn(modelData)
+                            onMiddleClicked: root.closeColumn(modelData)
+                            onRightClicked: item => root.openCellMenu(item, modelData, "run")
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: root.dragging
+                x: Math.round(root.dropMarkerX - width / 2)
+                anchors.verticalCenter: parent.verticalCenter
+                width: 2
+                height: root.iconPx + 8
+                radius: 1
+                color: Theme.primary
+                z: 20
+            }
+        }
+    }
+}

@@ -21,7 +21,7 @@ Um OS Linux onde **os apps são o produto e o OS é o encanamento invisível**. 
 
 ### Stack escolhido (100% Dux + niri)
 - **Compositor:** niri — scrollable-tiling Wayland, KDL, integração systemd nativa.
-- **Shell/desktop:** Dux Modular Shell (DMS) — barra, launcher/spotlight, dock, control center,
+- **Shell/desktop:** Dux Modular Shell (DMS) — barra com pins + colunas do niri (`bitcuboTasks`), launcher/spotlight, control center,
   notificações, lock screen, OSDs, temas (matugen), plugins QML.
 - **Suíte Dux:** Dux Greeter (greetd), Dux Search (`dsearch`), Dux Calendar (`dcal`),
   Dux Files (`dfiles`), Dux Edit (`dedit`), Dux GOP (`dgop`), Dux Icons (`dux-icons`).
@@ -81,7 +81,7 @@ O trabalho autoral = **integração PWA-first** (plugin DMS + helpers + tema da 
 
 ### 4.1 Princípio
 PWA-first = ponte entre o **motor PWA (Chromium)** e o **shell/compositor (DMS/niri)**.
-Três camadas: motor (pronto), integração nativa do DMS (apps `.desktop`, dock/running apps),
+Três camadas: motor (pronto), integração nativa do DMS (apps `.desktop`, barra/`bitcuboTasks`),
 e nossa ponte (plugin `bitcuboPwa` + helpers shell).
 
 ### 4.2 APIs reais (DMS 2.2 + niri)
@@ -98,8 +98,9 @@ e nossa ponte (plugin `bitcuboPwa` + helpers shell).
 - **Chromium PWA:** `.desktop` em `~/.local/share/applications/chrome-<appid>-<perfil>.desktop`
   com `StartupWMClass=chrome-<appid>-<perfil>`; janela com `app_id` igual; ícone em
   `~/.local/share/icons/hicolor/...`; notificações DBus.
-- **DMS bar/dock:** taskbar nativa (`runningApps` na barra + `appsDock` no dock) já agrupa
-  janelas PWA pelo app id; `dockPins` usa app ids sem `.desktop`.
+- **DMS barra/pins:** plugin próprio `bitcuboTasks` na barra: pins fixos em `barPinnedApps`
+  (arrastáveis) + separador + colunas abertas do niri na ordem do layout (arrastar reordena
+  via `move-column-to-index`); dock desligada (`dockPins` fica como fallback).
 
 ### 4.3 Arquivos autorais
 ```
@@ -112,6 +113,9 @@ e nossa ponte (plugin `bitcuboPwa` + helpers shell).
 /etc/xdg/quickshell/dms-plugins/bitcubo-system/
   plugin.json
   SystemUpdates.qml # widget de updates (bootc status / upgrade --check / pkexec uupd / reboot)
+/etc/xdg/quickshell/dms-plugins/bitcubo-tasks/
+  plugin.json
+  TasksBar.qml      # barra de tarefas: pins + colunas do niri em ordem, drag reordena no niri
 /etc/xdg/xdg-desktop-portal/niri-portals.conf  # FileChooser=dfiles
 /usr/share/bit-cubo/themes/BitCubo.json        # tema DMS dark+light da marca
 /usr/share/bit-cubo/niri/{config.kdl,dms/*.kdl} # defaults niri + fragmentos DMS
@@ -126,7 +130,7 @@ Chromium instala PWA → .desktop + ícone
   → launcher plugin (getItems) → spotlight busca global → Enter (pwa-open.sh)
       → janela já existe? niri msg action focus-window --id <id>
       → senão gtk-launch <desktop_id> (chromium --app=...)
-  → janela no niri → DMS runningApps/dock mostra ícone do app (taskbar)
+  → janela no niri → bitcuboTasks mostra a coluna do app na barra (ordem do niri)
   → notificações via DBus → DMS notification daemon
 ```
 
@@ -152,15 +156,18 @@ Chromium instala PWA → .desktop + ícone
 ### Fase 2 — Desktop config + identidade (feito)
 - niri default `config.kdl` + fragmentos DMS (`dms/*.kdl`: binds, layout, colors, animations,
   input, cursor, alttab) + regra OnlyOffice maximizado.
-- Tema DMS custom BitCubo dark/light; wallpapers por modo; GTK via adw-gtk3/matugen; ícones
-  Papirus light/dark por modo; cursor BitCubo.
-- Barra flutuante da marca (launcher, workspaces, running apps, clock, updates, tray, notif,
-  battery, control center) + dock fixo com pins (Chromium, kitty, Dux Files/Calendar/Edit).
+- Tema DMS custom BitCubo dark/light (paleta KDE + `success`); wallpapers oficiais Wave
+  center por modo; vidro Lucid (blur niri + transparências 0.22/0.35/0.70 + kitty 0.85);
+  GTK via adw-gtk3/matugen; ícones Papirus light/dark por modo; cursor BitCubo.
+- Barra flutuante da marca (launcher, workspaces, bitcuboTasks com pins + colunas abertas
+  do niri, clock, updates, tray, notif, battery, control center), sem dock; pins Chromium,
+  kitty, Dux Files/Calendar/Edit em `barPinnedApps`.
 - Dux Greeter com tema/wallpaper da marca (seed em `/var/cache/dms-greeter`).
 
 ### Fase 3 — Plugins da casa (feito)
 - `bitcuboPwa`: registry + busca global + foco single-instance; helpers `pwa-list.sh`/`pwa-open.sh`.
 - `bitcuboSystem`: widget/popout de updates (bootc + uupd) + polkit rule.
+- `bitcuboTasks`: pins fixos + colunas do niri na ordem do layout; drag reordena o niri; menu de contexto.
 - Validado em VM local: PWA end-to-end, painel de updates, light/dark.
 
 ### Fase 4 — Instalador próprio (próxima etapa, após aprovação)
@@ -208,10 +215,11 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
 ## 8. Critérios de sucesso do MVP
 
 - [x] Imagem OCI bootc builda via Actions → GHCR (+ cosign; pacote público e linkado ao repo).
-- [x] Desktop 100% Dux + niri: DMS tema Bit Cubo dark/light, wallpapers, Papirus teal, cursor.
+- [x] Desktop 100% Dux + niri: DMS tema Bit Cubo dark/light, wallpapers Wave center, vidro
+      Lucid (blur/transparências), Papirus teal, cursor.
 - [x] Dux Greeter com marca; sessão niri pinada; DMS sobe via niri.service.
 - [x] PWA aparece na **busca global** do spotlight com ícone; lança janela no niri; segunda
-      ativação foca a janela existente (single-instance); aparece na taskbar (runningApps/dock).
+      ativação foca a janela existente (single-instance); aparece na taskbar (`bitcuboTasks` na barra).
 - [x] Painel de atualizações `bitcuboSystem` funcional (bootc status; Verificar; uupd; reboot staged).
 - [x] Dux Files/Calendar/Edit/Search ativos e com tema coerente; portal FileChooser dfiles.
 - [x] VM local rootless (QEMU container + KVM/virgl + VNC + QMP) com screenshots.

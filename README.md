@@ -11,7 +11,7 @@ Dux (Greeter, Search, Calendar, Files, Edit, GOP, Icons) sobre o compositor
 
 - **Base:** Fedora bootc 45 (OCI, imutável, updates OTA + rollback)
 - **Compositor:** niri (Wayland, KDL) — integração nativa com systemd (`niri.service`)
-- **Shell:** Dux Modular Shell (DMS) — tema Bit Cubo (dark + light), matugen, plugins QML
+- **Shell:** Dux Modular Shell (DMS) — tema Bit Cubo (dark + light) com vidro Lucid (blur/transparências), matugen, plugins QML
 - **Suíte Dux:** `dux-greeter` (greetd), `dux-search` (`dsearch`), `dux-calendar` (`dcal`),
   `dux-files` (`dfiles`), `dux-edit` (`dedit`), `dux-gop` (`dgop`), `dux-icons`
 - **Motor PWA:** Chromium + plugin DMS **`bitcuboPwa`** (daemon + launcher, baked na imagem)

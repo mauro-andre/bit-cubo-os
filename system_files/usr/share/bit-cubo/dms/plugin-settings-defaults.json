@@ -5,5 +5,8 @@
   },
   "bitcuboSystem": {
     "enabled": true
+  },
+  "bitcuboTasks": {
+    "enabled": true
   }
 }

@@ -13,16 +13,21 @@
   `dux-calendar` (`dcal.service`), `dux-files` (`dfiles.service` + portal FileChooser),
   `dux-edit` (`dedit`), `dux-gop` (`dgop`), `dux-icons`.
 - **Motor PWA:** Chromium + plugin DMS `bitcuboPwa` (daemon + launcher em QML, baked em
-  `/etc/xdg/quickshell/dms-plugins/bitcubo-pwa`). A taskbar é nativa do DMS (RunningApps
-  na barra + dock); o plugin cuida do registry e do foco single-instance via
-  `niri msg action focus-window`.
+  `/etc/xdg/quickshell/dms-plugins/bitcubo-pwa`). O plugin cuida do registry e do foco
+  single-instance via `niri msg action focus-window`.
+- **Barra de tarefas:** plugin próprio `bitcuboTasks` (`/etc/xdg/quickshell/dms-plugins/bitcubo-tasks`):
+  pins fixos (`barPinnedApps`) + separador + colunas do workspace atual do niri na ordem do
+  layout (um ícone por coluna, badge de janelas empilhadas, flutuantes no fim). Arrastar
+  coluna reordena no niri (`focus-window` + `move-column-to-index`); arrastar pin reordena
+  `barPinnedApps`; botão direito abre menu fixar/desafixar/fechar. Dock desligada.
 - **Atualizações:** uupd (bootc + flatpak) + plugin DMS `bitcuboSystem`
   (`/etc/xdg/quickshell/dms-plugins/bitcubo-system`), `pkexec bootc status --json`
   liberado pela regra polkit `49-bitcubo-bootc.rules`.
 - **Tema:** `/usr/share/bit-cubo/themes/BitCubo.json` (dark + light, formato DMS) +
   matugen gerando templates (niri, GTK, Qt, kitty…). `dms ipc call theme light|dark|toggle`.
-- **Identidade:** wallpapers 4K por modo, greeter com cubo no rodapé, cursores BitCubo,
-  Papirus teal, kitty tema da casa, Plymouth Bit Cubo.
+  Vidro **Lucid** (blur niri + transparências) no `00-bitcubo.json`.
+- **Identidade:** wallpapers oficiais 4K Wave center por modo, greeter com o Wave dark,
+  cursores BitCubo, Papirus teal, kitty tema da casa, Plymouth Bit Cubo.
 
 ## Ciclo de iteração local (sem sudo)
 
@@ -45,17 +50,18 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
 - `scripts/vm-autologin.sh`: **só VM** — adiciona `[initial_session]` no greetd e remove
   `/run/greetd.run` (o greetd só executa auto-login uma vez por boot). Use só durante iteração;
   para testar o greeter de verdade, reboote sem auto-login.
-- `scripts/vm-plugin-dev.sh`: sincroniza o plugin PWA pro dir de usuário do DMS
-  (`~/.config/dms/plugins/bitcubo-pwa`, precedência sobre o baked) + restart do `dms.service`.
+- `scripts/vm-plugin-dev.sh`: sincroniza os plugins da casa (`bitcubo-pwa`, `bitcubo-tasks`)
+  pro dir de usuário do DMS (`~/.config/dms/plugins/`, precedência sobre o baked) + restart
+  do `dms.service`.
 - `scripts/vm-test-pwa.sh`: fluxo PWA end-to-end (fixture `.desktop` → busca global no
   spotlight → lança janela → segunda busca foca a mesma janela/single-instance).
 
 ### Dicas de iteração sem rebuild
 
-- `~/.config/dms/config.d/00-bitcubo.json` é o drop-in da marca (barra, dock, tema, ícones,
-  cursor). Editar na VM + `systemctl --user restart dms.service` recarrega tudo.
-- `~/.local/state/dms/session.json` guarda wallpaper por modo, `terminalOverride`, `dockPins`
-  e modo light/dark. `dms ipc call settings dump` mostra os ajustes efetivos;
+- `~/.config/dms/config.d/00-bitcubo.json` é o drop-in da marca (barra/bitcuboTasks, tema,
+  ícones, cursor). Editar na VM + `systemctl --user restart dms.service` recarrega tudo.
+- `~/.local/state/dms/session.json` guarda wallpaper por modo, `terminalOverride`,
+  `barPinnedApps`/`dockPins` e modo light/dark. `dms ipc call settings dump` mostra os ajustes efetivos;
   `dms ipc call settings get barConfigs` / `dockConfigs` / `session`.
 - `dms doctor` (como usuário, não root) diagnostica dependências.
 - DMS NÃO tem config system-wide de usuário (diferente de compositores que leem `/etc/xdg`):
@@ -67,8 +73,14 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
 
 - `color-schemes/*.colors` → `system_files/usr/share/bit-cubo/themes/BitCubo.json`
   (formato de tema custom do DMS com variantes `dark` e `light`; paleta teal/navy da casa).
-- `wallpapers/*` → wallpapers 4K por modo (`wallpapers/{dark,light}/`) + variante
-  `wallpapers/greeter/` com o cubo no rodapé; `assets/logo-*` → launcher/dock/greeter.
+- `wallpapers/bit-cubo-{dark,light}-wave-center.png` (oficiais do bit-cubo-kde: Wave 4K
+  com cubo central) → `wallpapers/{dark,light}/`; o dark também é o wallpaper do greeter;
+  `assets/logo-*` → launcher/greeter.
+- Vidro **Lucid** (preset do bit-cubo-kde adaptado ao DMS/niri em `00-bitcubo.json`):
+  barra 0.22 (dock desligada; mesmo valor se reativada), popups/modais 0.35,
+  foreground layers 0.70, blur 56 px +
+  borda 0.35/outline 0.12; kitty 15% (`background_opacity 0.85`) + `background-effect`
+  `blur true` na window-rule do niri.
 - `cursors/BitCubo` → `/usr/share/icons/BitCubo` + `XCURSOR_THEME` em `/etc/environment`
   e `dms/cursor.kdl`.
 - `plymouth/bit-cubo` → splash de boot (initramfs regenerado no build).
@@ -123,27 +135,47 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
 15. **`prefer-no-csd` no niri** + `draw-border-with-background false` deixa uma decoração só
     (sem dupla titlebar) nos apps que negociam CSD; `geometry-corner-radius` + `clip-to-geometry`
     nos fragments do DMS.
-16. **Barra/dock do DMS:** configuração completa em `barConfigs`/`dockConfigs` dentro do
-    config.d (objetos não são setáveis via IPC). `dockPins` usa o **app id sem `.desktop`**
-    (`chromium-browser`, `kitty`, `dev.duxlabs.files`, ...). `smartAutoHide: false` mantém o
-    dock visível com janelas tileadas (niri reserva a área via strut).
+16. **Barra de tarefas `bitcuboTasks` (sem dock):** configuração em `barConfigs`/`dockConfigs`
+    dentro do config.d (objetos não são setáveis via IPC). A barra usa o plugin
+    `/etc/xdg/quickshell/dms-plugins/bitcubo-tasks/` (widget `bitcuboTasks`, habilitado em
+    `plugin_settings.json`), que substitui o `appsDock` nativo:
+    - **pins** de `barPinnedApps` em `~/.local/state/dms/session.json` (app id **sem `.desktop`**:
+      `chromium-browser`, `kitty`, `dev.duxlabs.files`, ...), arrastáveis para reordenar;
+    - **separador** e depois as colunas do **workspace atual** do niri em ordem de layout
+      (`NiriService.windows`, `layout.pos_in_scrolling_layout`), um ícone por coluna, badge
+      quando há janelas empilhadas e flutuantes no fim;
+    - **drag** de coluna executa `niri msg action focus-window --id <id> && niri msg action
+      move-column-to-index <idx 1-based>` (reordena o layout de verdade);
+    - clique foca/cicla a janela da coluna; botão do meio fecha; direito abre menu
+      fixar/desafixar/fechar.
+    `dockConfigs[0].enabled: false` desliga a dock (os `dockPins` ficam como fallback).
 17. **DMS What's New:** modal de release aparece no primeiro login se não houver
     `~/.config/dms/.changelog-2.2` (conteúdo `2.2\n`) e `.firstlaunch`; o seed cria os dois.
     `[shell]`/FirstLaunch: com settings já existente o DMS marca silenciosamente como não-first.
 18. **Hooks de teclado no niri:** binds do DMS em `~/.config/niri/dms/binds.kdl`; incluir os
     fragmentos `dms/*.kdl` no `config.kdl` (o DMS regrava layout/cores/binds/input/animations).
-19. **OnlyOffice (CEF/XWayland) no niri:** `xwayland-satellite` vem como dependência do niri;
-    a regra virou `open-maximized true` (KDL) no `config.kdl`.
+19. **OnlyOffice (opcional, CEF/XWayland) no niri:** `xwayland-satellite` vem como
+    dependência do niri; a regra de `open-maximized true` (KDL) fica no `config.kdl` para
+    quem instalar o Flatpak manualmente (não faz parte dos Flatpaks baked da imagem).
 20. **Portal file chooser:** `niri-portals.conf` em `/etc/xdg/xdg-desktop-portal/` aponta
     `FileChooser=dfiles;gtk;` (Dux Files) e mantém GNOME pros demais/screencast.
+21. **Vidro Lucid no niri + DMS:** niri 26.04 suporta `ext-background-effect-v1`
+    (`dms blur check` → `supported`); `blurEnabled: true` + `blurStrength` geram o bloco
+    `blur { passes offset }` em `dms/layout.kdl`. A barra usa `followInterfaceStyle: false`
+    + `transparency` própria (0.22) para não herdar `popupTransparency` (0.35);
+    `foregroundLayerTransparency: 0.7` controla os cards internos dos popups.
+    No terminal, `background_opacity 0.85` do kitty só ganha blur com a window-rule
+    `background-effect { blur true }` no niri.
 
 ## Apps e atualizações
 
 - Suíte enxuta (decisão do mauro): RPM `gnome-calculator` + `fwupd`.
   Flatpaks **--user** no first-boot de cada sessão (`bit-cubo-apps.service`, oneshot de usuário
   em `graphical-session-pre`; o flatpak precisa do session bus): **Bazaar**, **Mission Center**,
-  **OnlyOffice**, **bucket-drive**, **Zed**, **Satty** (bundle `.flatpak` pinado do GitHub —
+  **bucket-drive**, **Zed**, **Satty** (bundle `.flatpak` pinado do GitHub —
   não está no Flathub). Sai 1 se algo faltou → marker não criado → retry na próxima sessão.
+  **OnlyOffice não vem na imagem** (decisão atual); quando necessário, instalar avulso na VM:
+  `flatpak install --user -y flathub org.onlyoffice.desktopeditors`.
 - Screenshot: `Super+Shift+S` no niri é scratchpad do DMS; `Print` = `dms screenshot` (região),
   `Ctrl+Print` = tela cheia, `Alt+Print` = janela; `screenshot-annotate.sh` (`dms screenshot
   region --stdout | satty`) fica disponível pra bind custom.

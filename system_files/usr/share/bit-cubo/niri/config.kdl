@@ -28,6 +28,13 @@ layout {
     default-column-width { proportion 0.5; }
 }
 
+// VM local (QEMU virtio-gpu/VNC): resolução 16:10 confortável para avaliação.
+// Em hardware real o conector "Virtual-1" não existe e a seção é ignorada.
+output "Virtual-1" {
+    mode "1920x1200"
+    scale 1.25
+}
+
 overview {
     workspace-shadow {
         off
@@ -54,8 +61,8 @@ prefer-no-csd
 screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
 // ── Window rules (marca + padrão DMS) ────────────────────────────────────────
-// OnlyOffice (CEF/XWayland): abre maximizado — o CEF desenha moldura própria
-// sem alpha no primeiro map; maximizado renderiza limpo.
+// OnlyOffice (opcional, CEF/XWayland): abre maximizado — o CEF desenha moldura
+// própria sem alpha no primeiro map; maximizado renderiza limpo.
 window-rule {
     match app-id=r#"^ONLYOFFICE$"#
     open-maximized true
@@ -102,6 +109,10 @@ window-rule {
 window-rule {
     match app-id=r#"^kitty$"#
     draw-border-with-background false
+    // Lucid: terminal translúcido (kitty background_opacity 0.85) com blur atrás.
+    background-effect {
+        blur true
+    }
 }
 
 window-rule {

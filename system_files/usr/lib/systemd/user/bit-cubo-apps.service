@@ -1,5 +1,5 @@
 [Unit]
-Description=Bit Cubo OS — first-boot: Flatpaks da casa (Bazaar, Mission Center, OnlyOffice, Bucket Drive, Zed, Satty)
+Description=Bit Cubo OS — first-boot: Flatpaks da casa (Bazaar, Mission Center, Bucket Drive, Zed, Satty)
 After=graphical-session-pre.target
 PartOf=graphical-session-pre.target
 
