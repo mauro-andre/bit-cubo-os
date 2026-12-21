@@ -8,5 +8,8 @@
   },
   "bitcuboTasks": {
     "enabled": true
+  },
+  "bitcuboTerminal": {
+    "enabled": true
   }
 }

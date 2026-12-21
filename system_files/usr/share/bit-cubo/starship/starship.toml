@@ -1,0 +1,61 @@
+# Bit Cubo OS — Starship default
+# Cores por nomes ANSI: acompanham a paleta dark/light do kitty automaticamente.
+format = """
+$directory$git_branch$git_status$nodejs$python$rust$golang$cmd_duration$fill$time
+$character"""
+
+add_newline = true
+command_timeout = 1000
+scan_timeout = 30
+
+[directory]
+style = "bold cyan"
+truncation_length = 3
+truncate_to_repo = true
+truncation_symbol = "…/"
+read_only = " ro"
+format = "[$path]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+symbol = "⎇ "
+style = "bold blue"
+format = "[$symbol$branch]($style) "
+
+[git_status]
+style = "bold yellow"
+format = "([$all_status$ahead_behind]($style) )"
+
+[cmd_duration]
+min_time = 2000
+style = "bold yellow"
+format = "took [$duration]($style) "
+
+[fill]
+symbol = " "
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "bold bright-black"
+format = "[$time]($style)"
+
+[character]
+success_symbol = "[❯](bold cyan)"
+error_symbol = "[❯](bold red)"
+vimcmd_symbol = "[❮](bold green)"
+
+[nodejs]
+style = "bold green"
+format = "[node $version]($style) "
+
+[python]
+style = "bold yellow"
+format = "[py $version]($style) "
+
+[rust]
+style = "bold red"
+format = "[rs $version]($style) "
+
+[golang]
+style = "bold cyan"
+format = "[go $version]($style) "

@@ -116,6 +116,12 @@ e nossa ponte (plugin `bitcuboPwa` + helpers shell).
 /etc/xdg/quickshell/dms-plugins/bitcubo-tasks/
   plugin.json
   TasksBar.qml      # barra de tarefas: pins + colunas do niri em ordem, drag reordena no niri
+/etc/xdg/quickshell/dms-plugins/bitcubo-terminal/
+  plugin.json
+  TerminalTheme.qml # daemon: sincroniza ~/.config/kitty/bit-cubo-theme.conf (dark/light)
+/usr/share/bit-cubo/kitty/bit-cubo-{dark,light}.conf  # tema kitty da marca
+/usr/share/bit-cubo/starship/starship.toml           # prompt Starship Bit Cubo (seed)
+/etc/profile.d/bit-cubo-shell.sh                     # Starship/zoxide/fzf/bash-completion
 /etc/xdg/xdg-desktop-portal/niri-portals.conf  # FileChooser=dfiles
 /usr/share/bit-cubo/themes/BitCubo.json        # tema DMS dark+light da marca
 /usr/share/bit-cubo/niri/{config.kdl,dms/*.kdl} # defaults niri + fragmentos DMS
@@ -150,7 +156,8 @@ Chromium instala PWA → .desktop + ícone
 - Containerfile Fedora bootc 45 + build.sh com COPRs `duxlabs/dux-repo`, `duxlabs/dms`,
   `yalter/niri` (habilitados só no build, desligados na imagem final).
 - Pacotes: niri, DMS, suíte Dux completa, matugen, material-symbols-fonts, greetd, Chromium,
-  Flatpak, kitty, portal GNOME/GTK, fontes Noto, identidade (Papirus teal, Plymouth, cursores).
+  Flatpak, kitty, Starship (binário pinado), bash-completion/fzf/zoxide/eza/bat/ripgrep/fd-find,
+  portal GNOME/GTK, fontes Noto, identidade (Papirus teal, Plymouth, cursores).
 - GitHub Actions → `ghcr.io/mauro-andre/bit-cubo-os` + cosign.
 
 ### Fase 2 — Desktop config + identidade (feito)
@@ -159,6 +166,8 @@ Chromium instala PWA → .desktop + ícone
 - Tema DMS custom BitCubo dark/light (paleta KDE + `success`); wallpapers oficiais Wave
   center por modo; vidro Lucid (blur niri + transparências 0.22/0.35/0.70 + kitty 0.85);
   GTK via adw-gtk3/matugen; ícones Papirus light/dark por modo; cursor BitCubo.
+- Terminal: kitty com paleta Bit Cubo dark/light (segue o DMS), abas powerline da marca,
+  Starship Bit Cubo + extras (fzf/zoxide/eza/bat/rg/fd) sem alterar comandos originais.
 - Barra flutuante da marca (launcher, workspaces, bitcuboTasks com pins + colunas abertas
   do niri, clock, updates, tray, notif, battery, control center), sem dock; pins Chromium,
   kitty, Dux Files/Calendar/Edit em `barPinnedApps`.
@@ -168,7 +177,8 @@ Chromium instala PWA → .desktop + ícone
 - `bitcuboPwa`: registry + busca global + foco single-instance; helpers `pwa-list.sh`/`pwa-open.sh`.
 - `bitcuboSystem`: widget/popout de updates (bootc + uupd) + polkit rule.
 - `bitcuboTasks`: pins fixos + colunas do niri na ordem do layout; drag reordena o niri; menu de contexto.
-- Validado em VM local: PWA end-to-end, painel de updates, light/dark.
+- `bitcuboTerminal`: sincroniza o tema dark/light do kitty com o DMS (SIGUSR1).
+- Validado em VM local: PWA end-to-end, painel de updates, light/dark, terminal/Starship.
 
 ### Fase 4 — Instalador próprio (próxima etapa, após aprovação)
 - ISO Anaconda com marca Bit Cubo (Plymouth/GRUB/produto/sidebar), payload bootc opcional
@@ -217,6 +227,8 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
 - [x] Imagem OCI bootc builda via Actions → GHCR (+ cosign; pacote público e linkado ao repo).
 - [x] Desktop 100% Dux + niri: DMS tema Bit Cubo dark/light, wallpapers Wave center, vidro
       Lucid (blur/transparências), Papirus teal, cursor.
+- [x] Terminal: kitty dark/light da marca + Starship Bit Cubo + extras (fzf/zoxide/eza/bat/rg/fd)
+      sem alterar os comandos originais.
 - [x] Dux Greeter com marca; sessão niri pinada; DMS sobe via niri.service.
 - [x] PWA aparece na **busca global** do spotlight com ícone; lança janela no niri; segunda
       ativação foca a janela existente (single-instance); aparece na taskbar (`bitcuboTasks` na barra).

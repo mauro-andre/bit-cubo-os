@@ -27,7 +27,11 @@
   matugen gerando templates (niri, GTK, Qt, kitty…). `dms ipc call theme light|dark|toggle`.
   Vidro **Lucid** (blur niri + transparências) no `00-bitcubo.json`.
 - **Identidade:** wallpapers oficiais 4K Wave center por modo, greeter com o Wave dark,
-  cursores BitCubo, Papirus teal, kitty tema da casa, Plymouth Bit Cubo.
+  cursores BitCubo, Papirus teal, Plymouth Bit Cubo.
+- **Terminal:** kitty com vidro Lucid + tema Bit Cubo dark/light sincronizado pelo plugin
+  `bitcuboTerminal`; **Starship** 1.28.1 (binário pinado) com prompt Bit Cubo; extras
+  `bash-completion`, `fzf`, `zoxide`, `eza`, `bat`, `ripgrep`, `fd-find` (comandos originais
+  intactos).
 
 ## Ciclo de iteração local (sem sudo)
 
@@ -84,7 +88,17 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
 - `cursors/BitCubo` → `/usr/share/icons/BitCubo` + `XCURSOR_THEME` em `/etc/environment`
   e `dms/cursor.kdl`.
 - `plymouth/bit-cubo` → splash de boot (initramfs regenerado no build).
-- `konsole/BitCubo.colorscheme` → `/usr/share/bit-cubo/kitty/bit-cubo.conf`.
+- `konsole/BitCubo{,Light}.colorscheme` → `/usr/share/bit-cubo/kitty/bit-cubo-{dark,light}.conf`
+  (incluídos no kitty via `~/.config/kitty/bit-cubo-theme.conf`, trocado pelo plugin
+  `bitcuboTerminal` conforme `SessionData.isLightMode`; `bit-cubo.conf` fica como fallback).
+- Prompt Starship: `/usr/share/bit-cubo/starship/starship.toml` (cores ANSI que acompanham o
+  kitty dark/light, `⎇`/`❯` do JetBrains Mono, sem Nerd Font); seed copia para
+  `~/.config/starship.toml` só se ausente. Binário oficial musl 1.28.1 com sha256 no `build.sh`
+  (não existe RPM no Fedora 45).
+- Extras do shell: `/etc/profile.d/bit-cubo-shell.sh` (sourced por bloco idempotente no
+  `~/.bashrc` via seed) ativa bash-completion, `starship`, `zoxide` (só `z`/`zi`, sem
+  sobrescrever `cd`) e `fzf` (keybindings/completion); `ls`, `cat`, `grep`, `find` continuam
+  originais — `eza`, `bat`, `rg`, `fd` ficam disponíveis pelos próprios nomes.
 - Papirus + pastas teal via script vendored (`build_files/papirus-folders`, MIT);
   ícones claro/escuro `Papirus-Light`/`Papirus-Dark` via `iconThemePerMode` do DMS.
 - `adw-gtk3-theme` instalado: DMS usa `adw-gtk3`/`adw-gtk3-dark` + `dank-colors.css`
@@ -166,10 +180,16 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     `foregroundLayerTransparency: 0.7` controla os cards internos dos popups.
     No terminal, `background_opacity 0.85` do kitty só ganha blur com a window-rule
     `background-effect { blur true }` no niri.
+22. **Tema dark/light do kitty:** `kitty.conf` inclui `~/.config/kitty/bit-cubo-theme.conf`;
+    o daemon `bitcuboTerminal` copia `bit-cubo-{dark,light}.conf` conforme
+    `SessionData.isLightMode` e manda `SIGUSR1` no kitty (recarrega config). Não incluir o
+    `dank-theme.conf` do matugen (paleta gerada difere do Konsole da marca). O Starship usa
+    nomes ANSI para seguir essa paleta automaticamente.
 
 ## Apps e atualizações
 
-- Suíte enxuta (decisão do mauro): RPM `gnome-calculator` + `fwupd`.
+- Suíte enxuta (decisão do mauro): RPM `gnome-calculator` + `fwupd` + terminal
+  (`kitty`, `starship`, `bash-completion`, `fzf`, `zoxide`, `eza`, `bat`, `ripgrep`, `fd-find`).
   Flatpaks **--user** no first-boot de cada sessão (`bit-cubo-apps.service`, oneshot de usuário
   em `graphical-session-pre`; o flatpak precisa do session bus): **Bazaar**, **Mission Center**,
   **bucket-drive**, **Zed**, **Satty** (bundle `.flatpak` pinado do GitHub —

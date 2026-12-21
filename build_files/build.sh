@@ -42,8 +42,20 @@ dnf5 install -y \
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
   gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp \
   accountsservice git-core tmux \
+  bash-completion fzf zoxide eza bat ripgrep fd-find \
   papirus-icon-theme adw-gtk3-theme plymouth plymouth-scripts plymouth-plugin-two-step abattis-cantarell-fonts \
   spice-vdagent qemu-guest-agent
+
+### Starship (prompt) — binário oficial pinado (não há RPM no Fedora 45)
+STARSHIP_VERSION="1.28.1"
+STARSHIP_SHA256="e37c84a07c3ed34da273934c2474380ddac1f1c67a6593051e8a938b04e3e168"
+curl -fsSL "https://github.com/starship/starship/releases/download/v${STARSHIP_VERSION}/starship-x86_64-unknown-linux-musl.tar.gz" \
+  -o /tmp/starship.tar.gz
+echo "${STARSHIP_SHA256}  /tmp/starship.tar.gz" | sha256sum -c -
+tar -xzf /tmp/starship.tar.gz -C /tmp starship
+install -Dm0755 /tmp/starship /usr/bin/starship
+rm -f /tmp/starship.tar.gz /tmp/starship
+starship --version
 
 # COPRs fora da imagem final (updates vêm via bootc; rebuild da imagem usa os repos de novo)
 for repo_file in /etc/yum.repos.d/copr-*.repo; do

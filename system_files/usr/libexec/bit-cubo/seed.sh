@@ -91,3 +91,33 @@ case "$cur_gtk" in
     fi
     ;;
 esac
+
+# Terminal: tema inicial do kitty (o plugin bitcuboTerminal sincroniza dark/light).
+mkdir -p "$cfg/kitty"
+if [ ! -e "$cfg/kitty/bit-cubo-theme.conf" ]; then
+  cp "$share/kitty/bit-cubo-dark.conf" "$cfg/kitty/bit-cubo-theme.conf"
+fi
+
+# Starship: config padrão da marca só se o usuário ainda não tiver a sua.
+if [ ! -e "$cfg/starship.toml" ] && [ -f "$share/starship/starship.toml" ]; then
+  cp "$share/starship/starship.toml" "$cfg/starship.toml"
+fi
+
+# Bash interativo: Starship + zoxide + fzf + bash-completion (sem tocar nos comandos originais).
+if [ -d "$HOME" ]; then
+  if [ ! -e "$HOME/.bashrc" ]; then
+    if [ -f /etc/skel/.bashrc ]; then
+      cp /etc/skel/.bashrc "$HOME/.bashrc"
+    else
+      : > "$HOME/.bashrc"
+    fi
+  fi
+  if ! grep -qs 'bit-cubo shell extras' "$HOME/.bashrc"; then
+    cat >> "$HOME/.bashrc" <<'EOF'
+
+# >>> bit-cubo shell extras >>>
+[ -r /etc/profile.d/bit-cubo-shell.sh ] && . /etc/profile.d/bit-cubo-shell.sh
+# <<< bit-cubo shell extras <<<
+EOF
+  fi
+fi
