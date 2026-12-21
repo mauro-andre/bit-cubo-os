@@ -28,11 +28,12 @@ layout {
     default-column-width { proportion 0.5; }
 }
 
-// VM local (QEMU virtio-gpu/VNC): resolução 16:10 confortável para avaliação.
+// VM local (QEMU virtio-gpu/VNC): 2880x1800 nativo do display do host (16:10) para
+// texto nítido no KRDC em fullscreen; escala 1.6 = mesmo tamanho lógico do host.
 // Em hardware real o conector "Virtual-1" não existe e a seção é ignorada.
 output "Virtual-1" {
-    mode "1920x1200"
-    scale 1.25
+    mode custom=true "2880x1800@60"
+    scale 1.6
 }
 
 overview {
