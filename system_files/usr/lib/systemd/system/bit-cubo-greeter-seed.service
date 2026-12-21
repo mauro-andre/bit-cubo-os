@@ -1,0 +1,12 @@
+[Unit]
+Description=Bit Cubo OS — seed do Dux Greeter (tema e wallpaper da marca)
+After=systemd-sysusers.service systemd-tmpfiles-setup.service
+Wants=systemd-sysusers.service
+Before=greetd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/bit-cubo/greeter-seed.sh
+
+[Install]
+WantedBy=greetd.service

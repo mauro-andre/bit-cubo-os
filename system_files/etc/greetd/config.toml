@@ -1,11 +1,10 @@
-# Bit Cubo OS — greetd + Noctalia Greeter
-# Receita oficial: noctalia-greeter-print-greetd-config
-# Sessão pinada em Umbriel (boot direto no Bit Cubo).
+# Bit Cubo OS — greetd + Dux Greeter sobre niri.
+# A conta "greeter" e os diretórios vêm do pacote dux-greeter (sysusers/tmpfiles).
+# O estado/tema da marca é semeado em /var/cache/dms-greeter por bit-cubo-greeter-seed.service.
 
 [terminal]
 vt = 1
 
 [default_session]
-# env inline: o PAM do greetd limpa o environment do serviço (drop-ins não chegam).
-command = "env NOCTALIA_GREETER_STATE_DIR=/etc/noctalia-greeter WLR_RENDERER_ALLOW_SOFTWARE=1 /usr/bin/noctalia-greeter-session -- --session umbriel"
-user = "greetd"
+user = "greeter"
+command = "/usr/bin/dms-greeter --command niri -C /etc/greetd/niri.kdl"

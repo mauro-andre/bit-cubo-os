@@ -4,7 +4,7 @@ COPY build_files /
 COPY system_files /system_files
 
 # Base Image
-# Fedora atomic limpo, versão pinada (reprodutível). O desktop (Umbriel/Noctalia)
+# Fedora atomic limpo, versão pinada (reprodutível). O desktop (niri/Dux)
 # é 100% customização nossa — sem bagagem de outro desktop.
 # Alvo: laptop Intel Core Ultra 9 185H + Arc (Meteor Lake) — kernel/Mesa do Fedora 45 suportam.
 FROM quay.io/fedora/fedora-bootc:45

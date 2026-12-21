@@ -2,65 +2,65 @@
 
 Um OS Linux onde **os apps são o produto e o OS é o encanamento invisível**.
 A feature definidora: **PWA de primeira classe** — qualquer site vira um app integrado
-(launcher, taskbar, janela própria, notificações), coexistindo com apps nativos (Flatpak)
-e um browser normal.
+(busca global no launcher, janela própria, notificações), coexistindo com apps nativos
+(Flatpak) e um browser normal.
 
-**v0.2.1** — identidade Bit Cubo completa (light **e** dark, greeter/Plymouth/cursores
-da marca), modos de layout do Umbriel com o companion oficial + OSD, minimize com
-rastro em todos os apps, plugin **`bitcubo/pwa`** baked: PWAs na busca global e no
-provider `/pwa`, taskbar nativo com pins/minimizados, janelas de app com foco
-single-instance. **v0.3.0** — apps da casa (Bazaar, Mission Center, OnlyOffice,
-bucket-drive, Zed, Satty, calculadora) + **uupd** com panel de atualizações.
-Validado em VM (screenshots em `output/shots/`, fluxo em `docs/DEV.md`).
+**Stack 100% Dux:** [Dux Modular Shell (DMS)](https://duxlabs.dev/docs/) + suíte completa
+Dux (Greeter, Search, Calendar, Files, Edit, GOP, Icons) sobre o compositor
+[niri](https://github.com/niri-wm/niri) (Wayland, scrollable-tiling).
 
 - **Base:** Fedora bootc 45 (OCI, imutável, updates OTA + rollback)
-- **Compositor:** [Umbriel](https://github.com/noctalia-dev/umbriel) — layout **Stacking** (flutuante, não-tiling)
-- **Shell:** [Noctalia](https://noctalia.dev) — quiet by design, tema Bit Cubo
-- **Motor PWA:** Chromium + plugin Noctalia **`bitcubo/pwa`** (core, baked na imagem)
+- **Compositor:** niri (Wayland, KDL) — integração nativa com systemd (`niri.service`)
+- **Shell:** Dux Modular Shell (DMS) — tema Bit Cubo (dark + light), matugen, plugins QML
+- **Suíte Dux:** `dux-greeter` (greetd), `dux-search` (`dsearch`), `dux-calendar` (`dcal`),
+  `dux-files` (`dfiles`), `dux-edit` (`dedit`), `dux-gop` (`dgop`), `dux-icons`
+- **Motor PWA:** Chromium + plugin DMS **`bitcuboPwa`** (daemon + launcher, baked na imagem)
+- **Atualizações:** uupd (bootc + flatpak) + plugin DMS **`bitcuboSystem`**
 - **Distribuição:** `ghcr.io/mauro-andre/bit-cubo-os` (assinada com cosign)
 
-> Plano mestre: [`docs/PLANO.md`](docs/PLANO.md)
+> Plano mestre: [`docs/PLANO.md`](docs/PLANO.md) · Desenvolvimento/VM: [`docs/DEV.md`](docs/DEV.md)
 
 ## Estrutura (segue [ublue-os/image-template](https://github.com/ublue-os/image-template))
 
 ```
 Containerfile            # imagem: FROM fedora-bootc:45 + build.sh
-build_files/build.sh     # instalação de pacotes/customizações
-system_files/            # arquivos copiados pra / na imagem (configs, plugin, units)
+build_files/build.sh     # COPRs Dux/niri + pacotes/customizações
+system_files/            # arquivos copiados pra / na imagem (configs, plugins DMS, units)
 disk_config/             # config do bootc-image-builder (qcow2/ISO)
 image-template.env       # nome/org/tags da imagem
-Justfile                 # receitas: build, rechunk, build-qcow2, run-vm, build-iso...
+Justfile                 # receitas de build/rechunk/ISO
 .github/workflows/       # build.yml (OCI → GHCR + cosign), build-disk.yml (ISO/qcow2)
-docs/                    # plano, instalação
+docs/                    # plano, instalação, desenvolvimento
+scripts/                 # VM local rootless (QEMU container) + automação
 ```
 
-## Build & teste (máquina de dev — nunca instalar aqui)
+## Build & VM local (máquina de dev — nunca instalar aqui)
+
+A VM roda **local e sem sudo**: QEMU em container rootless com KVM + virgl (`output/vm`),
+console VNC em `127.0.0.1:5900` e SSH em `127.0.0.1:2222`.
 
 ```bash
-just build            # imagem OCI local (podman)
-just build-qcow2      # imagem de VM (bootc-image-builder; requer sudo)
-just run-vm-qcow2     # sobe a VM (QEMU, browser em localhost:8006)
-just build-iso        # ISO bootável (live USB / install)
-just lint             # shellcheck
-```
+# 1) imagem OCI local
+podman build --pull=newer -t localhost/bit-cubo-os:dux .
 
-### VM de teste com console gráfico (virt-manager) — sem sudo
+# 2) qcow2 local (bootc-image-builder rootless --in-vm, sem sudo)
+scripts/build-vm-image.sh localhost/bit-cubo-os:dux
 
-O qcow2 é gerado pelo workflow **build-disk.yml** (Actions); baixe o artifact
-`disk-qcow2` pra `output/qcow2/disk.qcow2`. A VM roda no **libvirt** com SPICE:
-
-```bash
-scripts/vm-up.sh      # define + sobe a VM; abra o console no virt-manager
-                      # (login: mauro / bitcubo — usuário só de VM)
-scripts/vm-ssh.sh     # shell na VM
+# 3) VM
+scripts/vm-up.sh          # sobe a VM (container bit-cubo-vm) e espera o SSH
+scripts/vm-ssh.sh         # shell na VM (login: mauro / bitcubo)
 scripts/vm-shot.sh nome   # screenshot do console → output/shots/nome.png
-scripts/vm-type.sh "texto"  # teclas via QMP (automação de GUI)
-scripts/vm-down.sh    # desliga
+scripts/vm-type.sh "texto"  # teclas via QMP (scripts/vm-type.sh --key ret)
+scripts/vm-down.sh        # desliga
+scripts/vm-autologin.sh   # só VM: pula o greeter (initial_session → niri-session)
+scripts/vm-test-pwa.sh    # fluxo PWA end-to-end (launcher → janela → foco single-instance)
+scripts/vm-plugin-dev.sh  # sincroniza o plugin PWA pro dir de usuário do DMS + restart
 ```
 
-No **virt-manager**: conexão QEMU/KVM → domínio `bit-cubo-os` → abrir console.
-Clipboard e resolução dinâmica funcionam (spice-vdagent baked).
-Trocar light/dark dentro da VM: `noctalia msg theme-mode-set light` (ou dark).
+Alternar light/dark dentro da VM: `dms ipc call theme toggle` (ou `light` / `dark`).
+
+Ao abrir o console no **VNC** (`vnc://127.0.0.1:5900`, ex.: KRDC) dá pra acompanhar
+o boot e o desktop em tempo real; os screenshots ficam em `output/shots/`.
 
 Usuário de teste da VM: `mauro` / `bitcubo` (definido em `disk_config/disk.toml`,
 que também embute a chave SSH de teste). **Não existe na instalação real**
@@ -74,7 +74,7 @@ systemctl reboot
 ```
 
 Preserva `/home` e dados. Rollback: `sudo bootc rollback`.
-Detalhes e live USB: `docs/INSTALACAO.md` (em construção).
+Detalhes e live USB: `docs/INSTALACAO.md`.
 
 ## Licença
 

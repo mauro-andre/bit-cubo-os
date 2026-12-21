@@ -1,6 +1,6 @@
 [Unit]
-Description=Bit Cubo user seed (palettes da casa, include do Umbriel, GTK defaults)
-Before=umbriel.service noctalia.service
+Description=Bit Cubo OS — seed do usuário (niri, DMS, plugins, GTK)
+Before=graphical-session-pre.target niri.service dms.service
 
 [Service]
 Type=oneshot

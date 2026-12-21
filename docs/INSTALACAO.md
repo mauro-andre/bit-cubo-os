@@ -16,7 +16,7 @@ A imagem é publicada em `ghcr.io/mauro-andre/bit-cubo-os` (OCI bootc, assinada 
 3. Bootar o laptop pelo USB (F12/menu de boot; Secure Boot pode exigir desabilitar
    ou enrolled key — testar).
 4. No live: verificar **GPU Arc** (desktop renderiza, sem artifacts), **Wi-Fi**,
-   Noctalia/Umbriel, e o fluxo PWA (instalar um site como app → launcher → janela).
+   niri + Dux Shell (DMS/suíte Dux), e o fluxo PWA (instalar um site como app → launcher → janela).
 5. Se algo falhar no hardware, **não instalar** — reportar e iterar na imagem.
 
 ### 2. Rebase do Kinoite (não-destrutivo)
@@ -31,16 +31,16 @@ systemctl reboot
 ```
 
 - Transiciona Kinoite → Bit Cubo OS **preservando `/home` e dados**.
-- O usuário existente é mantido; a sessão Bit Cubo (Umbriel + Noctalia) é configurada
+- O usuário existente é mantido; a sessão Bit Cubo (niri + Dux Shell) é configurada
   no primeiro login (seed de configs, sem sobrescrever personalizações existentes).
 - O deployment anterior (Kinoite) fica no bootloader como rollback.
 
 ### 3. Verificação pós-rebase
 
-- [ ] Boot direto na sessão Bit Cubo (Greeter → Umbriel + Noctalia).
+- [ ] Boot direto na sessão Bit Cubo (Dux Greeter → niri + Dux Shell).
 - [ ] GPU/Wi-Fi/som/bluetooth funcionando.
 - [ ] Launcher abre (atalho configurado), PWAs aparecem na busca global.
-- [ ] Instalar um PWA pelo Chromium → ícone no launcher → janela flutuante → taskbar → focus.
+- [ ] Instalar um PWA pelo Chromium → ícone no launcher → janela no niri → taskbar (barra/dock) → foco single-instance.
 - [ ] Flatpak funcionando (`flatpak remote-add --if-not-exists flathub ...` se necessário).
 
 ### 4. Rollback (se algo der errado)

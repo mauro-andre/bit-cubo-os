@@ -1,0 +1,17 @@
+{
+  "id": "bitcuboPwa",
+  "name": "Bit Cubo PWA",
+  "description": "PWAs do Chromium como apps de primeira classe: busca global no launcher com foco single-instance no niri",
+  "version": "1.0.0",
+  "author": "Bit Cubo",
+  "type": "composite",
+  "capabilities": ["daemon", "launcher"],
+  "icon": "apps",
+  "components": {
+    "daemon": "./PwaService.qml",
+    "launcher": "./PwaLauncher.qml"
+  },
+  "trigger": "pwa",
+  "requires_dms": ">=2.2.0",
+  "permissions": ["settings_read"]
+}

@@ -1,33 +1,49 @@
 #!/bin/bash
-# Bit Cubo OS — seed por usuário (oneshot, antes do Umbriel/Noctalia).
+# Bit Cubo OS — seed por usuário (oneshot, antes do niri/DMS).
 # Só cria o que falta; NUNCA sobrescreve personalização do usuário.
 set -euo pipefail
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
+state="${XDG_STATE_HOME:-$HOME/.local/state}"
+share="/usr/share/bit-cubo"
 
-# Palettes da casa (light+dark) pro Noctalia (source=custom lê só do config dir do usuário)
-mkdir -p "$cfg/noctalia/palettes"
-for p in /usr/share/bit-cubo/palettes/*.json; do
-  b=$(basename "$p")
-  [ -e "$cfg/noctalia/palettes/$b" ] || cp "$p" "$cfg/noctalia/palettes/$b"
-done
-
-# Stub de config do Umbriel: puxa os defaults system-wide + cores dinâmicas do
-# Noctalia (template umbriel escreve noctalia.toml a cada troca de tema/modo).
-if [ ! -e "$cfg/umbriel/config.toml" ]; then
-  mkdir -p "$cfg/umbriel"
-  cat > "$cfg/umbriel/config.toml" <<EOF
-# Bit Cubo OS — defaults system-wide + theming dinâmico do Noctalia.
-[include]
-files = ["/etc/xdg/umbriel/config.toml"]
-
-[include.optional]
-# Relativo (resolve no dir deste config) — mesma forma que o template oficial
-# umbriel do Noctalia usa, pra ele reconhecer e não duplicar a entrada.
-files = ["noctalia.toml"]
-EOF
+# niri + fragmentos do DMS: copia a árvore da marca só se ainda não existe config do usuário.
+if [ ! -e "$cfg/niri/config.kdl" ]; then
+  mkdir -p "$cfg/niri"
+  cp -a "$share/niri/." "$cfg/niri/"
 fi
 
-# GTK defaults (dark) se ausentes; o hook de modo do Noctalia ajusta depois.
+# DMS: drop-in da marca em config.d (precedência sobre settings.json; a UI do DMS
+# passa a editar esse arquivo quando o usuário muda os ajustes).
+mkdir -p "$cfg/dms/config.d"
+if [ ! -e "$cfg/dms/config.d/00-bitcubo.json" ]; then
+  cp "$share/dms/config.d/00-bitcubo.json" "$cfg/dms/config.d/00-bitcubo.json"
+fi
+# Primeiro login da casa: sem wizard "What's New" do DMS (tudo já vem baked).
+[ -e "$cfg/dms/.firstlaunch" ] || : > "$cfg/dms/.firstlaunch"
+[ -e "$cfg/dms/.changelog-2.2" ] || printf '2.2\n' > "$cfg/dms/.changelog-2.2"
+
+# Plugin settings: habilita os plugins da casa sem apagar escolhas do usuário.
+ps="$cfg/dms/plugin_settings.json"
+if [ ! -e "$ps" ]; then
+  cp "$share/dms/plugin-settings-defaults.json" "$ps"
+else
+  tmp="$(mktemp)"
+  jq --slurpfile defaults "$share/dms/plugin-settings-defaults.json" '
+    . as $cur
+    | reduce ($defaults[0] | keys[]) as $id (.;
+        .[$id] = (($defaults[0][$id] + ($cur[$id] // {})))
+      )
+  ' "$ps" > "$tmp"
+  mv "$tmp" "$ps"
+fi
+
+# Estado da sessão DMS (wallpaper por modo, terminal): só cria se ausente.
+mkdir -p "$state/dms"
+if [ ! -e "$state/dms/session.json" ]; then
+  cp "$share/dms/session.json" "$state/dms/session.json"
+fi
+
+# GTK defaults (dark) se ausentes; o DMS aplica o tema da marca no login.
 for v in 3.0 4.0; do
   d="$cfg/gtk-$v"
   mkdir -p "$d"
@@ -35,3 +51,43 @@ for v in 3.0 4.0; do
     cp "/etc/gtk-$v/settings.ini" "$d/settings.ini"
   fi
 done
+
+# DMS GTK theming: equivalente one-time ao "Apply GTK colors" da UI do DMS
+# (cópia user-writable do adw-gtk3 + import no gtk-4.0/gtk.css + gtk-theme inicial).
+# Sem isso o DMS não reivindica o gtk-theme e o modo light/dark não chega nos apps GTK.
+themes="$HOME/.local/share/themes"
+for v in adw-gtk3 adw-gtk3-dark; do
+  src="/usr/share/themes/$v"
+  dest="$themes/$v"
+  if [ -d "$src/gtk-3.0" ] && [ ! -d "$dest/gtk-3.0" ]; then
+    mkdir -p "$dest"
+    cp -RL "$src/." "$dest/"
+    chmod -R u+w "$dest"
+    printf 'src=%s\nsha256=%s\n' "$src" \
+      "$(sha256sum "$src/gtk-3.0/gtk.css" | cut -d' ' -f1)" > "$dest/.dms-copy"
+  fi
+done
+mkdir -p "$cfg/gtk-4.0"
+if [ ! -f "$cfg/gtk-4.0/gtk.css" ] || ! grep -qs 'dank-colors\.css' "$cfg/gtk-4.0/gtk.css"; then
+  if [ -s "$cfg/gtk-4.0/gtk.css" ]; then
+    sed -i '1i @import url("dank-colors.css");' "$cfg/gtk-4.0/gtk.css"
+  else
+    printf '@import url("dank-colors.css");\n' > "$cfg/gtk-4.0/gtk.css"
+  fi
+fi
+# O guard do DMS só gerencia gtk-theme quando o atual é adw-gtk3/adw-gtk3-dark.
+cur_gtk=""
+if command -v dconf >/dev/null 2>&1; then
+  cur_gtk="$(dconf read /org/gnome/desktop/interface/gtk-theme 2>/dev/null || true)"
+fi
+if [ -z "$cur_gtk" ] && command -v gsettings >/dev/null 2>&1; then
+  cur_gtk="$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null || true)"
+fi
+case "$cur_gtk" in
+  *adw-gtk3*) ;;
+  *)
+    if command -v dconf >/dev/null 2>&1; then
+      dconf write /org/gnome/desktop/interface/gtk-theme "'adw-gtk3-dark'" 2>/dev/null || true
+    fi
+    ;;
+esac

@@ -1,0 +1,138 @@
+// Bit Cubo OS — niri (compositor Wayland, scrollable-tiling)
+// Defaults da marca; ~/.config/niri é semeado só se ausente (seed.sh).
+// O DMS gerencia os fragmentos em ~/.config/niri/dms/*.kdl (cores, layout,
+// binds, animações, inputs, outputs, cursor e window rules).
+
+config-notification {
+    disable-failed
+}
+
+input {
+    keyboard {
+        numlock
+    }
+}
+
+// Wallpaper do DMS no backdrop do overview/workspaces.
+layer-rule {
+    match namespace="^quickshell$"
+    place-within-backdrop true
+}
+layer-rule {
+    match namespace="dms:blurwallpaper"
+    place-within-backdrop true
+}
+
+layout {
+    background-color "transparent"
+    default-column-width { proportion 0.5; }
+}
+
+overview {
+    workspace-shadow {
+        off
+    }
+}
+
+environment {
+    XDG_CURRENT_DESKTOP "niri"
+    XDG_SESSION_TYPE "wayland"
+    QT_QPA_PLATFORM "wayland"
+    ELECTRON_OZONE_PLATFORM_HINT "auto"
+    QT_QPA_PLATFORMTHEME "gtk3"
+    QT_QPA_PLATFORMTHEME_QT6 "gtk3"
+    TERMINAL "kitty"
+}
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+// Sem dupla decoração: o DMS desenha foco/borda; apps mantêm o conteúdo/CSD que precisam.
+prefer-no-csd
+
+screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+
+// ── Window rules (marca + padrão DMS) ────────────────────────────────────────
+// OnlyOffice (CEF/XWayland): abre maximizado — o CEF desenha moldura própria
+// sem alpha no primeiro map; maximizado renderiza limpo.
+window-rule {
+    match app-id=r#"^ONLYOFFICE$"#
+    open-maximized true
+    draw-border-with-background false
+}
+
+// App padrão de terminal e apps GNOME sem fundo de borda.
+window-rule {
+    match app-id=r#"^org\.gnome\."#
+    draw-border-with-background false
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+window-rule {
+    match app-id=r#"^org\.gnome\.Calculator$"#
+    match app-id=r#"^gnome-calculator$"#
+    match app-id=r#"^galculator$"#
+    match app-id=r#"^blueman-manager$"#
+    match app-id=r#"^xdg-desktop-portal$"#
+    open-floating true
+}
+
+// Picture-in-Picture flutuante.
+window-rule {
+    match title=r#"^(Picture-in-Picture|Picture in picture)$"#
+    open-floating true
+}
+
+// Superfícies do próprio DMS abrem flutuando quando viram janela.
+window-rule {
+    match app-id=r#"^dev\.duxlabs\.shell$"#
+    open-floating true
+}
+
+// Ferramentas Dux (arquivos/calendário/edit) com cantos e borda limpos.
+window-rule {
+    match app-id=r#"^(dev\.duxlabs\.files|dev\.duxlabs\.calendar|dev\.duxlabs\.edit)$"#
+    draw-border-with-background false
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+window-rule {
+    match app-id=r#"^kitty$"#
+    draw-border-with-background false
+}
+
+window-rule {
+    match app-id="Alacritty"
+    match app-id="com.mitchellh.ghostty"
+    match app-id="zen"
+    match app-id=r#"^org\.wezfurlong\.wezterm$"#
+    draw-border-with-background false
+}
+
+debug {
+    honor-xdg-activation-with-invalid-serial
+}
+
+// Alt+Tab nativo do niri.
+recent-windows {
+    binds {
+        Alt+Tab         { next-window scope="output"; }
+        Alt+Shift+Tab   { previous-window scope="output"; }
+        Alt+grave       { next-window filter="app-id"; }
+        Alt+Shift+grave { previous-window filter="app-id"; }
+    }
+}
+
+// Fragmentos gerenciados pelo DMS.
+include optional=true "dms/colors.kdl"
+include optional=true "dms/layout.kdl"
+include optional=true "dms/alttab.kdl"
+include optional=true "dms/animations.kdl"
+include optional=true "dms/binds.kdl"
+include optional=true "dms/outputs.kdl"
+include optional=true "dms/cursor.kdl"
+include optional=true "dms/input.kdl"
+include optional=true "dms/windowrules.kdl"

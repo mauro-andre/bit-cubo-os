@@ -1,11 +1,7 @@
-[[customizations.filesystem]]
-mountpoint = "/"
-minsize = "20 GiB"
-
 # Usuário de TESTE pras VMs locais (qcow2). A instalação real usa ISO (Anaconda
 # cria o usuário) ou rebase (preserva o usuário existente do Kinoite).
 [[customizations.user]]
 name = "mauro"
 password = "bitcubo"
 groups = ["wheel"]
-key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHccu79Yucvw6OPvuaKLMrJMYSkyoGC8cWXxUmdM78YE bit-cubo-vm"
+key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPF2z0cDGeMcsu/6lbe68fUtzF1+4AS8a0tfYAVisAIn bit-cubo-os-vm"

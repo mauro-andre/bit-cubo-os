@@ -1,0 +1,37 @@
+// Bit Cubo OS — cores iniciais (o DMS regenera via matugen a partir do tema BitCubo).
+layout {
+    background-color "transparent"
+
+    focus-ring {
+        active-color   "#1ecdbc"
+        inactive-color "#263646"
+        urgent-color   "#d64545"
+    }
+
+    border {
+        active-color   "#1ecdbc"
+        inactive-color "#263646"
+        urgent-color   "#d64545"
+    }
+
+    shadow {
+        color "#00000070"
+    }
+
+    tab-indicator {
+        active-color   "#1ecdbc"
+        inactive-color "#263646"
+        urgent-color   "#d64545"
+    }
+
+    insert-hint {
+        color "#1ecdbc80"
+    }
+}
+
+recent-windows {
+    highlight {
+        active-color   "#12413d"
+        urgent-color   "#d64545"
+    }
+}

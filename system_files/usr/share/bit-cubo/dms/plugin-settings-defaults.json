@@ -1,0 +1,9 @@
+{
+  "bitcuboPwa": {
+    "enabled": true,
+    "noTrigger": true
+  },
+  "bitcuboSystem": {
+    "enabled": true
+  }
+}

@@ -2,25 +2,34 @@
 # Bit Cubo OS — build da imagem (chamado pelo Containerfile, padrão image-template)
 set -ouex pipefail
 
-### Repositórios
-# Terra (Fyra Labs): empacotamento oficial de Umbriel/Luciole/noctalia-greeter no Fedora.
-# Habilitado só durante o build; desabilitado na imagem final (updates vêm via bootc).
-dnf5 -y install --nogpgcheck \
-  --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' \
-  --setopt='terra.gpgkey=https://repos.fyralabs.com/terra$releasever/key.asc' \
-  terra-release terra-gpg-keys
+### Repositórios (Dux Labs + niri)
+# COPRs habilitados só durante o build; desligados na imagem final (updates vêm via bootc).
+#   duxlabs/dux-repo: dux-qt-runtime, suíte Dux (greeter/search/calendar/files/edit/gop/icons),
+#                     matugen, material-symbols-fonts
+#   duxlabs/dms:      dms (Dux Modular Shell) + dms-cli
+#   yalter/niri:      niri (compositor, mantenedor upstream) + xwayland-satellite
+FEDORA_VER="$(rpm -E %fedora)"
+for repo in "duxlabs/dux-repo" "duxlabs/dms" "yalter/niri"; do
+  owner="${repo%/*}"
+  name="${repo#*/}"
+  curl -fsSL \
+    "https://copr.fedorainfracloud.org/coprs/${owner}/${name}/repo/fedora-${FEDORA_VER}/${owner}-${name}-fedora-${FEDORA_VER}.repo" \
+    -o "/etc/yum.repos.d/copr-${owner}-${name}.repo"
+done
 
 ### Pacotes
-# Desktop Bit Cubo: Umbriel (compositor) + Noctalia (shell) + Luciole (files) + Greeter (login)
-# Motor PWA: Chromium. Nativos: Flatpak. Terminal: kitty.
+# Desktop Bit Cubo: niri (compositor Wayland) + suíte Dux completa
+# (DMS shell, greeter, search, calendar, files, edit, gop, icons) + Chromium (motor PWA).
+# Nativos: Flatpak. Terminal: kitty.
 dnf5 install -y \
-  umbriel xdg-desktop-portal-umbriel noctalia luciole noctalia-greeter \
-  greetd chromium flatpak kitty \
+  niri dms dux-greeter dux-search dux-calendar dux-files dux-edit dux-gop dux-icons \
+  matugen material-symbols-fonts qt6-qtmultimedia \
+  greetd chromium flatpak kitty jq acl wtype cava \
   pipewire wireplumber pipewire-pulseaudio \
   bluez upower power-profiles-daemon brightnessctl \
   NetworkManager-wifi wpa_supplicant \
   mesa-dri-drivers mesa-vulkan-drivers mesa-libEGL mesa-libGLES libglvnd-egl \
-  xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs \
+  xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-gnome xdg-user-dirs \
   google-noto-sans-fonts google-noto-emoji-fonts google-noto-sans-cjk-ttc-fonts \
   google-noto-sans-arabic-fonts google-noto-sans-hebrew-fonts google-noto-sans-devanagari-fonts \
   google-noto-sans-bengali-fonts google-noto-sans-thai-fonts google-noto-sans-tamil-fonts \
@@ -33,35 +42,39 @@ dnf5 install -y \
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
   gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp \
   accountsservice git-core tmux \
-  papirus-icon-theme plymouth plymouth-scripts plymouth-plugin-two-step abattis-cantarell-fonts \
+  papirus-icon-theme adw-gtk3-theme plymouth plymouth-scripts plymouth-plugin-two-step abattis-cantarell-fonts \
   spice-vdagent qemu-guest-agent
 
-# Terra fora da imagem final (override em /etc vence o vendor em /usr/share/dnf5/repos.d)
-mkdir -p /etc/yum.repos.d
-sed 's/^enabled=1/enabled=0/' /usr/share/dnf5/repos.d/terra.repo > /etc/yum.repos.d/terra.repo
+# COPRs fora da imagem final (updates vêm via bootc; rebuild da imagem usa os repos de novo)
+for repo_file in /etc/yum.repos.d/copr-*.repo; do
+  sed -i 's/^enabled=1/enabled=0/' "$repo_file"
+done
 
-### Arquivos do sistema (configs, plugin PWA, assets)
+### Arquivos do sistema (configs, plugins DMS, assets)
 # Depois dos pacotes: nossas configs em /etc/xdg e /etc/greetd vencem as dos RPMs.
 cp -avf "/ctx/system_files"/. /
 
-### Sessão: Noctalia como serviço de usuário, iniciado pelo Umbriel
-# Unit oficial do pacote, com WantedBy=umbriel-session.target habilitado.
-# O symlink em umbriel-session.target.wants ativa pra TODOS os usuários
+### Sessão: niri como compositor + DMS como serviço de usuário
+# Equivale a `systemctl --user add-wants niri.service dms`: vale pra TODOS os usuários
 # (inclusive usuários existentes no rebase), sem tocar em ~/.config.
-install -Dm644 /usr/share/noctalia/assets/noctalia.service /usr/lib/systemd/user/noctalia.service
-sed -i 's/^# WantedBy=umbriel-session.target/WantedBy=umbriel-session.target/' \
-  /usr/lib/systemd/user/noctalia.service
-mkdir -p /usr/lib/systemd/user/umbriel-session.target.wants
-ln -sf ../noctalia.service /usr/lib/systemd/user/umbriel-session.target.wants/noctalia.service
+mkdir -p /usr/lib/systemd/user/niri.service.wants
+ln -sf ../dms.service /usr/lib/systemd/user/niri.service.wants/dms.service
 
-### Greeter (receita oficial: noctalia-greeter-print-greetd-config)
-# /etc/greetd/config.toml vem do system_files (sessão Umbriel pinada).
-useradd -r -s /usr/bin/nologin -d /var/lib/noctalia-greeter greetd 2>/dev/null || true
-GREETER_USER=greetd noctalia-greeter-apply-appearance --setup-system || true
-chown -R greetd:greetd /var/lib/noctalia-greeter
-# State dir do greeter em /etc (persiste em rebase/update); config da marca baked.
-chown -R greetd:greetd /etc/noctalia-greeter
+# Serviços da suíte Dux habilitados pra todos os usuários:
+#   dsearch  -> default.target (busca indexada pro launcher)
+#   dcal     -> graphical-session.target (calendário em background)
+#   dfiles   -> graphical-session.target (FileManager1 + portal file chooser)
+mkdir -p /usr/lib/systemd/user/default.target.wants
+ln -sf ../dsearch.service /usr/lib/systemd/user/default.target.wants/dsearch.service
+mkdir -p /usr/lib/systemd/user/graphical-session.target.wants
+ln -sf ../dcal.service /usr/lib/systemd/user/graphical-session.target.wants/dcal.service
+ln -sf ../dfiles.service /usr/lib/systemd/user/graphical-session.target.wants/dfiles.service
+
+### Greeter: Dux Greeter (greetd + niri)
+# /etc/greetd/config.toml e niri.kdl vêm do system_files.
 systemctl enable greetd.service
+# Seed da marca pro cache do greeter em /var/cache/dms-greeter (não propaga em rebase).
+systemctl enable bit-cubo-greeter-seed.service
 
 ### Flatpak: Flathub system-wide via /etc (persistente em bootc; /var não propaga no rebase)
 mkdir -p /etc/flatpak/remotes.d
@@ -71,6 +84,7 @@ curl -sL https://flathub.org/repo/flathub.flatpakrepo -o /etc/flatpak/remotes.d/
 curl -sL https://copr.fedorainfracloud.org/coprs/ublue-os/packages/repo/fedora-45/ublue-os-packages-fedora-45.repo \
   -o /etc/yum.repos.d/ublue-os-packages.repo
 dnf5 install -y uupd
+sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/ublue-os-packages.repo
 systemctl enable uupd.timer
 
 ### Serviços do sistema
@@ -98,7 +112,7 @@ DRACUT_NO_XATTR=1 dracut --no-hostonly --kver "$KERNEL_VERSION" --reproducible -
   -f "/usr/lib/modules/$KERNEL_VERSION/initramfs.img"
 chmod 0600 "/usr/lib/modules/$KERNEL_VERSION/initramfs.img"
 
-# Seed por usuário (palettes/include/GTK) habilitado pra todos os usuários
+# Seed por usuário (configs DMS/niri/plugins/GTK) habilitado pra todos os usuários
 mkdir -p /usr/lib/systemd/user/graphical-session-pre.target.wants
 ln -sf ../bit-cubo-seed.service \
   /usr/lib/systemd/user/graphical-session-pre.target.wants/bit-cubo-seed.service
