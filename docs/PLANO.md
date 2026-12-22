@@ -122,6 +122,8 @@ e nossa ponte (plugin `bitcuboPwa` + helpers shell).
 /usr/share/bit-cubo/kitty/bit-cubo-{dark,light}.conf  # tema kitty da marca
 /usr/share/bit-cubo/starship/starship.toml           # prompt Starship Bit Cubo (seed)
 /etc/profile.d/bit-cubo-shell.sh                     # Starship/zoxide/fzf/bash-completion
+/etc/xdg/fastfetch/config.jsonc                      # fastfetch/neofetch com logo cubo Bit Cubo
+/usr/lib/os-release, /etc/hostname, /usr/lib/issue*  # branding Bit Cubo OS 45
 /etc/xdg/xdg-desktop-portal/niri-portals.conf  # FileChooser=dfiles
 /usr/share/bit-cubo/themes/BitCubo.json        # tema DMS dark+light da marca
 /usr/share/bit-cubo/niri/{config.kdl,dms/*.kdl} # defaults niri + fragmentos DMS
@@ -157,7 +159,9 @@ Chromium instala PWA → .desktop + ícone
   `yalter/niri` (habilitados só no build, desligados na imagem final).
 - Pacotes: niri, DMS, suíte Dux completa, matugen, material-symbols-fonts, greetd, Chromium,
   Flatpak, kitty, Starship (binário pinado), bash-completion/fzf/zoxide/eza/bat/ripgrep/fd-find,
-  portal GNOME/GTK, fontes Noto, identidade (Papirus teal, Plymouth, cursores).
+  fastfetch (symlink neofetch), btop, just, firewalld, codecs RPM Fusion (FFmpeg/GStreamer),
+  libva-intel-media-driver/libva-utils, portal GNOME/GTK, fontes Noto, identidade (Papirus teal,
+  Plymouth, cursores).
 - GitHub Actions → `ghcr.io/mauro-andre/bit-cubo-os` + cosign.
 
 ### Fase 2 — Desktop config + identidade (feito)
@@ -168,6 +172,10 @@ Chromium instala PWA → .desktop + ícone
   GTK via adw-gtk3/matugen; ícones Papirus light/dark por modo; cursor BitCubo.
 - Terminal: kitty com paleta Bit Cubo dark/light (segue o DMS), abas powerline da marca,
   Starship Bit Cubo + extras (fzf/zoxide/eza/bat/rg/fd) sem alterar comandos originais.
+- Branding do sistema: os-release/hostname/issue Bit Cubo OS 45, ícone `bit-cubo` no
+  hicolor e `fastfetch`/`neofetch` com o cubo Bit Cubo (protocolo kitty).
+- Codecs completos via RPM Fusion baked (FFmpeg/GStreamer/openh264; repos desligados),
+  VA-API Intel, firewalld habilitado e Flatseal no first-boot.
 - Barra flutuante da marca (launcher, workspaces, bitcuboTasks com pins + colunas abertas
   do niri, clock, updates, tray, notif, battery, control center), sem dock; pins Chromium,
   kitty, Dux Files/Calendar/Edit em `barPinnedApps`.
@@ -218,6 +226,7 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
 | Plugins QML com API DMS 2.2 | `requires_dms`, testar em VM; fallback nativo (DMS já lista PWAs como apps) |
 | Badging PWA não funciona no Linux | ponte extensão Chrome (fase posterior); core não depende |
 | Apps XWayland (OnlyOffice) | xwayland-satellite via niri; regra `open-maximized` validada na VM |
+| Codecs RPM Fusion no bootc | baked no build; repos desligados após instalar; validar vídeo/VA-API em hardware real |
 | Escopo grande | MVP-first: base+desktop+identidade+PWA core+updates validados em VM; instalador depois |
 
 ---
@@ -229,6 +238,8 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
       Lucid (blur/transparências), Papirus teal, cursor.
 - [x] Terminal: kitty dark/light da marca + Starship Bit Cubo + extras (fzf/zoxide/eza/bat/rg/fd)
       sem alterar os comandos originais.
+- [x] Branding do sistema: `Bit Cubo OS 45` no os-release/hostname/issue, ícone da marca e
+      fastfetch/neofetch com o cubo Bit Cubo.
 - [x] Dux Greeter com marca; sessão niri pinada; DMS sobe via niri.service.
 - [x] PWA aparece na **busca global** do spotlight com ícone; lança janela no niri; segunda
       ativação foca a janela existente (single-instance); aparece na taskbar (`bitcuboTasks` na barra).

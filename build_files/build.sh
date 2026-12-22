@@ -12,7 +12,7 @@ FEDORA_VER="$(rpm -E %fedora)"
 for repo in "duxlabs/dux-repo" "duxlabs/dms" "yalter/niri"; do
   owner="${repo%/*}"
   name="${repo#*/}"
-  curl -fsSL \
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
     "https://copr.fedorainfracloud.org/coprs/${owner}/${name}/repo/fedora-${FEDORA_VER}/${owner}-${name}-fedora-${FEDORA_VER}.repo" \
     -o "/etc/yum.repos.d/copr-${owner}-${name}.repo"
 done
@@ -42,14 +42,40 @@ dnf5 install -y \
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
   gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp \
   accountsservice git-core tmux \
-  bash-completion fzf zoxide eza bat ripgrep fd-find \
+  bash-completion fzf zoxide eza bat ripgrep fd-find fastfetch btop just \
+  firewalld libva-intel-media-driver libva-utils \
   papirus-icon-theme adw-gtk3-theme plymouth plymouth-scripts plymouth-plugin-two-step abattis-cantarell-fonts \
   spice-vdagent qemu-guest-agent
+
+### RPM Fusion (free + nonfree): codecs completos (FFmpeg/GStreamer) baked no build.
+# Repos/servidores ficam desligados no final (updates vêm via bootc, como os COPRs).
+# Usa download1 direto (metalink/mirrors dão DNS instável em container).
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+  "https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm" \
+  -o /tmp/rpmfusion-free-release.rpm
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+  "https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${FEDORA_VER}.noarch.rpm" \
+  -o /tmp/rpmfusion-nonfree-release.rpm
+dnf5 install -y /tmp/rpmfusion-free-release.rpm /tmp/rpmfusion-nonfree-release.rpm
+rm -f /tmp/rpmfusion-free-release.rpm /tmp/rpmfusion-nonfree-release.rpm
+for repo_file in /usr/share/dnf5/repos.d/rpmfusion-*.repo /etc/yum.repos.d/rpmfusion-*.repo; do
+  [ -e "$repo_file" ] || continue
+  sed -i -E \
+    -e 's|^#?baseurl=http://download1.rpmfusion.org|baseurl=https://download1.rpmfusion.org|' \
+    -e 's|^metalink=.*|#metalink=|' \
+    "$repo_file"
+done
+dnf5 install -y --allowerasing \
+  ffmpeg ffmpeg-libs \
+  gstreamer1-plugins-good gstreamer1-plugins-bad-free \
+  gstreamer1-plugins-ugly gstreamer1-plugins-bad-freeworld \
+  gstreamer1-plugin-openh264
 
 ### Starship (prompt) — binário oficial pinado (não há RPM no Fedora 45)
 STARSHIP_VERSION="1.28.1"
 STARSHIP_SHA256="e37c84a07c3ed34da273934c2474380ddac1f1c67a6593051e8a938b04e3e168"
-curl -fsSL "https://github.com/starship/starship/releases/download/v${STARSHIP_VERSION}/starship-x86_64-unknown-linux-musl.tar.gz" \
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+  "https://github.com/starship/starship/releases/download/v${STARSHIP_VERSION}/starship-x86_64-unknown-linux-musl.tar.gz" \
   -o /tmp/starship.tar.gz
 echo "${STARSHIP_SHA256}  /tmp/starship.tar.gz" | sha256sum -c -
 tar -xzf /tmp/starship.tar.gz -C /tmp starship
@@ -57,8 +83,12 @@ install -Dm0755 /tmp/starship /usr/bin/starship
 rm -f /tmp/starship.tar.gz /tmp/starship
 starship --version
 
-# COPRs fora da imagem final (updates vêm via bootc; rebuild da imagem usa os repos de novo)
+# COPRs e RPM Fusion fora da imagem final (updates vêm via bootc; rebuild usa os repos de novo)
 for repo_file in /etc/yum.repos.d/copr-*.repo; do
+  sed -i 's/^enabled=1/enabled=0/' "$repo_file"
+done
+for repo_file in /usr/share/dnf5/repos.d/rpmfusion-*.repo /etc/yum.repos.d/rpmfusion-*.repo; do
+  [ -e "$repo_file" ] || continue
   sed -i 's/^enabled=1/enabled=0/' "$repo_file"
 done
 
@@ -90,10 +120,12 @@ systemctl enable bit-cubo-greeter-seed.service
 
 ### Flatpak: Flathub system-wide via /etc (persistente em bootc; /var não propaga no rebase)
 mkdir -p /etc/flatpak/remotes.d
-curl -sL https://flathub.org/repo/flathub.flatpakrepo -o /etc/flatpak/remotes.d/flathub.flatpakrepo
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+  https://flathub.org/repo/flathub.flatpakrepo -o /etc/flatpak/remotes.d/flathub.flatpakrepo
 
 ### uupd (ublue-os): motor de update bootc+flatpak+fwupd(notify), timer + polkit
-curl -sL https://copr.fedorainfracloud.org/coprs/ublue-os/packages/repo/fedora-45/ublue-os-packages-fedora-45.repo \
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+  https://copr.fedorainfracloud.org/coprs/ublue-os/packages/repo/fedora-45/ublue-os-packages-fedora-45.repo \
   -o /etc/yum.repos.d/ublue-os-packages.repo
 dnf5 install -y uupd
 sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/ublue-os-packages.repo
@@ -101,6 +133,7 @@ systemctl enable uupd.timer
 
 ### Serviços do sistema
 systemctl enable NetworkManager.service
+systemctl enable firewalld.service
 systemctl enable bluetooth.service
 systemctl enable upower.service
 systemctl enable power-profiles-daemon.service

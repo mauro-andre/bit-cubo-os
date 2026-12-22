@@ -27,11 +27,18 @@
   matugen gerando templates (niri, GTK, Qt, kitty…). `dms ipc call theme light|dark|toggle`.
   Vidro **Lucid** (blur niri + transparências) no `00-bitcubo.json`.
 - **Identidade:** wallpapers oficiais 4K Wave center por modo, greeter com o Wave dark,
-  cursores BitCubo, Papirus teal, Plymouth Bit Cubo.
+  cursores BitCubo, Papirus teal, Plymouth Bit Cubo; branding do sistema em
+  `/usr/lib/os-release` (`Bit Cubo OS 45`, `ID=bitcubo-os`, `DEFAULT_HOSTNAME=bit-cubo-os`),
+  `/etc/hostname`, issue e ícone `bit-cubo`; `fastfetch`/`neofetch` com o cubo Bit Cubo.
 - **Terminal:** kitty com vidro Lucid + tema Bit Cubo dark/light sincronizado pelo plugin
   `bitcuboTerminal`; **Starship** 1.28.1 (binário pinado) com prompt Bit Cubo; extras
   `bash-completion`, `fzf`, `zoxide`, `eza`, `bat`, `ripgrep`, `fd-find` (comandos originais
   intactos).
+- **Multimídia:** codecs completos baked do **RPM Fusion** (free + nonfree: `ffmpeg`/`ffmpeg-libs`,
+  GStreamer `ugly`/`bad-freeworld`, `gstreamer1-plugin-openh264`) + VA-API Intel oficial
+  (`libva-intel-media-driver`, `libva-utils`); repos RPM Fusion desligados na imagem final.
+- **Rede/segurança/dev:** `firewalld` habilitado, `just`, `btop`; Flatseal nos Flatpaks
+  first-boot.
 
 ## Ciclo de iteração local (sem sudo)
 
@@ -99,6 +106,13 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
   `~/.bashrc` via seed) ativa bash-completion, `starship`, `zoxide` (só `z`/`zi`, sem
   sobrescrever `cd`) e `fzf` (keybindings/completion); `ls`, `cat`, `grep`, `find` continuam
   originais — `eza`, `bat`, `rg`, `fd` ficam disponíveis pelos próprios nomes.
+- Branding: `system_files/usr/lib/os-release` (com `ID_LIKE="fedora"` e mantendo os campos
+  `REDHAT_*`/`SUPPORT_END` do base), `/usr/lib/issue{,.net}`, `/etc/hostname` (`bit-cubo-os`)
+  e ícone `bit-cubo` em hicolor (PNG/SVG a partir de `assets/icon-teal.*`, 512px).
+- `fastfetch` (RPM) com config de sistema `/etc/xdg/fastfetch/config.jsonc`: logo é o próprio
+  PNG do cubo via protocolo **kitty-direct** (`logo 18×18`, padding), chaves em `cyan` (paleta
+  ANSI) e lista curada de módulos para caber na coluna do niri; symlink `/usr/bin/neofetch` →
+  `fastfetch`. O nome do OS vem do `os-release`.
 - Papirus + pastas teal via script vendored (`build_files/papirus-folders`, MIT);
   ícones claro/escuro `Papirus-Light`/`Papirus-Dark` via `iconThemePerMode` do DMS.
 - `adw-gtk3-theme` instalado: DMS usa `adw-gtk3`/`adw-gtk3-dark` + `dank-colors.css`
@@ -185,14 +199,23 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     `SessionData.isLightMode` e manda `SIGUSR1` no kitty (recarrega config). Não incluir o
     `dank-theme.conf` do matugen (paleta gerada difere do Konsole da marca). O Starship usa
     nomes ANSI para seguir essa paleta automaticamente.
+23. **Codecs/RPM Fusion no bootc:** não usar `rpm-ostree install` (Howto/OSTree é para camada
+    em runtime). No build: baixar `rpmfusion-{free,nonfree}-release-${FEDORA_VER}.noarch.rpm`
+    com retry, trocar `metalink` por `baseurl=https://download1.rpmfusion.org/...` (metalink/
+    mirrors dão DNS instável em container) e instalar `ffmpeg`/`ffmpeg-libs` +
+    GStreamer com `--allowerasing` (substitui `libavcodec-free` etc.). No fim desligar
+    `rpmfusion-*.repo` em `/usr/share/dnf5/repos.d` (e `/etc/yum.repos.d` se existir).
+    VA-API Intel é Fedora oficial (`libva-intel-media-driver`), não RPM Fusion.
 
 ## Apps e atualizações
 
 - Suíte enxuta (decisão do mauro): RPM `gnome-calculator` + `fwupd` + terminal
-  (`kitty`, `starship`, `bash-completion`, `fzf`, `zoxide`, `eza`, `bat`, `ripgrep`, `fd-find`).
+  (`kitty`, `starship`, `bash-completion`, `fzf`, `zoxide`, `eza`, `bat`, `ripgrep`, `fd-find`)
+  + `fastfetch` (com symlink `neofetch`) + `btop` + `just` + `firewalld` (enabled) +
+  codecs RPM Fusion + `libva-intel-media-driver`/`libva-utils`.
   Flatpaks **--user** no first-boot de cada sessão (`bit-cubo-apps.service`, oneshot de usuário
   em `graphical-session-pre`; o flatpak precisa do session bus): **Bazaar**, **Mission Center**,
-  **bucket-drive**, **Zed**, **Satty** (bundle `.flatpak` pinado do GitHub —
+  **Flatseal**, **bucket-drive**, **Zed**, **Satty** (bundle `.flatpak` pinado do GitHub —
   não está no Flathub). Sai 1 se algo faltou → marker não criado → retry na próxima sessão.
   **OnlyOffice não vem na imagem** (decisão atual); quando necessário, instalar avulso na VM:
   `flatpak install --user -y flathub org.onlyoffice.desktopeditors`.
