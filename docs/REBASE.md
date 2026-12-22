@@ -38,7 +38,8 @@ flatpak list --app --columns=application     # opcional: revisar apps que ficam
   mas backup nunca é demais).
 - Lembretes do que muda:
   - `/home` e `/var` (Flatpaks, configs de apps) são preservados.
-  - RPMs do KDE/Kinoite somem (Dolphin, Konsole, etc.); Flatpaks KDE continuam.
+  - RPMs do KDE/Kinoite somem (Dolphin, Konsole, etc.); Flatpaks KDE do Kinoite são
+    removidos na limpeza pós-rebase (ver seção abaixo).
   - Camadas RPM extras do host (ex.: `kvantum`) não são preservadas.
   - O seed do Bit Cubo OS roda no primeiro login e **não sobrescreve** configs existentes
     (`~/.config/niri`, kitty, starship, VSCodium settings, `barPinnedApps` etc.).
