@@ -67,7 +67,7 @@ jobs:
             --bootc-default-fs btrfs "${EXTRA[@]}" generic-iso
 
       - name: Upload ISO artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: installer-iso
           path: output-installer/**/*.iso
