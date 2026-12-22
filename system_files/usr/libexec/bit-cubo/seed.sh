@@ -61,6 +61,13 @@ if [ ! -e "$state/dms/session.json" ]; then
   cp "$share/dms/session.json" "$state/dms/session.json"
 fi
 
+# Locales de todos os Flatpaks do usuário: en + pt ("pt" cobre pt_BR no
+# subpath da extensão Locale). Só define se o usuário ainda não escolheu.
+flatpak_langs="$(flatpak config --user --get languages 2>/dev/null || true)"
+if [ -z "$flatpak_langs" ] || [ "$flatpak_langs" = "*unset*" ]; then
+  flatpak config --user --set languages "en;pt" || true
+fi
+
 # GTK defaults (dark) se ausentes; o DMS aplica o tema da marca no login.
 for v in 3.0 4.0; do
   d="$cfg/gtk-$v"

@@ -323,6 +323,16 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     atualizar só pelo plugin, ambos os timers/services são mascarados no build e no host.
     O plugin chama `pkexec uupd --json --force --hw-check=false` diretamente, então
     continua funcionando com os services mascarados e permite reaplicar a mesma versão.
+36. **Locales de Flatpaks (en + pt):** o Flatpak guarda `languages` no config do repo de
+    cada instalação (`/var/lib/flatpak/repo/config` na system, `~/.local/share/flatpak/repo/config`
+    na user) — não em `/etc` e, no caso da system, dentro de `/var`, que não propaga em
+    rebase bootc. Padrão da casa: `en;pt` (o código de duas letras `pt` cobre `pt_BR` no
+    subpath `/pt` da extensão `Locale`, ex.: `org.libreoffice.LibreOffice.Locale`).
+    `bit-cubo-flatpak-locale.service` (oneshot root, habilitado no build) aplica o padrão
+    na instalação system no boot; `seed.sh` aplica o padrão na `--user` a cada login.
+    Ambos só agem quando `flatpak config ... --get languages` retorna `*unset*`/vazio,
+    preservando escolha explícita do usuário; em máquinas existentes o locale pt dos
+    Flatpaks já instalados chega no próximo `flatpak install/update` manual.
 
 ## Apps e atualizações
 
@@ -343,6 +353,12 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
   `hunspell-pt-BR` (pt_BR) na imagem. O Dux Edit (`dedit`) usa um dicionário por vez
   (seletor em Configurações → Corretor, com Follow System = locale `en_US`); o Chromium
   nativo está com `en-US` + `pt-BR` e o VSCodium com `cSpell.language` `en, pt, pt_BR`.
+- **Locales dos Flatpaks:** padrão `en;pt` nas instalações system e user (`pt` cobre
+  `pt_BR`), para LibreOffice/OnlyOffice e demais apps já virem com os dois idiomas
+  disponíveis sem ajuste manual; detalhes na decisão 36. O pacote de idioma do
+  LibreOffice é a extensão `org.libreoffice.LibreOffice.Locale` (subpath `/pt`); o
+  dicionário ortográfico pt-BR do LibreOffice é instalado à parte pelo Extension Manager
+  (extensão Vero), pois o Flatpak não o embute.
 - **uupd** (COPR ublue-os/packages): updates de bootc+flatpak **somente manuais** pelo
   plugin `bitcuboSystem`; os timers `uupd.timer` e `bootc-fetch-apply-updates.timer` (e
   seus services) são mascarados no build e no host para não haver update/reboot automático.

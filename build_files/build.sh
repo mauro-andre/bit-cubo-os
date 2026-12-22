@@ -110,6 +110,9 @@ systemctl enable upower.service
 systemctl enable power-profiles-daemon.service
 systemctl enable accounts-daemon.service
 systemctl enable qemu-guest-agent.service
+# Locales en+pt para Flatpaks system (config fica em /var/lib/flatpak/repo/config;
+# /var não propaga em rebase, então o oneshot root aplica no boot)
+systemctl enable bit-cubo-flatpak-locale.service
 
 # Oneshot de apps por usuário (flatpak --user precisa do session bus da sessão)
 mkdir -p /usr/lib/systemd/user/graphical-session-pre.target.wants

@@ -1,0 +1,11 @@
+[Unit]
+Description=Bit Cubo OS — locales en+pt para Flatpaks do sistema
+After=local-fs.target
+Before=greetd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/bit-cubo/flatpak-locale.sh
+
+[Install]
+WantedBy=multi-user.target
