@@ -85,7 +85,9 @@ curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
 setup_uupd_repo
 dnf5 install -y "${BITCUBO_PKGS_UPDATE[@]}"
 disable_external_repos
-systemctl enable uupd.timer
+# Atualizações somente manuais (plugin bitcuboSystem / pkexec uupd): sem timers automáticos.
+systemctl disable bootc-fetch-apply-updates.timer uupd.timer 2>/dev/null || true
+systemctl mask bootc-fetch-apply-updates.timer bootc-fetch-apply-updates.service   uupd.timer uupd.service
 
 ### Manifesto do build (o preflight do workflow compara com os repos para decidir se rebuilda)
 MANIFEST_PATH="/usr/share/bit-cubo/build-manifest.json"
