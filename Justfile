@@ -122,7 +122,10 @@ build $target_image=image_name $tag=default_tag:
     LABELS+=("--label" "org.opencontainers.image.vendor={{ repo_organization }}")
 
     # This actually builds the image!
-    PODMAN_BUILD_ARGS=("${BUILD_ARGS[@]}" "${LABELS[@]}" --pull=newer --tag "${target_image}:${tag}" --file Containerfile)
+    BASE_IMAGE="quay.io/fedora/fedora-bootc:45"
+    podman pull -q "${BASE_IMAGE}" >/dev/null
+    BASE_IMAGE_DIGEST="$(podman image inspect --format '{{ '{{.Digest}}' }}' "${BASE_IMAGE}")"
+    PODMAN_BUILD_ARGS=("${BUILD_ARGS[@]}" "${LABELS[@]}" --build-arg "BASE_IMAGE_DIGEST=${BASE_IMAGE_DIGEST}" --pull=newer --tag "${target_image}:${tag}" --file Containerfile)
 
     podman build "${PODMAN_BUILD_ARGS[@]}" .
 

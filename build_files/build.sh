@@ -2,91 +2,35 @@
 # Bit Cubo OS — build da imagem (chamado pelo Containerfile, padrão image-template)
 set -ouex pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Lista única de pacotes gerenciados (também usada pelo preflight do workflow)
+source "${SCRIPT_DIR}/packages.sh"
+# Setup dos repositórios externos (também usado pelo preflight do workflow)
+source "${SCRIPT_DIR}/repos.sh"
+
 ### Repositórios (Dux Labs + niri)
 # COPRs habilitados só durante o build; desligados na imagem final (updates vêm via bootc).
 #   duxlabs/dux-repo: dux-qt-runtime, suíte Dux (greeter/search/calendar/files/edit/gop/icons),
 #                     matugen, material-symbols-fonts
 #   duxlabs/dms:      dms (Dux Modular Shell) + dms-cli
 #   yalter/niri:      niri (compositor, mantenedor upstream) + xwayland-satellite
-FEDORA_VER="$(rpm -E %fedora)"
-for repo in "duxlabs/dux-repo" "duxlabs/dms" "yalter/niri"; do
-  owner="${repo%/*}"
-  name="${repo#*/}"
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
-    "https://copr.fedorainfracloud.org/coprs/${owner}/${name}/repo/fedora-${FEDORA_VER}/${owner}-${name}-fedora-${FEDORA_VER}.repo" \
-    -o "/etc/yum.repos.d/copr-${owner}-${name}.repo"
-done
+setup_copr_repos
 
 ### Pacotes
 # Desktop Bit Cubo: niri (compositor Wayland) + suíte Dux completa
 # (DMS shell, greeter, search, calendar, files, edit, gop, icons) + Chromium (motor PWA).
 # Nativos: Flatpak. Terminal: kitty.
-dnf5 install -y \
-  niri dms dux-greeter dux-search dux-calendar dux-files dux-edit dux-gop dux-icons \
-  matugen material-symbols-fonts qt6-qtmultimedia \
-  greetd chromium flatpak kitty jq acl wtype cava \
-  pipewire wireplumber pipewire-pulseaudio \
-  bluez upower power-profiles-daemon brightnessctl \
-  NetworkManager-wifi wpa_supplicant \
-  mesa-dri-drivers mesa-vulkan-drivers mesa-libEGL mesa-libGLES libglvnd-egl \
-  xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-gnome xdg-user-dirs \
-  google-noto-sans-fonts google-noto-emoji-fonts google-noto-sans-cjk-ttc-fonts \
-  google-noto-sans-arabic-fonts google-noto-sans-hebrew-fonts google-noto-sans-devanagari-fonts \
-  google-noto-sans-bengali-fonts google-noto-sans-thai-fonts google-noto-sans-tamil-fonts \
-  google-noto-sans-telugu-fonts google-noto-sans-kannada-fonts google-noto-sans-malayalam-fonts \
-  google-noto-sans-gujarati-fonts google-noto-sans-gurmukhi-fonts google-noto-sans-oriya-fonts \
-  google-noto-sans-sinhala-fonts google-noto-sans-myanmar-fonts google-noto-sans-khmer-fonts \
-  google-noto-sans-lao-fonts google-noto-sans-georgian-fonts google-noto-sans-armenian-fonts \
-  google-noto-sans-ethiopic-fonts jetbrains-mono-fonts \
-  gnome-calculator fwupd \
-  hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils \
-  gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp \
-  accountsservice git-core tmux \
-  bash-completion fzf zoxide eza bat ripgrep fd-find fastfetch btop just \
-  firewalld libva-intel-media-driver libva-utils \
-  papirus-icon-theme adw-gtk3-theme plymouth plymouth-scripts plymouth-plugin-two-step abattis-cantarell-fonts \
-  spice-vdagent qemu-guest-agent
+dnf5 install -y "${BITCUBO_PKGS_MAIN[@]}"
 
 ### VSCodium (editor da casa, nativo — não Flatpak)
 # Repo oficial habilitado só durante o build; desligado na imagem final (updates via bootc).
-curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
-  https://repo.vscodium.dev/vscodium.gpg -o /etc/pki/rpm-gpg/RPM-GPG-KEY-vscodium
-rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-vscodium
-cat > /etc/yum.repos.d/vscodium.repo <<'EOF'
-[vscodium]
-name=VSCodium Repo
-baseurl=https://repo.vscodium.dev/rpm
-enabled=1
-gpgcheck=1
-repo_gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-vscodium
-metadata_expire=1h
-EOF
-dnf5 install -y codium
+setup_vscodium_repo
+dnf5 install -y "${BITCUBO_PKGS_CODIUM[@]}"
 
 ### RPM Fusion (free + nonfree): codecs completos (FFmpeg/GStreamer) baked no build.
 # Repos/servidores ficam desligados no final (updates vêm via bootc, como os COPRs).
-# Usa download1 direto (metalink/mirrors dão DNS instável em container).
-curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
-  "https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm" \
-  -o /tmp/rpmfusion-free-release.rpm
-curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
-  "https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${FEDORA_VER}.noarch.rpm" \
-  -o /tmp/rpmfusion-nonfree-release.rpm
-dnf5 install -y /tmp/rpmfusion-free-release.rpm /tmp/rpmfusion-nonfree-release.rpm
-rm -f /tmp/rpmfusion-free-release.rpm /tmp/rpmfusion-nonfree-release.rpm
-for repo_file in /usr/share/dnf5/repos.d/rpmfusion-*.repo /etc/yum.repos.d/rpmfusion-*.repo; do
-  [ -e "$repo_file" ] || continue
-  sed -i -E \
-    -e 's|^#?baseurl=http://download1.rpmfusion.org|baseurl=https://download1.rpmfusion.org|' \
-    -e 's|^metalink=.*|#metalink=|' \
-    "$repo_file"
-done
-dnf5 install -y --allowerasing \
-  ffmpeg ffmpeg-libs \
-  gstreamer1-plugins-good gstreamer1-plugins-bad-free \
-  gstreamer1-plugins-ugly gstreamer1-plugins-bad-freeworld \
-  gstreamer1-plugin-openh264
+setup_rpmfusion_repos
+dnf5 install -y --allowerasing "${BITCUBO_PKGS_CODECS[@]}"
 
 ### Starship (prompt) — binário oficial pinado (não há RPM no Fedora 45)
 STARSHIP_VERSION="1.28.1"
@@ -101,14 +45,7 @@ rm -f /tmp/starship.tar.gz /tmp/starship
 starship --version
 
 # COPRs, VSCodium e RPM Fusion fora da imagem final (updates vêm via bootc; rebuild usa os repos de novo)
-for repo_file in /etc/yum.repos.d/copr-*.repo; do
-  sed -i 's/^enabled=1/enabled=0/' "$repo_file"
-done
-[ -e /etc/yum.repos.d/vscodium.repo ] && sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/vscodium.repo
-for repo_file in /usr/share/dnf5/repos.d/rpmfusion-*.repo /etc/yum.repos.d/rpmfusion-*.repo; do
-  [ -e "$repo_file" ] || continue
-  sed -i 's/^enabled=1/enabled=0/' "$repo_file"
-done
+disable_external_repos
 
 ### Arquivos do sistema (configs, plugins DMS, assets)
 # Depois dos pacotes: nossas configs em /etc/xdg e /etc/greetd vencem as dos RPMs.
@@ -142,12 +79,23 @@ curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
   https://flathub.org/repo/flathub.flatpakrepo -o /etc/flatpak/remotes.d/flathub.flatpakrepo
 
 ### uupd (ublue-os): motor de update bootc+flatpak+fwupd(notify), timer + polkit
-curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
-  https://copr.fedorainfracloud.org/coprs/ublue-os/packages/repo/fedora-45/ublue-os-packages-fedora-45.repo \
-  -o /etc/yum.repos.d/ublue-os-packages.repo
-dnf5 install -y uupd
-sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/ublue-os-packages.repo
+setup_uupd_repo
+dnf5 install -y "${BITCUBO_PKGS_UPDATE[@]}"
+disable_external_repos
 systemctl enable uupd.timer
+
+### Manifesto do build (o preflight do workflow compara com os repos para decidir se rebuilda)
+MANIFEST_PATH="/usr/share/bit-cubo/build-manifest.json"
+mkdir -p "$(dirname "${MANIFEST_PATH}")"
+ALL_PKGS=("${BITCUBO_PKGS_MAIN[@]}" "${BITCUBO_PKGS_CODIUM[@]}" "${BITCUBO_PKGS_CODECS[@]}" "${BITCUBO_PKGS_UPDATE[@]}")
+rpm -q --qf '%{NAME}\t%{EVR}.%{ARCH}\n' "${ALL_PKGS[@]}" | sort -u | \
+  jq -Rn \
+    --arg base_image "quay.io/fedora/fedora-bootc:45" \
+    --arg base_digest "${BASE_IMAGE_DIGEST:-unknown}" \
+    --arg starship_version "${STARSHIP_VERSION}" \
+    --arg starship_sha256 "${STARSHIP_SHA256}" \
+    '{base_image: $base_image, base_digest: $base_digest, starship: {version: $starship_version, sha256: $starship_sha256}, packages: (reduce inputs as $line ({}; ($line | split("\t")) as $p | .[$p[0]] = $p[1]))}' \
+    > "${MANIFEST_PATH}"
 
 ### Serviços do sistema
 systemctl enable NetworkManager.service

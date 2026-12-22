@@ -9,6 +9,10 @@ COPY system_files /system_files
 # Alvo: laptop Intel Core Ultra 9 185H + Arc (Meteor Lake) — kernel/Mesa do Fedora 45 suportam.
 FROM quay.io/fedora/fedora-bootc:45
 
+# Digest da imagem base (injetado pelo Justfile) — vai para o build-manifest.json
+# usado pelo preflight do workflow para decidir se rebuilda.
+ARG BASE_IMAGE_DIGEST=unknown
+
 # Liga o pacote GHCR a este repo (write do GITHUB_TOKEN em workflows depende disso).
 # https://docs.github.com/en/packages/learn-github-packages/connecting-a-repository-to-a-package
 LABEL org.opencontainers.image.source=https://github.com/mauro-andre/bit-cubo-os

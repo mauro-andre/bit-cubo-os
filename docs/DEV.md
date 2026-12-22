@@ -22,7 +22,9 @@
   `barPinnedApps`; botão direito abre menu fixar/desafixar/fechar. Dock desligada.
 - **Atualizações:** uupd (bootc + flatpak) + plugin DMS `bitcuboSystem`
   (`/etc/xdg/quickshell/dms-plugins/bitcubo-system`), `pkexec bootc status --json`
-  liberado pela regra polkit `49-bitcubo-bootc.rules`.
+  liberado pela regra polkit `49-bitcubo-bootc.rules`. O workflow diário do GHCR tem
+  um **preflight** (`scripts/check-build.sh` + `build_files/check-updates.sh`) que só
+  rebuilda a imagem se a base `fedora-bootc:45` ou algum pacote gerenciado mudou.
 - **Tema:** `/usr/share/bit-cubo/themes/BitCubo.json` (dark + light, formato DMS) +
   matugen gerando templates (niri, GTK, Qt, kitty…). `dms ipc call theme light|dark|toggle`.
   Vidro **Lucid** (blur niri + transparências) no `00-bitcubo.json`.
@@ -263,6 +265,19 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     com `MatchName=QEMU *Tablet` + `ModelBouncingKeys=1` (desliga o debounce só no tablet
     virtual; teclado/mouse físico não é afetado). A VM também usa `-device virtio-tablet-pci`
     no lugar do `usb-tablet` (ponteiro absoluto mais direto no VNC/QMP).
+28. **Preflight do build diário (GHCR):** o workflow `Build container image` roda um step
+    `Check if rebuild is needed` antes do `just build` (para eventos `schedule`; push/PR/
+    dispatch buildam direto). O build gera `/usr/share/bit-cubo/build-manifest.json` com
+    `base_digest` (ARG `BASE_IMAGE_DIGEST` injetado pelo Justfile) + versões EVR/arch dos
+    pacotes de `build_files/packages.sh` (lista única, também usada pelo build). O workflow
+    publica esse arquivo numa imagem scratch minúscula na tag `ghcr.io/...:manifest`.
+    No schedule, o preflight puxa a `:manifest`, compara o `base_digest` com o digest atual
+    de `quay.io/fedora/fedora-bootc:45` e roda `build_files/check-updates.sh` dentro de um
+    container `fedora-bootc:45` com os mesmos repos (`build_files/repos.sh`), via
+    `dnf5 repoquery --latest-limit 1` para cada pacote gerenciado. Só builda se base ou
+    algum pacote mudou; erro no preflight cai para “buildar por segurança”. Dependências
+    transitivas fora da lista, Flatpak/fwupd e pins do Starship não disparam rebuild.
+    `workflow_dispatch` também roda o preflight por padrão (input `force_build=true` pula).
 
 ## Apps e atualizações
 
@@ -281,6 +296,8 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
   region --stdout | satty`) fica disponível pra bind custom.
 - **uupd** (COPR ublue-os/packages): timer de update automático bootc+flatpak, checks de
   hardware, notify de staged, polkit wheel. Override da casa em `/etc/uupd/config.json`.
+  O GHCR é atualizado todo dia às 10:05 UTC (07:05 BRT) + em cada push na `main`, com
+  preflight para pular rebuild quando nada mudou; o `uupd.timer` local roda às 04:00.
 - **Plugin `bitcuboSystem`**: widget shield (`verified_user`) / `refresh + update` quando
   staged + popout com versão bootada, Verificar (`bootc upgrade --check`), Atualizar agora
   (`pkexec uupd`) e Reiniciar (habilitado com update staged).
