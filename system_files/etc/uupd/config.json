@@ -23,9 +23,7 @@
             "binary-path": "/usr/bin/fwupdmgr"
         },
         "system": {
-            "disable": false,
-            "notify-staged": true,
-            "notify-staged-interval-hours": 6
+            "disable": false
         }
     }
 }

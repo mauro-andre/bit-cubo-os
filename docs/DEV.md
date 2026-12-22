@@ -312,6 +312,11 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     podia cancelar um build de push em andamento. Agora builds de `push` usam grupo `-push`
     (cancela pushes antigos), enquanto `schedule`/`workflow_dispatch` usam `github.run_id`
     próprio e não derrubam um build em andamento.
+34. **Config do uupd tem que casar com a versão instalada:** `modules.system.notify-staged`
+    e `notify-staged-interval-hours` existem no upstream novo, mas o `uupd 1.5.9` do COPR
+    instalado usa `UnmarshalExact` e rejeita essas chaves (`failed to init config: invalid
+    keys`). O `bitcuboSystem` já faz o badge de update staged via `bootc status --json`;
+    não usar essas chaves no `/etc/uupd/config.json` até o pacote suportar.
 
 ## Apps e atualizações
 
@@ -333,12 +338,15 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
   (seletor em Configurações → Corretor, com Follow System = locale `en_US`); o Chromium
   nativo está com `en-US` + `pt-BR` e o VSCodium com `cSpell.language` `en, pt, pt_BR`.
 - **uupd** (COPR ublue-os/packages): timer de update automático bootc+flatpak, checks de
-  hardware, notify de staged, polkit wheel. Override da casa em `/etc/uupd/config.json`.
+  hardware, polkit wheel. Override da casa em `/etc/uupd/config.json` (sem as chaves
+  `notify-staged*`, que só existem em versões mais novas que a 1.5.9 instalada).
   O GHCR é atualizado todo dia às 10:05 UTC (07:05 BRT) + em cada push na `main`, com
   preflight para pular rebuild quando nada mudou; o `uupd.timer` local roda às 04:00.
 - **Plugin `bitcuboSystem`**: widget shield (`verified_user`) / `refresh + update` quando
   staged + popout com versão bootada, Verificar (`bootc upgrade --check`), Atualizar agora
-  (`pkexec uupd`) e Reiniciar (habilitado com update staged).
+  (`pkexec uupd --json`) com **barra de progresso + etapa atual** (parseia os registros JSON
+  `Updating` com `overall`/`title`/`description`), mensagens de erro amigáveis e Reiniciar
+  (habilitado com update staged).
 
 ## Credenciais
 
