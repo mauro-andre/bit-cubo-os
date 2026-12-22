@@ -21,7 +21,9 @@ Um OS Linux onde **os apps são o produto e o OS é o encanamento invisível**. 
 
 ### Stack escolhido (100% Dux + niri)
 - **Compositor:** niri — scrollable-tiling Wayland, KDL, integração systemd nativa.
-- **Shell/desktop:** Dux Modular Shell (DMS) — barra com pins + colunas do niri (`bitcuboTasks`), launcher/spotlight, control center,
+- **Shell/desktop:** Dux Modular Shell (DMS) — barra com pins + colunas do niri (`bitcuboTasks`)
+  com menu de contexto de ações niri (maximizar/restaurar coluna, tela cheia, flutuar, abas,
+  enviar para área de trabalho etc.), launcher/spotlight, control center,
   notificações, lock screen, OSDs, temas (matugen), plugins QML.
 - **Suíte Dux:** Dux Greeter (greetd), Dux Search (`dsearch`), Dux Calendar (`dcal`),
   Dux Files (`dfiles`), Dux Edit (`dedit`), Dux GOP (`dgop`), Dux Icons (`dux-icons`).
@@ -160,7 +162,8 @@ Chromium instala PWA → .desktop + ícone
 - Pacotes: niri, DMS, suíte Dux completa, matugen, material-symbols-fonts, greetd, Chromium,
   Flatpak, kitty, Starship (binário pinado), bash-completion/fzf/zoxide/eza/bat/ripgrep/fd-find,
   fastfetch (symlink neofetch), btop, just, firewalld, codecs RPM Fusion (FFmpeg/GStreamer),
-  libva-intel-media-driver/libva-utils, portal GNOME/GTK, fontes Noto, identidade (Papirus teal,
+  libva-intel-media-driver/libva-utils, VSCodium nativo (repo oficial) com temas Bit Cubo
+  dark/light baked, portal GNOME/GTK, fontes Noto, identidade (Papirus teal,
   Plymouth, cursores).
 - GitHub Actions → `ghcr.io/mauro-andre/bit-cubo-os` + cosign.
 
@@ -184,8 +187,12 @@ Chromium instala PWA → .desktop + ícone
 ### Fase 3 — Plugins da casa (feito)
 - `bitcuboPwa`: registry + busca global + foco single-instance; helpers `pwa-list.sh`/`pwa-open.sh`.
 - `bitcuboSystem`: widget/popout de updates (bootc + uupd) + polkit rule.
-- `bitcuboTasks`: pins fixos + colunas do niri na ordem do layout; drag reordena o niri; menu de contexto.
+- `bitcuboTasks`: pins fixos + colunas do niri na ordem do layout; drag reordena o niri; menu de
+  contexto com ações niri (maximizar/restaurar coluna, tela cheia, flutuar, abas, separar janela,
+  mover coluna, enviar para área de trabalho sem trocar foco, capturar, fechar etc.).
 - `bitcuboTerminal`: sincroniza o tema dark/light do kitty com o DMS (SIGUSR1).
+- `bitcuboWindows`: clique duplo no título maximiza a coluna do niri (gaps/borda) em vez de
+  maximizar até as bordas.
 - Validado em VM local: PWA end-to-end, painel de updates, light/dark, terminal/Starship.
 
 ### Fase 4 — Instalador próprio (próxima etapa, após aprovação)
@@ -226,6 +233,8 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
 | Plugins QML com API DMS 2.2 | `requires_dms`, testar em VM; fallback nativo (DMS já lista PWAs como apps) |
 | Badging PWA não funciona no Linux | ponte extensão Chrome (fase posterior); core não depende |
 | Apps XWayland (OnlyOffice) | xwayland-satellite via niri; regra `open-maximized` validada na VM |
+| VSCodium nativo | RPM `codium` + tema Bit Cubo built-in; dark/light segue o DMS na VM |
+| Maximize por clique duplo | plugin `bitcuboWindows` converte edge-max em maximize-column |
 | Codecs RPM Fusion no bootc | baked no build; repos desligados após instalar; validar vídeo/VA-API em hardware real |
 | Escopo grande | MVP-first: base+desktop+identidade+PWA core+updates validados em VM; instalador depois |
 

@@ -217,6 +217,148 @@ PluginComponent {
         NiriService.focusWindow(id);
     }
 
+    function niriActionOnWindow(windowId, action) {
+        if (windowId === undefined || windowId === null || windowId === "")
+            return;
+        var cmd = "niri msg action focus-window --id " + String(windowId)
+            + " && niri msg action " + action;
+        Quickshell.execDetached(["sh", "-c", cmd]);
+    }
+
+    function niriActionDirect(args) {
+        Quickshell.execDetached(["niri", "msg", "action"].concat(args));
+    }
+
+    function outputLogicalForWindow(win) {
+        if (!win || !NiriService)
+            return null;
+        var outs = NiriService.outputs || {};
+        var allWs = NiriService.allWorkspaces || [];
+        var ws = null;
+        for (var i = 0; i < allWs.length; i++) {
+            if (String(allWs[i].id) === String(win.workspace_id)) {
+                ws = allWs[i];
+                break;
+            }
+        }
+        if (!ws || !ws.output)
+            return null;
+        var out = outs[ws.output];
+        if (!out || !out.logical)
+            return null;
+        return out.logical;
+    }
+
+    function windowState(win) {
+        var st = {
+            "floating": !!(win && win.is_floating),
+            "fullscreen": false,
+            "edgeMax": false,
+            "columnMax": false
+        };
+        if (!win)
+            return st;
+        var logical = root.outputLogicalForWindow(win);
+        if (!logical || !win.layout || !win.layout.tile_size)
+            return st;
+        var tw = Number(win.layout.tile_size[0]);
+        var th = Number(win.layout.tile_size[1]);
+        var ow = Number(logical.width);
+        var oh = Number(logical.height);
+        if (ow > 0 && oh > 0) {
+            st.fullscreen = tw >= ow - 0.75 && th >= oh - 0.75;
+            st.edgeMax = !st.fullscreen && Math.abs(tw - ow) <= 0.75 && th > oh * 0.5 && th < oh - 1.0;
+            st.columnMax = !st.fullscreen && !st.edgeMax && tw >= ow * 0.92;
+        }
+        return st;
+    }
+
+    function activeWindowForItem(item) {
+        var wins = (item && item.windows) || [];
+        if (wins.length === 0)
+            return null;
+        for (var i = 0; i < wins.length; i++) {
+            if (String(wins[i].id) === String(item.activeWindowId))
+                return wins[i];
+        }
+        for (var j = 0; j < wins.length; j++) {
+            if (wins[j].is_focused)
+                return wins[j];
+        }
+        return wins[0];
+    }
+
+    function isColumnTabbed(item) {
+        var wins = (item && item.windows) || [];
+        if (wins.length <= 1)
+            return false;
+        var logical = root.outputLogicalForWindow(wins[0]);
+        if (!logical || !logical.height)
+            return false;
+        var threshold = Number(logical.height) * 0.6;
+        for (var i = 0; i < wins.length; i++) {
+            var th = wins[i].layout && wins[i].layout.tile_size ? Number(wins[i].layout.tile_size[1]) : 0;
+            if (th <= threshold)
+                return false;
+        }
+        return true;
+    }
+
+    function otherWorkspacesForItem(item) {
+        var win = root.activeWindowForItem(item);
+        if (!win || !NiriService)
+            return [];
+        var allWs = NiriService.allWorkspaces || [];
+        var cur = null;
+        for (var i = 0; i < allWs.length; i++) {
+            if (String(allWs[i].id) === String(win.workspace_id)) {
+                cur = allWs[i];
+                break;
+            }
+        }
+        if (!cur)
+            return [];
+        var list = [];
+        for (var j = 0; j < allWs.length; j++) {
+            var ws = allWs[j];
+            if (String(ws.id) === String(cur.id) || ws.output !== cur.output)
+                continue;
+            list.push(ws);
+        }
+        list.sort(function(a, b) {
+            return (a.idx || 0) - (b.idx || 0);
+        });
+        return list;
+    }
+
+    function screenCount() {
+        if (!NiriService || !NiriService.outputs)
+            return 0;
+        return Object.keys(NiriService.outputs).length;
+    }
+
+    function expelWindow(windowId) {
+        if (windowId === undefined || windowId === null || windowId === "")
+            return;
+        root.niriActionDirect(["consume-or-expel-window-right", "--id", String(windowId)]);
+    }
+
+    function closeAllWindows(item) {
+        var wins = (item && item.windows) || [];
+        if (wins.length === 0)
+            return;
+        var parts = [];
+        for (var i = 0; i < wins.length; i++)
+            parts.push("niri msg action close-window --id " + String(wins[i].id));
+        Quickshell.execDetached(["sh", "-c", parts.join("; ")]);
+    }
+
+    function screenshotWindow(windowId) {
+        if (windowId === undefined || windowId === null || windowId === "")
+            return;
+        root.niriActionDirect(["screenshot-window", "--id", String(windowId)]);
+    }
+
     function findAppWindow(appId) {
         var target = Paths.moddedAppId(appId || "");
         var wins = NiriService.windows || [];
@@ -628,6 +770,7 @@ PluginComponent {
         property string targetKind: ""
 
         layerNamespace: "dms:bitcubo-tasks-menu"
+        minMenuWidth: 340
         menuItems: {
             var items = [];
             var d = cellMenu.targetData;
@@ -665,25 +808,162 @@ PluginComponent {
                 items.push({
                     "type": "separator"
                 });
-            var pinned = root.isPinnedApp(d.appId || "");
-            items.push({
-                "type": "item",
-                "icon": pinned ? "keep_off" : "push_pin",
-                "text": pinned ? "Desafixar da barra" : "Fixar na barra",
-                "action": () => {
-                    if (pinned)
-                        root.unpinApp(d.appId);
-                    else
-                        root.pinApp(d.appId);
+
+            var activeWin = root.activeWindowForItem(d);
+            if (activeWin) {
+                var winId = activeWin.id;
+                var st = root.windowState(activeWin);
+                var floating = st.floating || d.floating === true;
+                var pinned = root.isPinnedApp(d.appId || "");
+
+                if (!floating) {
+                    items.push({
+                        "type": "item",
+                        "icon": st.columnMax ? "width_normal" : "open_in_full",
+                        "text": st.columnMax ? "Restaurar coluna" : "Maximizar coluna",
+                        "action": () => root.niriActionOnWindow(winId, "maximize-column")
+                    });
+                    items.push({
+                        "type": "item",
+                        "icon": st.fullscreen ? "fullscreen_exit" : "fullscreen",
+                        "text": st.fullscreen ? "Sair da tela cheia" : "Tela cheia",
+                        "action": () => root.niriActionOnWindow(winId, "fullscreen-window")
+                    });
+                    items.push({
+                        "type": "item",
+                        "icon": "picture_in_picture",
+                        "text": "Flutuar janela",
+                        "action": () => root.niriActionOnWindow(winId, "toggle-window-floating")
+                    });
+                    if (wins.length > 1) {
+                        var tabbed = root.isColumnTabbed(d);
+                        items.push({
+                            "type": "item",
+                            "icon": tabbed ? "view_agenda" : "tab",
+                            "text": tabbed ? "Voltar a empilhar" : "Exibir em abas",
+                            "action": () => root.niriActionOnWindow(winId, "toggle-column-tabbed-display")
+                        });
+                        items.push({
+                            "type": "item",
+                            "icon": "view_column",
+                            "text": "Separar janela em nova coluna",
+                            "action": () => root.expelWindow(winId)
+                        });
+                    }
+                    items.push({
+                        "type": "separator"
+                    });
+                    items.push({
+                        "type": "item",
+                        "icon": "arrow_back",
+                        "text": "Mover coluna para a esquerda",
+                        "action": () => root.niriActionOnWindow(winId, "move-column-left")
+                    });
+                    items.push({
+                        "type": "item",
+                        "icon": "arrow_forward",
+                        "text": "Mover coluna para a direita",
+                        "action": () => root.niriActionOnWindow(winId, "move-column-right")
+                    });
+                    items.push({
+                        "type": "item",
+                        "icon": "center_focus_strong",
+                        "text": "Centralizar coluna",
+                        "action": () => root.niriActionOnWindow(winId, "center-column")
+                    });
+                } else {
+                    items.push({
+                        "type": "item",
+                        "icon": st.fullscreen ? "fullscreen_exit" : "fullscreen",
+                        "text": st.fullscreen ? "Sair da tela cheia" : "Tela cheia",
+                        "action": () => root.niriActionOnWindow(winId, "fullscreen-window")
+                    });
+                    items.push({
+                        "type": "item",
+                        "icon": "view_column",
+                        "text": "Encaixar na coluna",
+                        "action": () => root.niriActionOnWindow(winId, "toggle-window-floating")
+                    });
+                    items.push({
+                        "type": "item",
+                        "icon": "center_focus_strong",
+                        "text": "Centralizar janela",
+                        "action": () => root.niriActionOnWindow(winId, "center-column")
+                    });
                 }
-            });
-            items.push({
-                "type": "item",
-                "icon": "close",
-                "text": "Fechar janela",
-                "isDestructive": true,
-                "action": () => root.closeColumn(d)
-            });
+
+                var wsTargets = root.otherWorkspacesForItem(d);
+                if (wsTargets.length > 0) {
+                    items.push({
+                        "type": "separator"
+                    });
+                    for (var wi = 0; wi < wsTargets.length; wi++) {
+                        const ws = wsTargets[wi];
+                        const wsLabel = ws.name ? ws.name : ("área de trabalho " + String(ws.idx));
+                        const wsRef = String(ws.idx);
+                        const moveAction = floating
+                            ? ("move-window-to-workspace " + wsRef + " --focus false")
+                            : ("move-column-to-workspace " + wsRef + " --focus false");
+                        items.push({
+                            "type": "item",
+                            "icon": "desktop_windows",
+                            "text": "Enviar para " + wsLabel,
+                            "action": () => root.niriActionOnWindow(winId, moveAction)
+                        });
+                    }
+                }
+                if (root.screenCount() > 1) {
+                    items.push({
+                        "type": "item",
+                        "icon": "desktop_windows",
+                        "text": "Mover para o próximo monitor",
+                        "action": () => root.niriActionOnWindow(winId, floating ? "move-window-to-monitor-next" : "move-column-to-monitor-next")
+                    });
+                }
+
+                items.push({
+                    "type": "separator"
+                });
+                items.push({
+                    "type": "item",
+                    "icon": "photo_camera",
+                    "text": "Capturar janela",
+                    "action": () => root.screenshotWindow(winId)
+                });
+                items.push({
+                    "type": "item",
+                    "icon": "add",
+                    "text": "Nova janela",
+                    "action": () => root.launchApp(d.appId)
+                });
+                items.push({
+                    "type": "item",
+                    "icon": pinned ? "keep_off" : "push_pin",
+                    "text": pinned ? "Desafixar da barra" : "Fixar na barra",
+                    "action": () => {
+                        if (pinned)
+                            root.unpinApp(d.appId);
+                        else
+                            root.pinApp(d.appId);
+                    }
+                });
+                items.push({
+                    "type": "item",
+                    "icon": "close",
+                    "text": "Fechar janela",
+                    "isDestructive": true,
+                    "action": () => root.closeColumn(d)
+                });
+                if (wins.length > 1) {
+                    items.push({
+                        "type": "item",
+                        "icon": "close",
+                        "text": "Fechar todas as " + wins.length + " janelas",
+                        "isDestructive": true,
+                        "action": () => root.closeAllWindows(d)
+                    });
+                }
+            }
             return items;
         }
         onOpenStateChanged: {

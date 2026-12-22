@@ -1,0 +1,23 @@
+{
+  "name": "bit-cubo-theme",
+  "displayName": "Bit Cubo",
+  "publisher": "bit-cubo",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "contributes": {
+    "themes": [
+      {
+        "label": "Bit Cubo Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/bit-cubo-dark.json"
+      },
+      {
+        "label": "Bit Cubo Light",
+        "uiTheme": "vs",
+        "path": "./themes/bit-cubo-light.json"
+      }
+    ]
+  }
+}

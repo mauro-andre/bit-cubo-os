@@ -103,6 +103,13 @@ if [ ! -e "$cfg/starship.toml" ] && [ -f "$share/starship/starship.toml" ]; then
   cp "$share/starship/starship.toml" "$cfg/starship.toml"
 fi
 
+# VSCodium: temas Bit Cubo (extensão built-in em /usr/share/codium/resources/app/extensions)
+# seguem o claro/escuro do sistema; settings padrão só se o usuário ainda não tiver.
+mkdir -p "$cfg/VSCodium/User"
+if [ ! -e "$cfg/VSCodium/User/settings.json" ] && [ -f "$share/vscodium/settings.json" ]; then
+  cp "$share/vscodium/settings.json" "$cfg/VSCodium/User/settings.json"
+fi
+
 # Bash interativo: Starship + zoxide + fzf + bash-completion (sem tocar nos comandos originais).
 if [ -d "$HOME" ]; then
   if [ ! -e "$HOME/.bashrc" ]; then

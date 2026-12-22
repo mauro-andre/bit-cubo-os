@@ -47,6 +47,23 @@ dnf5 install -y \
   papirus-icon-theme adw-gtk3-theme plymouth plymouth-scripts plymouth-plugin-two-step abattis-cantarell-fonts \
   spice-vdagent qemu-guest-agent
 
+### VSCodium (editor da casa, nativo — não Flatpak)
+# Repo oficial habilitado só durante o build; desligado na imagem final (updates via bootc).
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+  https://repo.vscodium.dev/vscodium.gpg -o /etc/pki/rpm-gpg/RPM-GPG-KEY-vscodium
+rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-vscodium
+cat > /etc/yum.repos.d/vscodium.repo <<'EOF'
+[vscodium]
+name=VSCodium Repo
+baseurl=https://repo.vscodium.dev/rpm
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-vscodium
+metadata_expire=1h
+EOF
+dnf5 install -y codium
+
 ### RPM Fusion (free + nonfree): codecs completos (FFmpeg/GStreamer) baked no build.
 # Repos/servidores ficam desligados no final (updates vêm via bootc, como os COPRs).
 # Usa download1 direto (metalink/mirrors dão DNS instável em container).
@@ -83,10 +100,11 @@ install -Dm0755 /tmp/starship /usr/bin/starship
 rm -f /tmp/starship.tar.gz /tmp/starship
 starship --version
 
-# COPRs e RPM Fusion fora da imagem final (updates vêm via bootc; rebuild usa os repos de novo)
+# COPRs, VSCodium e RPM Fusion fora da imagem final (updates vêm via bootc; rebuild usa os repos de novo)
 for repo_file in /etc/yum.repos.d/copr-*.repo; do
   sed -i 's/^enabled=1/enabled=0/' "$repo_file"
 done
+[ -e /etc/yum.repos.d/vscodium.repo ] && sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/vscodium.repo
 for repo_file in /usr/share/dnf5/repos.d/rpmfusion-*.repo /etc/yum.repos.d/rpmfusion-*.repo; do
   [ -e "$repo_file" ] || continue
   sed -i 's/^enabled=1/enabled=0/' "$repo_file"

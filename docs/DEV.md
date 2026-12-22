@@ -39,6 +39,15 @@
   (`libva-intel-media-driver`, `libva-utils`); repos RPM Fusion desligados na imagem final.
 - **Rede/segurança/dev:** `firewalld` habilitado, `just`, `btop`; Flatseal nos Flatpaks
   first-boot.
+- **Editor nativo:** VSCodium (`codium`) baked do repo oficial, **não Flatpak**, com a extensão
+  de temas **Bit Cubo Dark/Light** embutida em `/usr/share/codium/resources/app/extensions/bit-cubo-theme`
+  (fonte em `bit-cubo-kde/vscodium/bit-cubo-theme`); o seed cria
+  `~/.config/VSCodium/User/settings.json` com `window.autoDetectColorScheme` e os temas
+  preferidos dark/light (acompanha o claro/escuro do DMS). Repo VSCodium desligado na imagem.
+- **Maximizar coluna:** plugin `bitcuboWindows` (`/etc/xdg/quickshell/dms-plugins/bitcubo-windows`)
+  converte o maximize-até-bordas pedido pelo clique duplo no título de apps CSD (Chromium,
+  Dux, VSCodium) no `maximize-column` do niri (com gaps/borda, como `Mod+F`), alternando de
+  volta no próximo clique duplo.
 
 ## Ciclo de iteração local (sem sudo)
 
@@ -61,9 +70,9 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
 - `scripts/vm-autologin.sh`: **só VM** — adiciona `[initial_session]` no greetd e remove
   `/run/greetd.run` (o greetd só executa auto-login uma vez por boot). Use só durante iteração;
   para testar o greeter de verdade, reboote sem auto-login.
-- `scripts/vm-plugin-dev.sh`: sincroniza os plugins da casa (`bitcubo-pwa`, `bitcubo-tasks`)
-  pro dir de usuário do DMS (`~/.config/dms/plugins/`, precedência sobre o baked) + restart
-  do `dms.service`.
+- `scripts/vm-plugin-dev.sh`: sincroniza os plugins da casa (`bitcubo-pwa`, `bitcubo-tasks`,
+  `bitcubo-terminal`, `bitcubo-windows`) pro dir de usuário do DMS (`~/.config/dms/plugins/`,
+  precedência sobre o baked) + restart do `dms.service`.
 - `scripts/vm-test-pwa.sh`: fluxo PWA end-to-end (fixture `.desktop` → busca global no
   spotlight → lança janela → segunda busca foca a mesma janela/single-instance).
 
@@ -109,6 +118,11 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
 - Branding: `system_files/usr/lib/os-release` (com `ID_LIKE="fedora"` e mantendo os campos
   `REDHAT_*`/`SUPPORT_END` do base), `/usr/lib/issue{,.net}`, `/etc/hostname` (`bit-cubo-os`)
   e ícone `bit-cubo` em hicolor (PNG/SVG a partir de `assets/icon-teal.*`, 512px).
+- VSCodium: extensão de tema built-in (`/usr/share/codium/resources/app/extensions/bit-cubo-theme`,
+  `package.json` + `themes/bit-cubo-{dark,light}.json` copiados de `bit-cubo-kde`) e
+  `settings.json` padrão em `/usr/share/bit-cubo/vscodium/settings.json` (seed para
+  `~/.config/VSCodium/User/settings.json` só se ausente). O `autoDetectColorScheme` do
+  VSCodium segue o `gtk-theme`/modo do DMS no niri (validado na VM: dark ↔ light ao vivo).
 - `fastfetch` (RPM) com config de sistema `/etc/xdg/fastfetch/config.jsonc`: logo é o próprio
   PNG do cubo via protocolo **kitty-direct** (`logo 18×18`, padding), chaves em `cyan` (paleta
   ANSI) e lista curada de módulos para caber na coluna do niri; symlink `/usr/bin/neofetch` →
@@ -177,6 +191,16 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     - clique foca/cicla a janela da coluna; botão do meio fecha; direito abre menu
       fixar/desafixar/fechar.
     `dockConfigs[0].enabled: false` desliga a dock (os `dockPins` ficam como fallback).
+    **Menu de contexto do botão direito** no ícone aberto (além da lista de janelas e
+    fixar/desafixar/fechar): Maximizar/Restaurar coluna (`maximize-column`), Tela cheia,
+    Flutuar/Encaixar, Exibir em abas/Voltar a empilhar (`toggle-column-tabbed-display`),
+    Separar janela em nova coluna (`consume-or-expel-window-right --id`), mover coluna
+    esquerda/direita, centralizar, enviar para outra área de trabalho sem trocar o foco
+    (`move-column-to-workspace N --focus false` — o “minimizar” do niri), mover para o próximo
+    monitor (com >1 output), capturar janela (`screenshot-window --id`), nova janela, fechar
+    janela e fechar todas as janelas da coluna. Ações que dependem de foco fazem
+    `focus-window --id` + ação na mesma linha `sh -c`; labels de maximizar/tela cheia/abas
+    são detectados pela geometria (`tile_size` vs `logical` do output) e atualizam no menu.
 17. **DMS What's New:** modal de release aparece no primeiro login se não houver
     `~/.config/dms/.changelog-2.2` (conteúdo `2.2\n`) e `.firstlaunch`; o seed cria os dois.
     `[shell]`/FirstLaunch: com settings já existente o DMS marca silenciosamente como não-first.
@@ -206,6 +230,29 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     GStreamer com `--allowerasing` (substitui `libavcodec-free` etc.). No fim desligar
     `rpmfusion-*.repo` em `/usr/share/dnf5/repos.d` (e `/etc/yum.repos.d` se existir).
     VA-API Intel é Fedora oficial (`libva-intel-media-driver`), não RPM Fusion.
+24. **VSCodium nativo + tema da marca:** o RPM `codium` vem do repo oficial
+    (`https://repo.vscodium.dev/rpm`, chave GPG importada no build; repo desligado no fim).
+    A extensão de tema vira built-in copiando a pasta para
+    `/usr/share/codium/resources/app/extensions/bit-cubo-theme` (sobrevive por ser imagem
+    imutável; não precisa instalar extensão por usuário). Settings em
+    `~/.config/VSCodium/User/settings.json` (não `~/.vscode-oss`, que é só de extensões).
+    Com `window.autoDetectColorScheme: true` + `workbench.preferred{Dark,Light}ColorTheme`,
+    a janela troca Bit Cubo Dark ↔ Light junto com o tema do DMS.
+25. **Clique duplo no título = maximize-column:** desde o niri 25.11 o pedido de maximize
+    de apps CSD (clique duplo no título/abas) vira `maximize-window-to-edges` (cola nas
+    bordas, sem gaps/borda). Não há opção de config no niri 26.04 para trocar isso. O plugin
+    `bitcuboWindows` detecta a janela nesse estado (largura lógica == largura do output e
+    altura abaixo da barra — fullscreen fica de fora) via `NiriService.windows`/`outputs` e
+    roda `maximize-window-to-edges --id` + `focus-window --id` + `maximize-column`; o
+    `maximize-column` alterna o estado da coluna, então o próximo clique duplo restaura.
+    O daemon ignora a própria conversão (`suppressEdge`) e serializa uma conversão por vez.
+26. **Menu do bitcuboTasks:** o `DContextMenu` do DMS trunca textos longos se `minMenuWidth`
+    ficar no default; o menu da taskbar usa `minMenuWidth: 340` para caber “Mover coluna para
+    a esquerda”/“Enviar para área de trabalho N”. Ações niri sem `--id` (maximize-column,
+    fullscreen-window, center-column, move-column-*) precisam de `focus-window --id <id>`
+    antes; `consume-or-expel-window-right --id` e `screenshot-window --id` aceitam id direto.
+    Áreas de trabalho dinâmicas: `move-column-to-workspace <idx> --focus false` envia a coluna
+    sem arrastar o foco (o app “some” da área atual e o niri cria a próxima área vazia).
 
 ## Apps e atualizações
 
