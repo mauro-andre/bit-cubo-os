@@ -265,7 +265,13 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     com `MatchName=QEMU *Tablet` + `ModelBouncingKeys=1` (desliga o debounce só no tablet
     virtual; teclado/mouse físico não é afetado). A VM também usa `-device virtio-tablet-pci`
     no lugar do `usb-tablet` (ponteiro absoluto mais direto no VNC/QMP).
-28. **Preflight do build diário (GHCR):** o workflow `Build container image` roda um step
+28. **Firmware/áudio do hardware real:** o `fedora-bootc` base não traz os subpacotes de
+    firmware do laptop — sem `iwlwifi-mvm-firmware` o kernel pede `iwlwifi-ma-b0-gf-a0-89.ucode`
+    e não cria a interface Wi-Fi (DMS mostra Wi-Fi sem redes); sem `iwlbluetooth-firmware` o
+    Bluetooth falha no `ibt-0180-0041.sfi`; sem `alsa-sof-firmware`/`alsa-ucm` o SOF do
+    Meteor Lake não carrega o áudio. A lista `packages.sh` inclui esses pacotes + os demais
+    firmware que o Kinoite já tinha (iwlwifi-mld/dvm, iwlegacy, libertas, intel-vsc).
+29. **Preflight do build diário (GHCR):** o workflow `Build container image` roda um step
     `Check if rebuild is needed` antes do `just build` (para eventos `schedule`; push/PR/
     dispatch buildam direto). O build gera `/usr/share/bit-cubo/build-manifest.json` com
     `base_digest` (ARG `BASE_IMAGE_DIGEST` injetado pelo Justfile) + versões EVR/arch dos

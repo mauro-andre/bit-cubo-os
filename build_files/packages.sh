@@ -27,6 +27,10 @@ BITCUBO_PKGS_MAIN=(
   firewalld libva-intel-media-driver libva-utils
   papirus-icon-theme adw-gtk3-theme plymouth plymouth-scripts plymouth-plugin-two-step abattis-cantarell-fonts
   spice-vdagent qemu-guest-agent
+  # Firmware/hardware do laptop (Intel AX211 Wi-Fi 6E, Bluetooth, áudio SOF Meteor Lake)
+  iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware iwlegacy-firmware
+  iwlbluetooth-firmware libertas-firmware intel-vsc-firmware
+  alsa-sof-firmware alsa-ucm alsa-utils
 )
 
 BITCUBO_PKGS_CODIUM=(codium)
