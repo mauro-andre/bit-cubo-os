@@ -62,8 +62,10 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
   rootless do podman montado no container e o blueprint `disk_config/disk.toml` (usuário de
   teste `mauro`/`bitcubo` + chave SSH em `~/.config/bit-cubo-os/vm_key`).
 - `scripts/vm-up.sh`: sobe QEMU em container (`localhost/bit-cubo-vm-tools`, `scripts/vm/Containerfile`)
-  com `-device virtio-gpu-gl-pci -vga none -display egl-headless -vnc :0`, QMP em
-  `output/vm/qmp.sock`, SSH forward 2222, serial em `output/vm/serial.log`.
+  com `-device virtio-gpu-gl-pci -vga none -display egl-headless -vnc :0`,
+  `-device virtio-tablet-pci` (ponteiro absoluto sem o polling do `usb-tablet`, que
+  engolia cliques muito rápidos no VNC/QMP), QMP em `output/vm/qmp.sock`, SSH forward 2222,
+  serial em `output/vm/serial.log`.
   Console gráfico ao vivo: `vnc://127.0.0.1:5900` (KRDC ou qualquer client VNC).
 - `scripts/vm-ssh.sh` / `scripts/vm-shot.sh` / `scripts/vm-type.sh` / `scripts/vm-click.sh` /
   `scripts/vm-down.sh`: automação (SSH, screenshot pelo framebuffer VNC, teclado/mouse via QMP).
@@ -253,6 +255,14 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     antes; `consume-or-expel-window-right --id` e `screenshot-window --id` aceitam id direto.
     Áreas de trabalho dinâmicas: `move-column-to-workspace <idx> --focus false` envia a coluna
     sem arrastar o foco (o app “some” da área atual e o niri cria a próxima área vazia).
+27. **Clique duplo rápido na VM (libinput debounce):** o libinput tem debounce de botão
+    “bounce” sempre ligado (janela de 25 ms): uma sequência `press-release-press` muito rápida
+    (típica do tablet virtual do QEMU, que gera cliques quase instantâneos) é fundida num
+    único clique antes de chegar ao cliente — Chromium/Qt não recebem `double click` e o
+    `bitcuboWindows` nem vê `set_maximized`. Solução: `/etc/libinput/local-overrides.quirks`
+    com `MatchName=QEMU *Tablet` + `ModelBouncingKeys=1` (desliga o debounce só no tablet
+    virtual; teclado/mouse físico não é afetado). A VM também usa `-device virtio-tablet-pci`
+    no lugar do `usb-tablet` (ponteiro absoluto mais direto no VNC/QMP).
 
 ## Apps e atualizações
 

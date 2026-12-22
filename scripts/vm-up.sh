@@ -57,7 +57,7 @@ podman run -d --name bit-cubo-vm \
     -netdev user,id=n0,hostfwd=tcp:0.0.0.0:2222-:22 \
     -vga none \
     -device virtio-gpu-gl-pci \
-    -device qemu-xhci -device usb-tablet \
+    -device virtio-tablet-pci \
     -display egl-headless \
     -vnc 0.0.0.0:0 \
     -serial file:/vm/serial.log \

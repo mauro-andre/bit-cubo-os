@@ -1,0 +1,6 @@
+# Bit Cubo OS — VM local (QEMU): o tablet virtual gera cliques com intervalos
+# menores que a janela de debounce do libinput (25 ms) e o segundo clique é
+# descartado; o niri usa libinput, então desligamos o debounce só nesse device.
+[QEMU Tablet: sem debounce]
+MatchName=QEMU *Tablet
+ModelBouncingKeys=1
