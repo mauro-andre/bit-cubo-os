@@ -25,6 +25,13 @@ PluginComponent {
     property bool failed: false
     property string errorText: ""
     property string logText: ""
+    property string currentDigest: ""
+    property bool verifyDone: false
+    property bool updateAvailable: false
+    property string latestVersion: ""
+    property string latestDigest: ""
+    property string latestSize: ""
+    property string verifyRaw: ""
 
     property bool sawSuccess: false
     property bool sawUpdateError: false
@@ -35,6 +42,30 @@ PluginComponent {
             ? " · " + Math.round(progress) + "%"
             : "";
         return busy + pct;
+    }
+
+    readonly property string checkTitle: {
+        if (root.staged)
+            return "Atualização pronta para aplicar";
+        if (root.verifyDone)
+            return root.updateAvailable ? "Nova versão disponível" : "Você já está na versão mais nova";
+        return "Atualizações do sistema";
+    }
+
+    readonly property string checkDetail: {
+        if (root.staged)
+            return "Nova imagem: " + root.stagedVersion + " · reinicie para entrar nela";
+        if (root.verifyDone) {
+            if (root.updateAvailable) {
+                var detail = "Disponível: " + root.latestVersion;
+                if (root.latestSize.length > 0)
+                    detail += " · " + root.latestSize;
+                detail += " · versão instalada: " + root.version;
+                return detail;
+            }
+            return "Versão instalada: " + root.version + " · você pode usar Atualizar mesmo assim para reaplicar/atualizar pacotes.";
+        }
+        return "Use Verificar para consultar a versão mais nova no servidor.";
     }
 
     function tail(text, n) {
@@ -110,6 +141,25 @@ PluginComponent {
         return "Falha na atualização.";
     }
 
+    function parseCheckOutput(raw) {
+        var s = String(raw || "");
+        var mver = s.match(/Version:\s*([^\s]+)/);
+        var mdig = s.match(/Digest:\s*([^\s]+)/);
+        var msize = s.match(/Total new layers:[^\n]*?Size:\s*([^\n]+)/);
+        root.verifyDone = true;
+        if (mver && mver[1].length > 0) {
+            root.latestVersion = mver[1];
+            root.latestDigest = mdig ? mdig[1] : "";
+            root.latestSize = msize ? msize[1].replace(/\s+/g, " ").trim() : "";
+            root.updateAvailable = (root.latestVersion !== root.version);
+        } else {
+            root.latestVersion = root.version;
+            root.latestDigest = root.currentDigest;
+            root.latestSize = "";
+            root.updateAvailable = false;
+        }
+    }
+
     function refresh() {
         if (statusProc.running)
             return;
@@ -123,10 +173,16 @@ PluginComponent {
         busyMode = "verify";
         progress = 0;
         progressIndeterminate = true;
-        stageText = "Consultando atualizações no bootc…";
+        stageText = "Consultando a versão mais nova no servidor…";
         failed = false;
         errorText = "";
         logText = "";
+        verifyRaw = "";
+        verifyDone = false;
+        updateAvailable = false;
+        latestVersion = "";
+        latestDigest = "";
+        latestSize = "";
         verifyProc.running = true;
     }
 
@@ -265,10 +321,19 @@ PluginComponent {
         progressIndeterminate = false;
         stageText = "";
         if (exitCode !== 0) {
-            if (!logText)
-                logText = "bootc upgrade --check saiu com código " + exitCode;
-        } else if (!logText) {
-            logText = "Nenhuma atualização disponível.";
+            failed = true;
+            errorText = "Não foi possível verificar as atualizações.";
+            var raw = verifyRaw.trim();
+            if (raw.length > 0)
+                appendDetail(raw);
+            else
+                appendDetail("bootc upgrade --check saiu com código " + exitCode);
+            verifyDone = false;
+        } else {
+            failed = false;
+            errorText = "";
+            logText = "";
+            parseCheckOutput(verifyRaw);
         }
         refresh();
     }
@@ -291,8 +356,13 @@ PluginComponent {
         } else if (sawSuccess) {
             failed = false;
             errorText = "";
+            logText = "";
             stageText = "";
-            appendDetail("Atualização concluída — reinicie para aplicar.");
+            verifyDone = true;
+            updateAvailable = false;
+            latestVersion = root.version;
+            latestDigest = root.currentDigest;
+            latestSize = "";
         } else if (!errorText) {
             failed = false;
             stageText = "";
@@ -322,6 +392,7 @@ PluginComponent {
                     var booted = st.booted || {};
                     var image = booted.image || {};
                     root.version = image.version || image.digest || "?";
+                    root.currentDigest = image.imageDigest || image.digest || "";
                     var stagedImage = (st.staged && st.staged.image) ? st.staged.image : null;
                     root.staged = stagedImage !== null;
                     root.stagedVersion = stagedImage ? (stagedImage.version || stagedImage.digest || "?") : "";
@@ -336,24 +407,21 @@ PluginComponent {
         id: verifyProc
         command: ["pkexec", "bootc", "upgrade", "--check"]
 
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (String(text || "").trim().length > 0)
-                    root.logText = root.tail(text, 800);
-            }
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: data => { root.verifyRaw += data + "\n"; }
         }
-        stderr: StdioCollector {
-            onStreamFinished: {
-                if (String(text || "").trim().length > 0)
-                    root.logText = root.tail(text, 800);
-            }
+        stderr: SplitParser {
+            splitMarker: "\n"
+            onRead: data => { root.verifyRaw += data + "\n"; }
         }
         onExited: exitCode => root.handleVerifyFinished(exitCode)
     }
 
     Process {
         id: updateProc
-        command: ["pkexec", "uupd", "--json"]
+        // Manual: permite reaplicar a mesma versão e não bloqueia por bateria/CPU/rede.
+        command: ["pkexec", "uupd", "--json", "--force", "--hw-check=false"]
 
         stdout: SplitParser {
             splitMarker: "\n"
@@ -448,23 +516,27 @@ PluginComponent {
                             spacing: Theme.spacingXS
 
                             DIcon {
-                                name: root.staged ? "refresh" : "verified_user"
+                                name: root.staged ? "refresh"
+                                    : (root.verifyDone ? (root.updateAvailable ? "system_update_alt" : "verified_user") : "info")
                                 size: Theme.fontSizeMedium + 2
-                                color: root.staged ? Theme.primary : Theme.surfaceVariantText
+                                color: (root.staged || (root.verifyDone && root.updateAvailable))
+                                    ? Theme.primary : Theme.surfaceVariantText
                             }
 
                             StyledText {
-                                text: root.staged ? "Update pronto pra aplicar" : "Sistema em dia"
+                                width: parent.width - Theme.fontSizeMedium - Theme.spacingS
+                                text: root.checkTitle
                                 font.pixelSize: Theme.fontSizeSmall
-                                color: root.staged ? Theme.primary : Theme.surfaceVariantText
+                                font.weight: Theme.fontWeightMedium
+                                color: (root.staged || (root.verifyDone && root.updateAvailable))
+                                    ? Theme.primary : Theme.surfaceText
+                                wrapMode: Text.WordWrap
                             }
                         }
 
                         StyledText {
                             width: parent.width
-                            text: root.staged
-                                ? "Nova imagem: " + root.stagedVersion + " · reinicie pra entrar nela"
-                                : "O timer do uupd verifica em background (bootc + flatpak)."
+                            text: root.checkDetail
                             font.pixelSize: Theme.fontSizeSmall
                             color: Theme.surfaceVariantText
                             wrapMode: Text.WordWrap
@@ -583,9 +655,11 @@ PluginComponent {
                 DButton {
                     maximumWidth: parent.width
                     width: parent.width
-                    text: root.staged ? "Atualização pronta" : "Atualizar agora"
+                    text: root.busy.length > 0 ? "Atualizando…"
+                        : (root.verifyDone && !root.updateAvailable ? "Atualizar mesmo assim"
+                            : (root.staged ? "Atualizar novamente" : "Atualizar agora"))
                     iconName: "download"
-                    enabled: root.busy.length === 0 && !root.staged
+                    enabled: root.busy.length === 0
                     onClicked: root.onUpdate()
                 }
 

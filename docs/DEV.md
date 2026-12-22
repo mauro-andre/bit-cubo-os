@@ -317,6 +317,12 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     instalado usa `UnmarshalExact` e rejeita essas chaves (`failed to init config: invalid
     keys`). O `bitcuboSystem` já faz o badge de update staged via `bootc status --json`;
     não usar essas chaves no `/etc/uupd/config.json` até o pacote suportar.
+35. **Atualização automática desligada:** o `fedora-bootc` traz o timer
+    `bootc-fetch-apply-updates.timer` (`bootc upgrade --apply --quiet`), que baixa e
+    reinicia sozinho; o `uupd.timer` também roda diariamente. Como o contrato da casa é
+    atualizar só pelo plugin, ambos os timers/services são mascarados no build e no host.
+    O plugin chama `pkexec uupd --json --force --hw-check=false` diretamente, então
+    continua funcionando com os services mascarados e permite reaplicar a mesma versão.
 
 ## Apps e atualizações
 
@@ -337,16 +343,21 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
   `hunspell-pt-BR` (pt_BR) na imagem. O Dux Edit (`dedit`) usa um dicionário por vez
   (seletor em Configurações → Corretor, com Follow System = locale `en_US`); o Chromium
   nativo está com `en-US` + `pt-BR` e o VSCodium com `cSpell.language` `en, pt, pt_BR`.
-- **uupd** (COPR ublue-os/packages): timer de update automático bootc+flatpak, checks de
-  hardware, polkit wheel. Override da casa em `/etc/uupd/config.json` (sem as chaves
-  `notify-staged*`, que só existem em versões mais novas que a 1.5.9 instalada).
-  O GHCR é atualizado todo dia às 10:05 UTC (07:05 BRT) + em cada push na `main`, com
-  preflight para pular rebuild quando nada mudou; o `uupd.timer` local roda às 04:00.
+- **uupd** (COPR ublue-os/packages): updates de bootc+flatpak **somente manuais** pelo
+  plugin `bitcuboSystem`; os timers `uupd.timer` e `bootc-fetch-apply-updates.timer` (e
+  seus services) são mascarados no build e no host para não haver update/reboot automático.
+  Override da casa em `/etc/uupd/config.json` (sem as chaves `notify-staged*`, que só
+  existem em versões mais novas que a 1.5.9 instalada). O GHCR é atualizado todo dia às
+  10:05 UTC (07:05 BRT) + em cada push na `main`, com preflight para pular rebuild quando
+  nada mudou.
 - **Plugin `bitcuboSystem`**: widget shield (`verified_user`) / `refresh + update` quando
-  staged + popout com versão bootada, Verificar (`bootc upgrade --check`), Atualizar agora
-  (`pkexec uupd --json`) com **barra de progresso + etapa atual** (parseia os registros JSON
-  `Updating` com `overall`/`title`/`description`), mensagens de erro amigáveis e Reiniciar
-  (habilitado com update staged).
+  staged + popout com versão atual, Verificar (`bootc upgrade --check` parseado em cartão
+  formatado com versão mais nova/tamanho e aviso "você já está na versão mais nova"),
+  Atualizar agora (`pkexec uupd --json --force --hw-check=false`, sempre habilitado fora de
+  update em andamento — permite reaplicar a mesma versão e não bloqueia por bateria/CPU) com
+  **barra de progresso + etapa atual** (parseia os registros JSON `Updating` com
+  `overall`/`title`/`description`), mensagens de erro amigáveis e Reiniciar (habilitado com
+  update staged).
 
 ## Credenciais
 
