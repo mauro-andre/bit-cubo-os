@@ -4,7 +4,7 @@
 # /usr é read-only em bootc — este é o caminho de iteração sem rebuild.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for plugin in bitcubo-pwa bitcubo-tasks bitcubo-terminal bitcubo-windows; do
+for plugin in bitcubo-pwa bitcubo-tasks bitcubo-terminal; do
   src="system_files/etc/xdg/quickshell/dms-plugins/$plugin"
   scripts/vm-ssh.sh "mkdir -p ~/.config/dms/plugins/$plugin"
   for f in "$src"/*; do
@@ -12,4 +12,4 @@ for plugin in bitcubo-pwa bitcubo-tasks bitcubo-terminal bitcubo-windows; do
   done
 done
 scripts/vm-ssh.sh 'export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user restart dms.service'
-echo "plugins bitcubo-pwa, bitcubo-tasks, bitcubo-terminal e bitcubo-windows sincronizados + dms reiniciado na VM."
+echo "plugins bitcubo-pwa, bitcubo-tasks e bitcubo-terminal sincronizados + dms reiniciado na VM."

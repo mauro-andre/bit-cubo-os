@@ -9,8 +9,9 @@
 - Imagem OCI `ghcr.io/mauro-andre/bit-cubo-os:latest` publicada pelo GitHub Actions:
   Fedora bootc 45 + niri 26.04 + DMS 2.2.1 + suíte Dux, identidade Bit Cubo (Wave center,
   Lucid glass), `bitcuboTasks` (pins + colunas do niri + menu de contexto com ações niri),
-  `bitcuboPwa`, `bitcuboSystem`, `bitcuboTerminal` (kitty dark/light), `bitcuboWindows`
-  (clique duplo no título → maximiza coluna com gaps/borda).
+  `bitcuboPwa`, `bitcuboSystem`, `bitcuboTerminal` (kitty dark/light). Duplo clique no
+  título = maximizar app nativo (`maximize-window-to-edges`); o menu do `bitcuboTasks` separa
+  Maximizar app de Maximizar coluna.
 - Terminal: kitty + Starship 1.28.1 + `bash-completion`, `fzf`, `zoxide`, `eza`, `bat`,
   `ripgrep`, `fd-find` (sem alterar comandos originais).
 - Editor: VSCodium nativo (RPM `codium`, não Flatpak) com temas **Bit Cubo Dark/Light**

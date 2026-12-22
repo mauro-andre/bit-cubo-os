@@ -46,10 +46,10 @@
   (fonte em `bit-cubo-kde/vscodium/bit-cubo-theme`); o seed cria
   `~/.config/VSCodium/User/settings.json` com `window.autoDetectColorScheme` e os temas
   preferidos dark/light (acompanha o claro/escuro do DMS). Repo VSCodium desligado na imagem.
-- **Maximizar coluna:** plugin `bitcuboWindows` (`/etc/xdg/quickshell/dms-plugins/bitcubo-windows`)
-  converte o maximize-até-bordas pedido pelo clique duplo no título de apps CSD (Chromium,
-  Dux, VSCodium) no `maximize-column` do niri (com gaps/borda, como `Mod+F`), alternando de
-  volta no próximo clique duplo.
+- **Maximizar app / coluna:** o duplo clique no título usa o comportamento nativo do niri
+  (`maximize-window-to-edges` = ocupa a tela abaixo da barra); o menu do `bitcuboTasks` separa
+  **Maximizar app** (`maximize-window-to-edges`) de **Maximizar coluna** (`maximize-column`,
+  `Mod+F`, mantém gaps/borda). O antigo plugin `bitcuboWindows` foi removido.
 
 ## Ciclo de iteração local (sem sudo)
 
@@ -75,8 +75,8 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
   `/run/greetd.run` (o greetd só executa auto-login uma vez por boot). Use só durante iteração;
   para testar o greeter de verdade, reboote sem auto-login.
 - `scripts/vm-plugin-dev.sh`: sincroniza os plugins da casa (`bitcubo-pwa`, `bitcubo-tasks`,
-  `bitcubo-terminal`, `bitcubo-windows`) pro dir de usuário do DMS (`~/.config/dms/plugins/`,
-  precedência sobre o baked) + restart do `dms.service`.
+  `bitcubo-terminal`) pro dir de usuário do DMS (`~/.config/dms/plugins/`, precedência sobre o
+  baked) + restart do `dms.service`.
 - `scripts/vm-test-pwa.sh`: fluxo PWA end-to-end (fixture `.desktop` → busca global no
   spotlight → lança janela → segunda busca foca a mesma janela/single-instance).
 
@@ -196,7 +196,8 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
       fixar/desafixar/fechar.
     `dockConfigs[0].enabled: false` desliga a dock (os `dockPins` ficam como fallback).
     **Menu de contexto do botão direito** no ícone aberto (além da lista de janelas e
-    fixar/desafixar/fechar): Maximizar/Restaurar coluna (`maximize-column`), Tela cheia,
+    fixar/desafixar/fechar): Maximizar/Restaurar app (`maximize-window-to-edges`),
+    Maximizar/Restaurar coluna (`maximize-column`), Tela cheia,
     Flutuar/Encaixar, Exibir em abas/Voltar a empilhar (`toggle-column-tabbed-display`),
     Separar janela em nova coluna (`consume-or-expel-window-right --id`), mover coluna
     esquerda/direita, centralizar, enviar para outra área de trabalho sem trocar o foco
@@ -242,14 +243,12 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     `~/.config/VSCodium/User/settings.json` (não `~/.vscode-oss`, que é só de extensões).
     Com `window.autoDetectColorScheme: true` + `workbench.preferred{Dark,Light}ColorTheme`,
     a janela troca Bit Cubo Dark ↔ Light junto com o tema do DMS.
-25. **Clique duplo no título = maximize-column:** desde o niri 25.11 o pedido de maximize
-    de apps CSD (clique duplo no título/abas) vira `maximize-window-to-edges` (cola nas
-    bordas, sem gaps/borda). Não há opção de config no niri 26.04 para trocar isso. O plugin
-    `bitcuboWindows` detecta a janela nesse estado (largura lógica == largura do output e
-    altura abaixo da barra — fullscreen fica de fora) via `NiriService.windows`/`outputs` e
-    roda `maximize-window-to-edges --id` + `focus-window --id` + `maximize-column`; o
-    `maximize-column` alterna o estado da coluna, então o próximo clique duplo restaura.
-    O daemon ignora a própria conversão (`suppressEdge`) e serializa uma conversão por vez.
+25. **Clique duplo no título = maximizar app:** desde o niri 25.11 o pedido de maximize
+    de apps CSD (clique duplo no título/abas) vira `maximize-window-to-edges` (ocupa a tela
+    abaixo da barra, colado nas bordas). É o comportamento desejado (não é fullscreen nem
+    `maximize-column`); o antigo plugin `bitcuboWindows` que convertia para `maximize-column`
+    foi removido. No menu do `bitcuboTasks`, **Maximizar app** usa `maximize-window-to-edges`
+    e **Maximizar coluna** usa `maximize-column` (este mantém gaps/borda).
 26. **Menu do bitcuboTasks:** o `DContextMenu` do DMS trunca textos longos se `minMenuWidth`
     ficar no default; o menu da taskbar usa `minMenuWidth: 340` para caber “Mover coluna para
     a esquerda”/“Enviar para área de trabalho N”. Ações niri sem `--id` (maximize-column,
@@ -260,8 +259,8 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
 27. **Clique duplo rápido na VM (libinput debounce):** o libinput tem debounce de botão
     “bounce” sempre ligado (janela de 25 ms): uma sequência `press-release-press` muito rápida
     (típica do tablet virtual do QEMU, que gera cliques quase instantâneos) é fundida num
-    único clique antes de chegar ao cliente — Chromium/Qt não recebem `double click` e o
-    `bitcuboWindows` nem vê `set_maximized`. Solução: `/etc/libinput/local-overrides.quirks`
+    único clique antes de chegar ao cliente — Chromium/Qt não recebem `double click`.
+    Solução: `/etc/libinput/local-overrides.quirks`
     com `MatchName=QEMU *Tablet` + `ModelBouncingKeys=1` (desliga o debounce só no tablet
     virtual; teclado/mouse físico não é afetado). A VM também usa `-device virtio-tablet-pci`
     no lugar do `usb-tablet` (ponteiro absoluto mais direto no VNC/QMP).
@@ -281,7 +280,12 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     o service D-Bus do `dfiles` precisa se chamar `org.freedesktop.FileManager1.service`
     (o RPM traz `dev.duxlabs.files.FileManager1.service` e o dbus-broker reclama), e o
     `dfiles.portal` precisa de `UseIn=gnome;niri;` para o flatpak-portal não reclamar.
-30. **Preflight do build diário (GHCR):** o workflow `Build container image` roda um step
+30. **Seed do niri em rebase:** se `~/.config/niri/config.kdl` já existia de outra instalação
+    (ex.: Kinoite/niri antigo) sem os includes `dms/*.kdl`, o seed antigo não sobrescrevia e
+    as configurações do DMS (touchpad, layout, cores, binds) não tinham efeito. Agora o seed
+    detecta a ausência de `dms/colors.kdl`, move o dir antigo para `~/.config/niri.pre-bitcubo`
+    e copia a árvore da marca.
+31. **Preflight do build diário (GHCR):** o workflow `Build container image` roda um step
     `Check if rebuild is needed` antes do `just build` (para eventos `schedule`; push/PR/
     dispatch buildam direto). O build gera `/usr/share/bit-cubo/build-manifest.json` com
     `base_digest` (ARG `BASE_IMAGE_DIGEST` injetado pelo Justfile) + versões EVR/arch dos

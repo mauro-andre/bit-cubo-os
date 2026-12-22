@@ -11,8 +11,5 @@
   },
   "bitcuboTerminal": {
     "enabled": true
-  },
-  "bitcuboWindows": {
-    "enabled": true
   }
 }

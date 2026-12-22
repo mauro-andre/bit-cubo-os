@@ -816,10 +816,17 @@ PluginComponent {
                 var floating = st.floating || d.floating === true;
                 var pinned = root.isPinnedApp(d.appId || "");
 
+                items.push({
+                    "type": "item",
+                    "icon": st.edgeMax ? "width_normal" : "open_in_full",
+                    "text": st.edgeMax ? "Restaurar app" : "Maximizar app",
+                    "action": () => root.niriActionOnWindow(winId, "maximize-window-to-edges")
+                });
+
                 if (!floating) {
                     items.push({
                         "type": "item",
-                        "icon": st.columnMax ? "width_normal" : "open_in_full",
+                        "icon": st.columnMax ? "width_normal" : "view_column",
                         "text": st.columnMax ? "Restaurar coluna" : "Maximizar coluna",
                         "action": () => root.niriActionOnWindow(winId, "maximize-column")
                     });

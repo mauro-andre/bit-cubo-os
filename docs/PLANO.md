@@ -191,8 +191,8 @@ Chromium instala PWA → .desktop + ícone
   contexto com ações niri (maximizar/restaurar coluna, tela cheia, flutuar, abas, separar janela,
   mover coluna, enviar para área de trabalho sem trocar foco, capturar, fechar etc.).
 - `bitcuboTerminal`: sincroniza o tema dark/light do kitty com o DMS (SIGUSR1).
-- `bitcuboWindows`: clique duplo no título maximiza a coluna do niri (gaps/borda) em vez de
-  maximizar até as bordas.
+- Menu `bitcuboTasks`: Maximizar/Restaurar app (`maximize-window-to-edges`, mesmo do duplo
+  clique) separado de Maximizar/Restaurar coluna (`maximize-column`, com gaps/borda).
 - Validado em VM local: PWA end-to-end, painel de updates, light/dark, terminal/Starship.
 
 ### Fase 4 — Instalador próprio (próxima etapa, após aprovação)
@@ -234,7 +234,7 @@ Modelo **bootc / image-based** (igual filosofia OCI/GHCR do PodCubo/bucket-drive
 | Badging PWA não funciona no Linux | ponte extensão Chrome (fase posterior); core não depende |
 | Apps XWayland (OnlyOffice) | xwayland-satellite via niri; regra `open-maximized` validada na VM |
 | VSCodium nativo | RPM `codium` + tema Bit Cubo built-in; dark/light segue o DMS na VM |
-| Maximize por clique duplo | plugin `bitcuboWindows` converte edge-max em maximize-column |
+| Maximize por clique duplo | comportamento nativo do niri (`maximize-window-to-edges`) |
 | Codecs RPM Fusion no bootc | baked no build; repos desligados após instalar; validar vídeo/VA-API em hardware real |
 | Escopo grande | MVP-first: base+desktop+identidade+PWA core+updates validados em VM; instalador depois |
 

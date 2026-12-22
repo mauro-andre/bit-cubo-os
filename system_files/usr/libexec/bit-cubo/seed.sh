@@ -6,8 +6,16 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 state="${XDG_STATE_HOME:-$HOME/.local/state}"
 share="/usr/share/bit-cubo"
 
-# niri + fragmentos do DMS: copia a árvore da marca só se ainda não existe config do usuário.
-if [ ! -e "$cfg/niri/config.kdl" ]; then
+# niri + fragmentos do DMS: se existir config antiga (sem os includes dms/ da marca),
+# guarda backup e instala a árvore da marca; config já migrada não é sobrescrita.
+niri_cfg="$cfg/niri/config.kdl"
+if [ -e "$niri_cfg" ] && ! grep -qs 'dms/colors.kdl' "$niri_cfg"; then
+  backup="$cfg/niri.pre-bitcubo"
+  rm -rf "$backup"
+  mv "$cfg/niri" "$backup"
+  echo "bit-cubo seed: config niri antiga movida para $backup"
+fi
+if [ ! -e "$niri_cfg" ]; then
   mkdir -p "$cfg/niri"
   cp -a "$share/niri/." "$cfg/niri/"
 fi
@@ -36,6 +44,9 @@ else
   ' "$ps" > "$tmp"
   mv "$tmp" "$ps"
 fi
+# plugin bitcuboWindows foi removido (duplo clique agora é maximize app nativo)
+tmp="$(mktemp)"
+jq 'del(.bitcuboWindows)' "$ps" > "$tmp" && mv "$tmp" "$ps"
 
 # Estado da sessão DMS (wallpaper por modo, terminal): só cria se ausente.
 mkdir -p "$state/dms"
