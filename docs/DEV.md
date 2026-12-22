@@ -328,6 +328,10 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
 - Screenshot: `Super+Shift+S` no niri é scratchpad do DMS; `Print` = `dms screenshot` (região),
   `Ctrl+Print` = tela cheia, `Alt+Print` = janela; `screenshot-annotate.sh` (`dms screenshot
   region --stdout | satty`) fica disponível pra bind custom.
+- **Corretor ortográfico:** `hunspell` com dicionários `hunspell-en` (en_US/GB/etc.) e
+  `hunspell-pt-BR` (pt_BR) na imagem. O Dux Edit (`dedit`) usa um dicionário por vez
+  (seletor em Configurações → Corretor, com Follow System = locale `en_US`); o Chromium
+  nativo está com `en-US` + `pt-BR` e o VSCodium com `cSpell.language` `en, pt, pt_BR`.
 - **uupd** (COPR ublue-os/packages): timer de update automático bootc+flatpak, checks de
   hardware, notify de staged, polkit wheel. Override da casa em `/etc/uupd/config.json`.
   O GHCR é atualizado todo dia às 10:05 UTC (07:05 BRT) + em cada push na `main`, com
