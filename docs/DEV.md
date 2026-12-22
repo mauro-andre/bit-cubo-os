@@ -307,6 +307,12 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     (Exec `chromium-browser --profile-directory=Default --app-id=<id>`) e os segredos do
     KWallet exportados para o `gnome-keyring` via Secret Service.
 
+33. **Concorrência do build:** o grupo de `concurrency` do workflow incluía só
+    `workflow` + `ref`; um run agendado de preflight (que só checa atualizações e nem builda)
+    podia cancelar um build de push em andamento. Agora builds de `push` usam grupo `-push`
+    (cancela pushes antigos), enquanto `schedule`/`workflow_dispatch` usam `github.run_id`
+    próprio e não derrubam um build em andamento.
+
 ## Apps e atualizações
 
 - Suíte enxuta (decisão do mauro): RPM `gnome-calculator` + `fwupd` + terminal
