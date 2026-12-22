@@ -334,6 +334,36 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     preservando escolha explícita do usuário; em máquinas existentes o locale pt dos
     Flatpaks já instalados chega no próximo `flatpak install/update` manual.
 
+## Contrato bilíngue (en + pt-BR)
+
+O Bit Cubo OS é **bilíngue por desenho**: inglês (`en_US`) e português do Brasil (`pt_BR`)
+são cidadãos de primeira classe. O padrão da casa é interface em inglês + teclado `br`,
+mas qualquer camada precisa funcionar nos dois idiomas, com fallback seguro para inglês
+quando faltar tradução. Não sobrescrever escolha explícita do usuário.
+
+Checklist para toda feature, app, plugin, pacote ou mudança de configuração:
+
+- [ ] **Textos visíveis** (UI, plugins DMS, notificações, erros, tooltips): `en` e `pt-BR`,
+      usando o i18n da suíte (DMS/Dux) ou o mecanismo do app; nunca deixar string só em um
+      idioma sem fallback.
+- [ ] **Locales do sistema:** `glibc-langpack-en` e `glibc-langpack-pt` continuam na imagem;
+      `locale -a` deve ter `en_US.utf8` e `pt_BR.utf8`.
+- [ ] **Flatpaks:** manter `languages` `en;pt` nas instalações system (oneshot) e user
+      (seed); `pt` cobre `pt_BR` nas extensões `Locale`. Se o app tiver recurso de idioma
+      separado (ex.: dicionário OXT), documentar a instalação.
+- [ ] **Corretores/dicionários:** hunspell `en` + `pt-BR`, Chromium `en-US` + `pt-BR` e
+      VSCodium `cSpell` `en, pt, pt_BR` são o padrão; novos apps de texto devem suportar os
+      dois idiomas também.
+- [ ] **Formatos e dados:** datas, horas, números, moeda e ordenação via locale (não
+      hardcodar formato pt ou en em regex/labels).
+- [ ] **Defaults e persistência:** scripts de seed só aplicam padrão quando o valor está
+      ausente/`*unset*`; preferência explícita do usuário é preservada (system ou user).
+- [ ] **Verificação mínima:** testar o fluxo em `LANG=en_US.UTF-8` e `LANG=pt_BR.UTF-8`
+      (ou trocando o idioma no app), conferir fallback para inglês e, quando aplicável,
+      `flatpak config --system/--user --get languages` e os dicionários disponíveis.
+- [ ] **Docs/instalador:** comandos e chaves técnicas em inglês; mensagens de ajuda ao
+      usuário final em en + pt-BR quando o componente for exposto a ele.
+
 ## Apps e atualizações
 
 - Suíte enxuta (decisão do mauro): RPM `gnome-calculator` + `fwupd` + terminal
