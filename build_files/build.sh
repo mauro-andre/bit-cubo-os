@@ -50,6 +50,9 @@ disable_external_repos
 ### Arquivos do sistema (configs, plugins DMS, assets)
 # Depois dos pacotes: nossas configs em /etc/xdg e /etc/greetd vencem as dos RPMs.
 cp -avf "/ctx/system_files"/. /
+# dux-files instala o service do FileManager1 com nome fora do padrão D-Bus; o nosso
+# system_files traz org.freedesktop.FileManager1.service correto.
+rm -f /usr/share/dbus-1/services/dev.duxlabs.files.FileManager1.service
 
 ### Sessão: niri como compositor + DMS como serviço de usuário
 # Equivale a `systemctl --user add-wants niri.service dms`: vale pra TODOS os usuários

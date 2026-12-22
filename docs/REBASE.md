@@ -56,7 +56,9 @@ Se algo falhar: no bootloader escolher o deployment anterior, ou:
 
 ## Checklist pós-rebase
 
-- [ ] `hostnamectl` mostra `Bit Cubo OS 45` e hostname `bit-cubo-os`.
+- [ ] `hostnamectl` mostra `Bit Cubo OS 45` e hostname `bit-cubo-os`. Em rebase o
+      `/etc/hostname` do Kinoite pode ser preservado (`kinoite`); corrigir com
+      `sudo hostnamectl set-hostname bit-cubo-os`.
 - [ ] niri + DMS sobem; barra `bitcuboTasks` com pins e colunas; clique direito no ícone
       aberto abre o menu niri.
 - [ ] Duplo clique no vazio da faixa de abas do Chromium (janela focada) maximiza a coluna

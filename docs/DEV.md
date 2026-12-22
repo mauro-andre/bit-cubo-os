@@ -271,7 +271,17 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     Bluetooth falha no `ibt-0180-0041.sfi`; sem `alsa-sof-firmware`/`alsa-ucm` o SOF do
     Meteor Lake não carrega o áudio. A lista `packages.sh` inclui esses pacotes + os demais
     firmware que o Kinoite já tinha (iwlwifi-mld/dvm, iwlegacy, libertas, intel-vsc).
-29. **Preflight do build diário (GHCR):** o workflow `Build container image` roda um step
+29. **Locale e limpezas do rebase:** o `fedora-bootc` não traz langpacks; sem
+    `glibc-langpack-en` (e `pt` por conveniência) qualquer `LANG=en_US.UTF-8` vindo do
+    `/etc/locale.conf` persistido do Kinoite gera `setlocale: cannot change locale` em
+    todo terminal, DMS/GTK caem para locale C e o portal reclama. `packages.sh` inclui os
+    dois langpacks e `system_files/etc/locale.conf` fixa `LANG="en_US.UTF-8"` para
+    instalação limpa. Também: `ConditionPathExists` do `bit-cubo-apps.service` tem que
+    ficar em `[Unit]` (estava em `[Service]` e era ignorado, rodando o setup a cada login),
+    o service D-Bus do `dfiles` precisa se chamar `org.freedesktop.FileManager1.service`
+    (o RPM traz `dev.duxlabs.files.FileManager1.service` e o dbus-broker reclama), e o
+    `dfiles.portal` precisa de `UseIn=gnome;niri;` para o flatpak-portal não reclamar.
+30. **Preflight do build diário (GHCR):** o workflow `Build container image` roda um step
     `Check if rebuild is needed` antes do `just build` (para eventos `schedule`; push/PR/
     dispatch buildam direto). O build gera `/usr/share/bit-cubo/build-manifest.json` com
     `base_digest` (ARG `BASE_IMAGE_DIGEST` injetado pelo Justfile) + versões EVR/arch dos

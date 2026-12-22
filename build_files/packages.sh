@@ -19,7 +19,7 @@ BITCUBO_PKGS_MAIN=(
   google-noto-sans-sinhala-fonts google-noto-sans-myanmar-fonts google-noto-sans-khmer-fonts
   google-noto-sans-lao-fonts google-noto-sans-georgian-fonts google-noto-sans-armenian-fonts
   google-noto-sans-ethiopic-fonts jetbrains-mono-fonts
-  gnome-calculator fwupd
+  gnome-calculator fwupd glibc-langpack-en glibc-langpack-pt
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils
   gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp
   accountsservice git-core tmux
