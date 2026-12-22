@@ -298,6 +298,14 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     algum pacote mudou; erro no preflight cai para “buildar por segurança”. Dependências
     transitivas fora da lista, Flatpak/fwupd e pins do Starship não disparam rebuild.
     `workflow_dispatch` também roda o preflight por padrão (input `force_build=true` pula).
+32. **Chromium nativo como padrão:** `/etc/xdg/mimeapps.list` da imagem aponta
+    `http`/`https`/`text/html`/`xhtml`/`about`/`unknown` para `chromium-browser.desktop`. O
+    `seed.sh` troca em `~/.config/mimeapps.list` referências antigas a
+    `org.chromium.Chromium.desktop` (Flatpak) e `fedora-chromium-browser.desktop` pelo desktop
+    file nativo. Na migração da máquina real, o perfil do Chromium Flatpak foi movido para
+    `~/.config/chromium`, PWAs `flextop` convertidos para `chrome-<id>-Default.desktop`
+    (Exec `chromium-browser --profile-directory=Default --app-id=<id>`) e os segredos do
+    KWallet exportados para o `gnome-keyring` via Secret Service.
 
 ## Apps e atualizações
 

@@ -48,6 +48,13 @@ fi
 tmp="$(mktemp)"
 jq 'del(.bitcuboWindows)' "$ps" > "$tmp" && mv "$tmp" "$ps"
 
+# Navegador padrão nativo: instalações antigas (Kinoite) apontavam para o Chromium
+# Flatpak (`org.chromium.Chromium.desktop`) ou para o desktop file legado do Fedora.
+mime="$cfg/mimeapps.list"
+if [ -f "$mime" ] && grep -qE 'org\.chromium\.Chromium\.desktop|fedora-chromium-browser\.desktop' "$mime"; then
+  sed -i -E 's/org\.chromium\.Chromium\.desktop/chromium-browser.desktop/g; s/fedora-chromium-browser\.desktop/chromium-browser.desktop/g' "$mime"
+fi
+
 # Estado da sessão DMS (wallpaper por modo, terminal): só cria se ausente.
 mkdir -p "$state/dms"
 if [ ! -e "$state/dms/session.json" ]; then

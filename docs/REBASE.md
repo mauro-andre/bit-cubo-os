@@ -62,9 +62,11 @@ Se algo falhar: no bootloader escolher o deployment anterior, ou:
       `sudo hostnamectl set-hostname bit-cubo-os`.
 - [ ] niri + DMS sobem; barra `bitcuboTasks` com pins e colunas; clique direito no ícone
       aberto abre o menu niri.
-- [ ] Duplo clique no vazio da faixa de abas do Chromium (janela focada) maximiza a coluna
-      com gaps/borda; duplo clique de novo restaura. Em janela desfocada o primeiro duplo
-      clique só foca (comportamento do niri/Chromium).
+- [ ] Duplo clique no título/faixa de abas do Chromium (janela focada) maximiza o app pelas
+      bordas (`maximize-window-to-edges`, ocupa a tela abaixo da barra); duplo clique de novo
+      restaura. No menu do `bitcuboTasks`, **Maximizar app** usa o mesmo comportamento e
+      **Maximizar coluna** (`maximize-column`, `Mod+F`) é uma ação separada, com gaps/borda.
+      Em janela desfocada o primeiro clique/duplo clique só foca (comportamento do niri).
 - [ ] Terminal kitty: Starship, cores dark/light, `fzf`/`zoxide`/`eza`/`bat`/`rg`/`fd`;
       `ls`, `cat`, `grep`, `find` continuam originais.
 - [ ] VSCodium nativo (`codium`) com tema Bit Cubo Dark/Light acompanhando o modo do DMS.
@@ -74,6 +76,35 @@ Se algo falhar: no bootloader escolher o deployment anterior, ou:
       Mission Center, Flatseal, bucket-drive, Zed, Satty).
 - [ ] PWA: instalar um site no Chromium → aparece na busca global → abre janela própria.
 - [ ] `fastfetch`/`neofetch` com o cubo Bit Cubo.
+- [ ] Navegador padrão é o Chromium nativo (`chromium-browser.desktop`), perfil migrado do
+      Flatpak e PWAs abrindo no Chromium nativo.
+- [ ] Bucket Drive (Flatpak oficial, branch `stable`) sem erro de keyring e sincronizando.
+- [ ] Sem Flatpaks/configs KDE do Kinoite; resíduos antigos guardados em
+      `~/.local/share/bit-cubo/backups/kinoite-20261222/`.
+- [ ] Segredos do KDE Wallet migrados para o `gnome-keyring` (`login.keyring`).
+
+## Limpeza pós-rebase (feita em 22/12/2026)
+
+- `~/.config/niri` antigo (sem includes DMS) movido para `~/.config/niri.pre-bitcubo`;
+  árvore da marca instalada em `~/.config/niri` (touchpad/`natural-scroll` do DMS valendo).
+- Plugin `bitcuboWindows` removido do repo e do `plugin_settings.json`; duplo clique =
+  `maximize-window-to-edges` nativo; menu separa Maximizar app / Maximizar coluna.
+- KDE Flatpaks (`elisa`, `gwenview`, `kcalc`, `kmahjongg`, `kmines`, `kolourpaint`, `krdc`,
+  `okular`, `qrca`, `skanpage`), runtime Fedora KDE6 e apps/serviços KDE removidos; dados
+  antigos (`~/.local/share/{baloo,akonadi,plasma,...}`, configs `k*`/`plasma*`, `~/.var/app/org.kde.*`)
+  guardados em `~/.local/share/bit-cubo/backups/kinoite-20261222/home-kde/`.
+- KDE Wallet (`kdewallet.kwl` + `kdewallet_attributes.json`) migrado para o `gnome-keyring`
+  (`Login`) via Secret Service, preservando labels/atributos (Bucket Drive, tokens `gh`,
+  pgAdmin4, RedisInsight, Nextcloud, Wi-Fi, chaves do portal/Chromium/Bitwarden); backup do
+  wallet antigo em `.../kinoite-20261222/home-kde/.local/share/kwalletd/`.
+- Perfil do Chromium Flatpak movido para `~/.config/chromium` (backup do perfil nativo antigo
+  em `.../kinoite-20261222/chromium-native-pre-migration/`); 6 PWAs convertidos de
+  `org.chromium.Chromium.flextop.*.desktop` para `chrome-<id>-Default.desktop` nativos;
+  `chromium-browser.desktop` virou padrão; Flatpak Chromium/Codecs e autostarts quebrados
+  removidos; `~/.var/app/org.chromium.Chromium` limpo.
+- Bucket Drive reinstalado do remote oficial `bucket-drive` (branch `stable`), removendo
+  duplicata `master`/remotes locais de dev; `bucket-drive.desktop` volta a ser inequívoco.
+- Hostname ajustado para `bit-cubo-os`.
 
 ## Retomada no opencode (pós-rebase)
 

@@ -188,8 +188,8 @@ Chromium instala PWA → .desktop + ícone
 - `bitcuboPwa`: registry + busca global + foco single-instance; helpers `pwa-list.sh`/`pwa-open.sh`.
 - `bitcuboSystem`: widget/popout de updates (bootc + uupd) + polkit rule.
 - `bitcuboTasks`: pins fixos + colunas do niri na ordem do layout; drag reordena o niri; menu de
-  contexto com ações niri (maximizar/restaurar coluna, tela cheia, flutuar, abas, separar janela,
-  mover coluna, enviar para área de trabalho sem trocar foco, capturar, fechar etc.).
+  contexto com ações niri (maximizar/restaurar app e coluna, tela cheia, flutuar, abas, separar
+  janela, mover coluna, enviar para área de trabalho sem trocar foco, capturar, fechar etc.).
 - `bitcuboTerminal`: sincroniza o tema dark/light do kitty com o DMS (SIGUSR1).
 - Menu `bitcuboTasks`: Maximizar/Restaurar app (`maximize-window-to-edges`, mesmo do duplo
   clique) separado de Maximizar/Restaurar coluna (`maximize-column`, com gaps/borda).
