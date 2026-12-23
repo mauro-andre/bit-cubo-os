@@ -1,9 +1,11 @@
 #include "host_registry.h"
 
+#include <atomic>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <unistd.h>
 
 namespace bitcubo {
@@ -58,9 +60,45 @@ void HostRegistry::SetTitle(int id, const std::string& title) {
 void HostRegistry::SetUrl(int id, const std::string& url) {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = windows_.find(id);
-  if (it != windows_.end()) {
+  if (it != windows_.end() && it->second.url != url) {
     it->second.url = url;
+    it->second.favicon_url.clear();
+    it->second.favicon_path.clear();
   }
+}
+
+void HostRegistry::SetFaviconUrl(int id, const std::string& url) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = windows_.find(id);
+  if (it != windows_.end()) {
+    it->second.favicon_url = url;
+    if (url.empty()) {
+      it->second.favicon_path.clear();
+    }
+  }
+}
+
+void HostRegistry::SetFaviconPath(int id, const std::string& path) {
+  std::string old_path;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = windows_.find(id);
+    if (it == windows_.end()) {
+      return;
+    }
+    old_path = it->second.favicon_path;
+    it->second.favicon_path = path;
+  }
+  if (!old_path.empty() && old_path != path) {
+    std::error_code ec;
+    std::filesystem::remove(old_path, ec);
+  }
+}
+
+std::string HostRegistry::GetFaviconUrl(int id) const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = windows_.find(id);
+  return it == windows_.end() ? std::string() : it->second.favicon_url;
 }
 
 std::optional<int> HostRegistry::FindAppWindow(const std::string& app_id) const {
@@ -145,6 +183,68 @@ void EnsureParentDirectory(const std::string& file_path) {
   std::filesystem::path parent = std::filesystem::path(file_path).parent_path();
   if (!parent.empty()) {
     std::filesystem::create_directories(parent, ec);
+  }
+}
+
+std::string FaviconCacheDir() {
+  const std::string override_dir = GetEnvOrEmpty("BITCUBO_WEB_FAVICON_DIR");
+  if (!override_dir.empty()) {
+    return override_dir;
+  }
+  std::string cache_home = GetEnvOrEmpty("XDG_CACHE_HOME");
+  if (cache_home.empty()) {
+    cache_home = GetEnvOrEmpty("HOME") + "/.cache";
+  }
+  return cache_home + "/bit-cubo/web/favicons";
+}
+
+std::string SaveFaviconPng(int window_id, const void* data, size_t size) {
+  if (!data || size == 0) {
+    return std::string();
+  }
+  static std::atomic<unsigned long> next_seq{1};
+  const unsigned long seq = next_seq.fetch_add(1);
+  const std::string path = FaviconCacheDir() + "/window-" +
+                           std::to_string(window_id) + "-" +
+                           std::to_string(seq) + ".png";
+  EnsureParentDirectory(path);
+  const std::string tmp = path + ".tmp";
+  {
+    std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+    if (!out) {
+      return std::string();
+    }
+    out.write(static_cast<const char*>(data), static_cast<std::streamsize>(size));
+    if (!out.good()) {
+      return std::string();
+    }
+  }
+  std::error_code ec;
+  std::filesystem::rename(tmp, path, ec);
+  if (ec) {
+    std::filesystem::remove(tmp, ec);
+    return std::string();
+  }
+  return path;
+}
+
+void RemoveFaviconFile(int window_id) {
+  std::error_code ec;
+  const std::string dir = FaviconCacheDir();
+  std::filesystem::directory_iterator it(dir, ec);
+  if (ec) {
+    return;
+  }
+  const std::string prefix = "window-" + std::to_string(window_id) + "-";
+  for (const auto& entry : it) {
+    if (!entry.is_regular_file(ec)) {
+      continue;
+    }
+    const std::string name = entry.path().filename().string();
+    if (name.rfind(prefix, 0) == 0 && name.size() > 4 &&
+        name.compare(name.size() - 4, 4, ".png") == 0) {
+      std::filesystem::remove(entry.path(), ec);
+    }
   }
 }
 

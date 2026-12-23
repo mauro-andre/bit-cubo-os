@@ -3,6 +3,7 @@
 
 #include <deque>
 #include <string>
+#include <vector>
 
 #include "include/cef_client.h"
 
@@ -31,6 +32,9 @@ class HostClient : public CefClient,
   void OnAddressChange(CefRefPtr<CefBrowser> browser,
                        CefRefPtr<CefFrame> frame,
                        const CefString& url) override;
+  void OnFaviconURLChange(
+      CefRefPtr<CefBrowser> browser,
+      const std::vector<CefString>& icon_urls) override;
 
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
   bool DoClose(CefRefPtr<CefBrowser> browser) override;

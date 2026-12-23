@@ -72,15 +72,15 @@ std::string HandleRequest(const std::string& line) {
       return "ERR\tinvalid mode\n";
     }
     const bool app_mode = (mode == "app");
-    const std::string app_id = PercentDecode(fields[2]);
+    const std::string requested_app_id = PercentDecode(fields[2]);
     const std::string url = PercentDecode(fields[3]);
     if (url.empty()) {
       return "ERR\tempty url\n";
     }
 
     auto& registry = HostRegistry::Instance();
-    if (app_mode && !app_id.empty()) {
-      if (auto existing = registry.FindAppWindow(app_id)) {
+    if (app_mode && !requested_app_id.empty()) {
+      if (auto existing = registry.FindAppWindow(requested_app_id)) {
         PostFocusWindow(*existing);
         return "OK\t" + std::to_string(*existing) + "\tfocused\n";
       }
@@ -89,10 +89,14 @@ std::string HandleRequest(const std::string& line) {
     WindowInfo info;
     info.id = registry.ReserveWindowId();
     info.app_mode = app_mode;
-    info.app_id = app_id.empty()
-                      ? (app_mode ? "bitcubo-web-app"
-                                  : "bitcubo-web-browser")
-                      : app_id;
+    if (app_mode) {
+      info.app_id = requested_app_id.empty() ? "bitcubo-web-app"
+                                             : requested_app_id;
+    } else {
+      // Every browser window gets a unique app_id so the shell/taskbar can map
+      // the compositor window to its logical window and current favicon.
+      info.app_id = "bitcubo-web-browser-" + std::to_string(info.id);
+    }
     info.url = url;
     registry.AddWindow(info);
     PostOpenWindow(info.id, app_mode, info.app_id, url);
@@ -107,7 +111,8 @@ std::string HandleRequest(const std::string& line) {
       response += window.app_mode ? "app" : "browser";
       response += "\t" + PercentEncode(window.app_id);
       response += "\t" + PercentEncode(window.url);
-      response += "\t" + PercentEncode(window.title) + "\n";
+      response += "\t" + PercentEncode(window.title);
+      response += "\t" + PercentEncode(window.favicon_path) + "\n";
     }
     response += "END\t" + std::to_string(windows.size()) + "\n";
     return response;

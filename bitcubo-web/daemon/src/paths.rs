@@ -12,6 +12,7 @@ pub struct Paths {
     pub host_log: PathBuf,
     pub apps_dir: PathBuf,
     pub icons_dir: PathBuf,
+    pub icons_png_dir: PathBuf,
     pub host_bin: PathBuf,
 }
 
@@ -63,6 +64,7 @@ impl Paths {
 
         let apps_dir = xdg_data_home.join("applications");
         let icons_dir = xdg_data_home.join("icons/hicolor/scalable/apps");
+        let icons_png_dir = xdg_data_home.join("icons/hicolor/64x64/apps");
         let db_path = data_dir.join("web.sqlite");
 
         Self {
@@ -75,6 +77,7 @@ impl Paths {
             host_log,
             apps_dir,
             icons_dir,
+            icons_png_dir,
             host_bin,
         }
     }

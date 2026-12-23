@@ -32,12 +32,20 @@ Comandos da CLI:
 
 ```sh
 bitcubo-web open https://example.com
-bitcubo-web install https://example.org --name "Example"
+bitcubo-web install https://example.org --name "Example" [--icon arquivo.png]
+bitcubo-web install-window bitcubo-web-browser-1 --name "Example"
 bitcubo-web apps
 bitcubo-web app example
 bitcubo-web windows
 bitcubo-web uninstall example
 ```
+
+Cada janela de navegador recebe um `app_id` único (`bitcubo-web-browser-<id>`)
+e o host baixa/atualiza o favicon do site via `CefBrowserHost::DownloadImage`
+para `$XDG_CACHE_HOME/bit-cubo/web/favicons/` (ou
+`BITCUBO_WEB_FAVICON_DIR`). O `bitcuboTasks` usa esse caminho para mostrar o
+ícone do site na barra; `install-window` transforma a janela atual em app
+instalado reaproveitando o favicon como ícone XDG.
 
 Daemon D-Bus:
 

@@ -19,13 +19,42 @@ impl WebService {
             .map_err(fdo::Error::Failed)
     }
 
-    fn install_app(&self, url: String, name: String) -> fdo::Result<String> {
+    fn install_app(
+        &self,
+        url: String,
+        name: String,
+        icon_path: String,
+    ) -> fdo::Result<String> {
         let paths = Paths::from_env();
-        let app = bitcubo_web::install_app(&paths, &url, if name.is_empty() {
-            None
-        } else {
-            Some(name.as_str())
-        })
+        let app = bitcubo_web::install_app(
+            &paths,
+            &url,
+            if name.is_empty() {
+                None
+            } else {
+                Some(name.as_str())
+            },
+            if icon_path.is_empty() {
+                None
+            } else {
+                Some(icon_path.as_str())
+            },
+        )
+        .map_err(fdo::Error::Failed)?;
+        serde_json::to_string(&app).map_err(|e| fdo::Error::Failed(e.to_string()))
+    }
+
+    fn install_window(&self, app_id: String, name: String) -> fdo::Result<String> {
+        let paths = Paths::from_env();
+        let app = bitcubo_web::install_window(
+            &paths,
+            &app_id,
+            if name.is_empty() {
+                None
+            } else {
+                Some(name.as_str())
+            },
+        )
         .map_err(fdo::Error::Failed)?;
         serde_json::to_string(&app).map_err(|e| fdo::Error::Failed(e.to_string()))
     }

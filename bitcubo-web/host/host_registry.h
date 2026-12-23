@@ -15,6 +15,8 @@ struct WindowInfo {
   std::string app_id;
   std::string url;
   std::string title;
+  std::string favicon_url;
+  std::string favicon_path;
 };
 
 class HostRegistry {
@@ -26,6 +28,9 @@ class HostRegistry {
   void RemoveWindow(int id);
   void SetTitle(int id, const std::string& title);
   void SetUrl(int id, const std::string& url);
+  void SetFaviconUrl(int id, const std::string& url);
+  void SetFaviconPath(int id, const std::string& path);
+  std::string GetFaviconUrl(int id) const;
   std::optional<int> FindAppWindow(const std::string& app_id) const;
   std::vector<WindowInfo> Snapshot() const;
 
@@ -42,6 +47,9 @@ std::string PercentDecode(const std::string& input);
 
 std::string DefaultSocketPath();
 std::string DefaultProfilePath();
+std::string FaviconCacheDir();
+std::string SaveFaviconPng(int window_id, const void* data, size_t size);
+void RemoveFaviconFile(int window_id);
 void EnsureParentDirectory(const std::string& file_path);
 
 }  // namespace bitcubo

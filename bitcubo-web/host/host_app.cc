@@ -31,18 +31,19 @@ void HostApp::OnContextInitialized() {
 
   const bool app_mode = command_line->HasSwitch("app-mode");
   std::string app_id = command_line->GetSwitchValue("app-id").ToString();
-  if (app_id.empty()) {
-    app_id = app_mode ? "bitcubo-web-app" : "bitcubo-web-browser";
-  }
 
   WindowInfo info;
   info.id = HostRegistry::Instance().ReserveWindowId();
   info.app_mode = app_mode;
-  info.app_id = app_id;
+  if (app_mode) {
+    info.app_id = app_id.empty() ? "bitcubo-web-app" : app_id;
+  } else {
+    info.app_id = "bitcubo-web-browser-" + std::to_string(info.id);
+  }
   info.url = url;
   HostRegistry::Instance().AddWindow(info);
 
-  OpenHostWindow(info.id, app_mode, app_id, url);
+  OpenHostWindow(info.id, app_mode, info.app_id, url);
 }
 
 }  // namespace bitcubo

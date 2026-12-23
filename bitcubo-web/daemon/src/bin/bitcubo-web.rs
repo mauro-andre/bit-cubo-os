@@ -10,7 +10,8 @@ fn print_usage() {
          Uso:\n\
            bitcubo-web open <url>\n\
            bitcubo-web app <slug|app_id>\n\
-           bitcubo-web install <url> [--name <nome>] [--json]\n\
+           bitcubo-web install <url> [--name <nome>] [--icon <arquivo>] [--json]\n\
+           bitcubo-web install-window <app_id> [--name <nome>] [--json]\n\
            bitcubo-web uninstall <slug|app_id>\n\
            bitcubo-web apps [--json]\n\
            bitcubo-web windows [--json]\n"
@@ -62,6 +63,59 @@ fn main() -> ExitCode {
                 return ExitCode::from(2);
             };
             let mut name: Option<String> = None;
+            let mut icon: Option<String> = None;
+            let mut json = false;
+            let mut i = 2;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--name" => {
+                        i += 1;
+                        if i >= args.len() {
+                            return ExitCode::from(2);
+                        }
+                        name = Some(args[i].clone());
+                    }
+                    "--icon" => {
+                        i += 1;
+                        if i >= args.len() {
+                            return ExitCode::from(2);
+                        }
+                        icon = Some(args[i].clone());
+                    }
+                    "--json" => json = true,
+                    _ => {
+                        eprintln!("argumento desconhecido: {}", args[i]);
+                        return ExitCode::from(2);
+                    }
+                }
+                i += 1;
+            }
+            bitcubo_web::install_app(
+                &paths,
+                url,
+                name.as_deref(),
+                icon.as_deref(),
+            )
+            .map(|app| {
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string(&app).unwrap_or_else(|_| "{}".to_string())
+                    );
+                } else {
+                    println!(
+                        "Installed \"{}\" (slug={}, app_id={}, icon={}, desktop={})",
+                        app.name, app.slug, app.app_id, app.icon_path, app.desktop_file
+                    );
+                }
+            })
+        }
+        "install-window" => {
+            let Some(window_app_id) = args.get(1) else {
+                print_usage();
+                return ExitCode::from(2);
+            };
+            let mut name: Option<String> = None;
             let mut json = false;
             let mut i = 2;
             while i < args.len() {
@@ -81,19 +135,21 @@ fn main() -> ExitCode {
                 }
                 i += 1;
             }
-            bitcubo_web::install_app(&paths, url, name.as_deref()).map(|app| {
-                if json {
-                    println!(
-                        "{}",
-                        serde_json::to_string(&app).unwrap_or_else(|_| "{}".to_string())
-                    );
-                } else {
-                    println!(
-                        "Installed \"{}\" (slug={}, app_id={}, desktop={})",
-                        app.name, app.slug, app.app_id, app.desktop_file
-                    );
-                }
-            })
+            bitcubo_web::install_window(&paths, window_app_id, name.as_deref()).map(
+                |app| {
+                    if json {
+                        println!(
+                            "{}",
+                            serde_json::to_string(&app).unwrap_or_else(|_| "{}".to_string())
+                        );
+                    } else {
+                        println!(
+                            "Installed \"{}\" from window (slug={}, app_id={}, icon={})",
+                            app.name, app.slug, app.app_id, app.icon_path
+                        );
+                    }
+                },
+            )
         }
         "uninstall" => {
             let Some(key) = args.get(1) else {
@@ -138,12 +194,13 @@ fn main() -> ExitCode {
                 } else {
                     for window in windows {
                         println!(
-                            "{}\t{}\t{}\t{}\t{}",
+                            "{}\t{}\t{}\t{}\t{}\t{}",
                             window.id,
                             if window.app_mode { "app" } else { "browser" },
                             window.app_id,
                             window.title,
-                            window.url
+                            window.url,
+                            window.favicon_path
                         );
                     }
                 }

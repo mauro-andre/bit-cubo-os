@@ -190,6 +190,7 @@ class HostWindowDelegate : public CefWindowDelegate,
     CEF_REQUIRE_UI_THREAD();
     UiWindows().erase(window_id_);
     HostRegistry::Instance().RemoveWindow(window_id_);
+    RemoveFaviconFile(window_id_);
     window_ = nullptr;
     browser_view_ = nullptr;
   }

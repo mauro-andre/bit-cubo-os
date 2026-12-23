@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Widgets
 import qs.Common
 import qs.Services
@@ -22,6 +23,10 @@ PluginComponent {
     readonly property int cellH: Math.max(root.iconPx + 6, Math.min(root.widgetThickness, root.iconPx + 10))
 
     property int desktopRevision: 0
+    property var webWindows: ({})
+    property int webRevision: 0
+
+    readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
 
     // Drag state (pins reordenam barPinnedApps; colunas usam move-column-to-index no niri).
     property bool dragging: false
@@ -40,6 +45,43 @@ PluginComponent {
         target: DesktopEntries
         function onApplicationsChanged() {
             root.desktopRevision++;
+        }
+    }
+
+    Process {
+        id: webWindowsProcess
+        command: [root.webCli, "windows", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var map = ({});
+                var raw = String(text || "").trim();
+                if (raw.length > 0) {
+                    try {
+                        var list = JSON.parse(raw);
+                        if (Array.isArray(list)) {
+                            for (var i = 0; i < list.length; i++) {
+                                var win = list[i];
+                                if (win && win.app_id)
+                                    map[String(win.app_id)] = win;
+                            }
+                        }
+                    } catch (e) {
+                        console.warn("bitcuboTasks: falha ao ler bitcubo-web windows:", e);
+                    }
+                }
+                root.webWindows = map;
+                root.webRevision++;
+            }
+        }
+    }
+
+    Timer {
+        interval: 1500
+        running: true
+        repeat: true
+        onTriggered: {
+            if (!webWindowsProcess.running)
+                webWindowsProcess.running = true;
         }
     }
 
@@ -194,6 +236,13 @@ PluginComponent {
     }
 
     function appIconSource(appId, title) {
+        root.webRevision;
+        var webWindow = root.webWindows[String(appId || "")];
+        if (webWindow && webWindow.favicon_path) {
+            var faviconPath = String(webWindow.favicon_path);
+            if (faviconPath.length > 0)
+                return faviconPath.startsWith("file://") ? faviconPath : ("file://" + faviconPath);
+        }
         var effective = Paths.moddedAppId(appId || "");
         var coreIcon = AppSearchService.windowIcon(appId || "", {
             "title": title || ""
@@ -202,6 +251,24 @@ PluginComponent {
             return IconThemeService.bareIcon(coreIcon);
         var entry = DesktopEntries.heuristicLookup(effective);
         return IconThemeService.bareIcon(Paths.getAppIcon(effective, entry));
+    }
+
+    function isWebBrowserAppId(appId) {
+        var id = String(appId || "");
+        return id === "bitcubo-web-browser" || id.indexOf("bitcubo-web-browser-") === 0;
+    }
+
+    function installAsApp(appId, title) {
+        if (!appId)
+            return;
+        var args = [root.webCli, "install-window", String(appId)];
+        if (title && String(title).trim().length > 0)
+            args.push("--name", String(title).trim());
+        Quickshell.execDetached(args);
+    }
+
+    function openNewBrowserWindow() {
+        Quickshell.execDetached([root.webCli, "open", "chrome://newtab/"]);
     }
 
     function appDisplayName(appId, title) {
@@ -815,6 +882,19 @@ PluginComponent {
                 var st = root.windowState(activeWin);
                 var floating = st.floating || d.floating === true;
                 var pinned = root.isPinnedApp(d.appId || "");
+                var webWindowAppId = String(activeWin.app_id || d.appId || "");
+
+                if (root.isWebBrowserAppId(webWindowAppId)) {
+                    items.push({
+                        "type": "item",
+                        "icon": "add_to_home_screen",
+                        "text": "Instalar como app",
+                        "action": () => root.installAsApp(webWindowAppId, activeWin.title || d.title || "")
+                    });
+                    items.push({
+                        "type": "separator"
+                    });
+                }
 
                 items.push({
                     "type": "item",
@@ -941,7 +1021,12 @@ PluginComponent {
                     "type": "item",
                     "icon": "add",
                     "text": "Nova janela",
-                    "action": () => root.launchApp(d.appId)
+                    "action": () => {
+                        if (root.isWebBrowserAppId(webWindowAppId))
+                            root.openNewBrowserWindow();
+                        else
+                            root.launchApp(d.appId);
+                    }
                 });
                 items.push({
                     "type": "item",

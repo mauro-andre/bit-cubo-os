@@ -154,9 +154,14 @@ layout, isso é estado opcional do adaptador, descartável se o compositor mudar
 
 - `bitcubo-web/host/` — host CEF em C++ (`bitcubo-web-host`): janela nativa
   Wayland, modo navegador (toolbar Chrome sem tab strip) vs modo app, `app_id`
-  por janela, perfil XDG, socket Unix de controle (`OPEN`, `LIST`, etc.).
-- `bitcubo-web/daemon/` — `bitcubo-webd` (D-Bus) e CLI `bitcubo-web` em Rust:
-  SQLite de `web_apps`, `.desktop`/ícones XDG, IPC com o host.
+  único por janela (`bitcubo-web-browser-<id>`), favicon via `DownloadImage`
+  em cache XDG, perfil XDG, socket Unix de controle (`OPEN`, `LIST`, etc.).
+- `bitcubo-web/daemon/` — `bitcubo-webd` (D-Bus `org.bitcubo.Web1`) e CLI
+  `bitcubo-web` em Rust: SQLite de `web_apps`, `.desktop`/ícones XDG,
+  `install-window` reaproveitando o favicon da janela, IPC com o host.
+- `system_files/.../bitcubo-tasks/TasksBar.qml` — mapeia `app_id` das janelas
+  do niri para o favicon atual via `bitcubo-web windows --json`; menu de
+  contexto da janela com “Instalar como app”.
 - `bitcubo-web/spike/` — notas do spike CEF e host `cef-mini` de referência.
 
 ## Spike atual: CEF no Fedora 45 + niri

@@ -183,6 +183,49 @@ fn write_icon(paths: &Paths, icon_name: &str, name: &str, url: &str) -> Result<P
     Ok(path)
 }
 
+fn normalize_url(url: &str) -> &str {
+    url.trim().trim_end_matches('/')
+}
+
+fn favicon_from_open_window(paths: &Paths, url: &str) -> Option<String> {
+    let windows = crate::host::list_windows(paths).ok()?;
+    let want = normalize_url(url);
+    windows
+        .into_iter()
+        .find(|window| {
+            normalize_url(&window.url) == want
+                && !window.favicon_path.is_empty()
+                && Path::new(&window.favicon_path).is_file()
+        })
+        .map(|window| window.favicon_path)
+}
+
+fn copy_icon(paths: &Paths, icon_name: &str, source: &str) -> Option<PathBuf> {
+    let bytes = fs::read(source).ok()?;
+    if bytes.is_empty() || bytes.len() > 4 * 1024 * 1024 {
+        return None;
+    }
+    let is_png = bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+    let lower = source.to_ascii_lowercase();
+    let is_svg = lower.ends_with(".svg")
+        && std::str::from_utf8(&bytes)
+            .map(|text| text.contains("<svg"))
+            .unwrap_or(false);
+    if !is_png && !is_svg {
+        return None;
+    }
+    let dir = if is_png {
+        &paths.icons_png_dir
+    } else {
+        &paths.icons_dir
+    };
+    fs::create_dir_all(dir).ok()?;
+    let extension = if is_png { "png" } else { "svg" };
+    let dest = dir.join(format!("{icon_name}.{extension}"));
+    fs::write(&dest, bytes).ok()?;
+    Some(dest)
+}
+
 fn write_desktop(
     paths: &Paths,
     slug: &str,
@@ -193,7 +236,7 @@ fn write_desktop(
 ) -> Result<PathBuf, String> {
     fs::create_dir_all(&paths.apps_dir)
         .map_err(|e| format!("create apps dir {}: {}", paths.apps_dir.display(), e))?;
-    let path = paths.apps_dir.join(format!("bitcubo-web-{slug}.desktop"));
+    let path = paths.apps_dir.join(format!("{app_id}.desktop"));
     let content = format!(
         "[Desktop Entry]\n\
          Type=Application\n\
@@ -217,7 +260,12 @@ fn write_desktop(
     Ok(path)
 }
 
-pub fn install_app(paths: &Paths, url: &str, name: Option<&str>) -> Result<AppInfo, String> {
+pub fn install_app(
+    paths: &Paths,
+    url: &str,
+    name: Option<&str>,
+    icon_path: Option<&str>,
+) -> Result<AppInfo, String> {
     let start_url = url.trim();
     if !(start_url.starts_with("http://") || start_url.starts_with("https://")) {
         return Err(format!("unsupported URL (use http/https): {start_url}"));
@@ -258,7 +306,15 @@ pub fn install_app(paths: &Paths, url: &str, name: Option<&str>) -> Result<AppIn
     let app_id = format!("bitcubo-web-app-{slug}");
     let icon = format!("bitcubo-web-{slug}");
 
-    let icon_path = write_icon(paths, &icon, &display_name, start_url)?;
+    let source_icon = icon_path
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .or_else(|| favicon_from_open_window(paths, start_url));
+    let icon_path = match source_icon.and_then(|source| copy_icon(paths, &icon, &source)) {
+        Some(path) => path,
+        None => write_icon(paths, &icon, &display_name, start_url)?,
+    };
     let desktop_path =
         match write_desktop(paths, &slug, &app_id, &display_name, start_url, &icon) {
             Ok(path) => path,
@@ -301,6 +357,24 @@ pub fn install_app(paths: &Paths, url: &str, name: Option<&str>) -> Result<AppIn
         icon_path: icon_path.to_string_lossy().into_owned(),
         desktop_file: desktop_path.to_string_lossy().into_owned(),
     })
+}
+
+pub fn install_window(
+    paths: &Paths,
+    app_id: &str,
+    name: Option<&str>,
+) -> Result<AppInfo, String> {
+    let windows = crate::host::list_windows(paths)?;
+    let window = windows
+        .into_iter()
+        .find(|window| window.app_id == app_id)
+        .ok_or_else(|| format!("browser window not found: {app_id}"))?;
+    let icon = if window.favicon_path.is_empty() {
+        None
+    } else {
+        Some(window.favicon_path.as_str())
+    };
+    install_app(paths, &window.url, name, icon)
 }
 
 fn key_lookup_sql() -> &'static str {

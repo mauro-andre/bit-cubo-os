@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <string>
+#include <vector>
 
 #include "host_registry.h"
 #include "host_window.h"
@@ -10,6 +11,7 @@
 #include "include/cef_command_handler.h"
 #include "include/cef_context_menu_handler.h"
 #include "include/cef_id_mappers.h"
+#include "include/cef_image.h"
 #include "include/views/cef_browser_view.h"
 #include "include/views/cef_window.h"
 #include "include/wrapper/cef_helpers.h"
@@ -53,6 +55,49 @@ bool OpenChromePageCommand(int command_id) {
   return false;
 }
 
+class FaviconDownloadCallback : public CefDownloadImageCallback {
+ public:
+  FaviconDownloadCallback(int window_id, std::string url)
+      : window_id_(window_id), url_(std::move(url)) {}
+
+  void OnDownloadImageFinished(const CefString& image_url,
+                               int http_status_code,
+                               CefRefPtr<CefImage> image) override {
+    CEF_REQUIRE_UI_THREAD();
+    if (!image || image->IsEmpty()) {
+      return;
+    }
+    if (HostRegistry::Instance().GetFaviconUrl(window_id_) != url_) {
+      return;
+    }
+    int width = 0;
+    int height = 0;
+    CefRefPtr<CefBinaryValue> png =
+        image->GetAsPNG(1.0f, true, width, height);
+    if (!png) {
+      return;
+    }
+    const size_t size = png->GetSize();
+    if (size == 0 || size > 4 * 1024 * 1024) {
+      return;
+    }
+    std::string bytes(size, '\0');
+    if (png->GetData(bytes.data(), size, 0) != size) {
+      return;
+    }
+    const std::string path =
+        SaveFaviconPng(window_id_, bytes.data(), bytes.size());
+    if (!path.empty()) {
+      HostRegistry::Instance().SetFaviconPath(window_id_, path);
+    }
+  }
+
+ private:
+  const int window_id_;
+  const std::string url_;
+  IMPLEMENT_REFCOUNTING(FaviconDownloadCallback);
+};
+
 }  // namespace
 
 HostClient::HostClient(int window_id, bool app_mode, std::string app_id)
@@ -79,6 +124,30 @@ void HostClient::OnAddressChange(CefRefPtr<CefBrowser> browser,
   if (frame && frame->IsMain()) {
     HostRegistry::Instance().SetUrl(window_id_, url.ToString());
   }
+}
+
+void HostClient::OnFaviconURLChange(
+    CefRefPtr<CefBrowser> browser,
+    const std::vector<CefString>& icon_urls) {
+  CEF_REQUIRE_UI_THREAD();
+  std::string url;
+  for (const auto& item : icon_urls) {
+    std::string candidate = item.ToString();
+    if (!candidate.empty()) {
+      url = candidate;
+      break;
+    }
+  }
+  if (HostRegistry::Instance().GetFaviconUrl(window_id_) == url) {
+    return;
+  }
+  HostRegistry::Instance().SetFaviconUrl(window_id_, url);
+  if (url.empty() || !browser) {
+    return;
+  }
+  browser->GetHost()->DownloadImage(
+      CefString(url), true, 64, false,
+      new FaviconDownloadCallback(window_id_, url));
 }
 
 void HostClient::OnAfterCreated(CefRefPtr<CefBrowser> browser) {

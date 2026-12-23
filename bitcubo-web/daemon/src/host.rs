@@ -18,6 +18,7 @@ pub struct HostWindow {
     pub app_id: String,
     pub url: String,
     pub title: String,
+    pub favicon_path: String,
 }
 
 #[derive(Clone, Debug)]
@@ -237,6 +238,10 @@ pub fn list_windows(paths: &Paths) -> Result<Vec<HostWindow>, String> {
             app_id: percent_decode(fields[3]),
             url: percent_decode(fields[4]),
             title: percent_decode(fields[5]),
+            favicon_path: fields
+                .get(6)
+                .map(|value| percent_decode(value))
+                .unwrap_or_default(),
         });
     }
     Ok(windows)
