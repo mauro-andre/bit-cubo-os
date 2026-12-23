@@ -14,7 +14,8 @@ class HostClient : public CefClient,
                    public CefContextMenuHandler,
                    public CefDisplayHandler,
                    public CefLifeSpanHandler,
-                   public CefLoadHandler {
+                   public CefLoadHandler,
+                   public CefRequestHandler {
  public:
   HostClient(int window_id, bool app_mode, std::string app_id);
   ~HostClient() override;
@@ -26,6 +27,14 @@ class HostClient : public CefClient,
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
+  CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
+
+  bool OnOpenURLFromTab(
+      CefRefPtr<CefBrowser> browser,
+      CefRefPtr<CefFrame> frame,
+      const CefString& target_url,
+      CefRequestHandler::WindowOpenDisposition target_disposition,
+      bool user_gesture) override;
 
   void OnTitleChange(CefRefPtr<CefBrowser> browser,
                      const CefString& title) override;

@@ -304,7 +304,7 @@ void OpenBrowserWindow(const std::string& url) {
   WindowInfo info;
   info.id = HostRegistry::Instance().ReserveWindowId();
   info.app_mode = false;
-  info.app_id = "bitcubo-web-browser";
+  info.app_id = "bitcubo-web-browser-" + std::to_string(info.id);
   info.url = url;
   HostRegistry::Instance().AddWindow(info);
   OpenHostWindow(info.id, false, info.app_id, url);

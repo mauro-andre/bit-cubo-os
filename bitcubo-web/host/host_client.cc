@@ -12,6 +12,7 @@
 #include "include/cef_context_menu_handler.h"
 #include "include/cef_id_mappers.h"
 #include "include/cef_image.h"
+#include "include/cef_request_handler.h"
 #include "include/views/cef_browser_view.h"
 #include "include/views/cef_window.h"
 #include "include/wrapper/cef_helpers.h"
@@ -168,6 +169,39 @@ void HostClient::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   const int remaining = g_open_browsers.fetch_sub(1) - 1;
   if (remaining <= 0) {
     CefQuitMessageLoop();
+  }
+}
+
+bool HostClient::OnOpenURLFromTab(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> frame,
+    const CefString& target_url,
+    CefRequestHandler::WindowOpenDisposition target_disposition,
+    bool user_gesture) {
+  CEF_REQUIRE_UI_THREAD();
+  const std::string url = target_url.ToString();
+  if (url.empty()) {
+    return false;
+  }
+  switch (target_disposition) {
+    case CEF_WOD_CURRENT_TAB:
+    case CEF_WOD_UNKNOWN:
+    case CEF_WOD_IGNORE_ACTION:
+    case CEF_WOD_SAVE_TO_DISK:
+      return false;
+    case CEF_WOD_NEW_BACKGROUND_TAB:
+    case CEF_WOD_NEW_FOREGROUND_TAB:
+    case CEF_WOD_SINGLETON_TAB:
+    case CEF_WOD_NEW_WINDOW:
+    case CEF_WOD_NEW_POPUP:
+    case CEF_WOD_OFF_THE_RECORD:
+    case CEF_WOD_SWITCH_TO_TAB:
+    case CEF_WOD_NEW_PICTURE_IN_PICTURE:
+    case CEF_WOD_NEW_SPLIT_VIEW:
+      OpenBrowserWindow(url);
+      return true;
+    default:
+      return false;
   }
 }
 
