@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.bitcubo.Web
+Exec=/usr/bin/bitcubo-webd

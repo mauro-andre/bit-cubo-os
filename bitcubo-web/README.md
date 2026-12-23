@@ -58,3 +58,23 @@ gdbus call --session --dest org.bitcubo.Web --object-path /org/bitcubo/Web \
 O host CEF precisa ser compilado dentro da árvore do CEF (veja
 `host/CMakeLists.txt`); o binário final e os arquivos do CEF (`libcef.so`,
 `*.pak`, locales, etc.) ficam juntos no mesmo diretório/`$ORIGIN`.
+
+## Empacotamento no Bit Cubo OS
+
+O `Containerfile` da raiz tem um estágio `bitcubo-web-builder` (Fedora 45) que
+baixa o CEF pinado, compila `host/` e `daemon/` e instala na imagem final:
+
+```
+/usr/bin/bitcubo-web, /usr/bin/bitcubo-webd
+/usr/libexec/bitcubo-web/{bitcubo-web-host,libcef.so,*.pak,locales,...}
+```
+
+O `build.sh` ajusta o `chrome-sandbox` como setuid root. Arquivos de integração
+em `system_files/`: `bitcubo-web.desktop`, ícone `bitcubo-web.svg`, D-Bus
+`org.bitcubo.Web.service`, plugin `bitcuboTasks` (favicon/“Instalar como app”) e
+`pwa-list.sh`/`bitcuboPwa` (launcher).
+
+Para trocar o runtime CEF stock por um build customizado (ex.: codecs
+proprietários/Widevine), basta passar `CEF_URL` e `CEF_SHA256` como build args
+para o `Containerfile` apontando para o archive customizado no mesmo layout de
+distribuição do CEF.

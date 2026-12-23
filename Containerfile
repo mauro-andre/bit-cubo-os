@@ -3,6 +3,22 @@ FROM scratch AS ctx
 COPY build_files /
 COPY system_files /system_files
 
+# Bit Cubo Web: builder do host CEF + daemon/CLI Rust (artefatos vão para a imagem final)
+FROM registry.fedoraproject.org/fedora:45 AS bitcubo-web-builder
+ARG CEF_URL=https://cef-builds.spotifycdn.com/cef_binary_150.0.26%2Bg3457369%2Bchromium-150.0.7871.323_linux64.tar.xz
+ARG CEF_SHA256=7529889b3a7eaf8c703ea7d53fa30cb8fc21c40b169347cb9655adb4de3c1051
+RUN dnf -q install -y --setopt=install_weak_deps=False \
+      gcc-c++ cmake ninja-build pkgconf-pkg-config \
+      gtk3-devel nss-devel libXScrnSaver-devel alsa-lib-devel at-spi2-core-devel \
+      cups-devel libdrm-devel mesa-libgbm-devel libxkbcommon-devel pango-devel \
+      cairo-devel libX11-devel libXcomposite-devel libXdamage-devel \
+      libXrandr-devel libXext-devel expat-devel \
+      rust cargo curl xz tar ca-certificates findutils python3 \
+  && dnf clean all
+COPY bitcubo-web /src/bitcubo-web
+RUN CEF_URL="${CEF_URL}" CEF_SHA256="${CEF_SHA256}" \
+    bash /src/bitcubo-web/scripts/build-artifacts.sh
+
 # Base Image
 # Fedora atomic limpo, versão pinada (reprodutível). O desktop (niri/Dux)
 # é 100% customização nossa — sem bagagem de outro desktop.
@@ -16,6 +32,11 @@ ARG BASE_IMAGE_DIGEST=unknown
 # Liga o pacote GHCR a este repo (write do GITHUB_TOKEN em workflows depende disso).
 # https://docs.github.com/en/packages/learn-github-packages/connecting-a-repository-to-a-package
 LABEL org.opencontainers.image.source=https://github.com/mauro-andre/bit-cubo-os
+
+# Bit Cubo Web: host CEF + runtime + daemon/CLI
+COPY --from=bitcubo-web-builder /out/bin/bitcubo-web /usr/bin/bitcubo-web
+COPY --from=bitcubo-web-builder /out/bin/bitcubo-webd /usr/bin/bitcubo-webd
+COPY --from=bitcubo-web-builder /out/host /usr/libexec/bitcubo-web
 
 ### [IM]MUTABLE /opt
 ## Some bootable images, like Fedora, have /opt symlinked to /var/opt, in order to

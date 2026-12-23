@@ -235,6 +235,11 @@ PluginComponent {
         return result;
     }
 
+    function isWebBrowserAppId(appId) {
+        var id = String(appId || "");
+        return id === "bitcubo-web-browser" || id.indexOf("bitcubo-web-browser-") === 0;
+    }
+
     function appIconSource(appId, title) {
         root.webRevision;
         var webWindow = root.webWindows[String(appId || "")];
@@ -242,6 +247,12 @@ PluginComponent {
             var faviconPath = String(webWindow.favicon_path);
             if (faviconPath.length > 0)
                 return faviconPath.startsWith("file://") ? faviconPath : ("file://" + faviconPath);
+        }
+        if (root.isWebBrowserAppId(appId)) {
+            var brandEntry = DesktopEntries.heuristicLookup("bitcubo-web");
+            var brandIcon = Paths.getAppIcon("bitcubo-web", brandEntry);
+            if (brandIcon)
+                return IconThemeService.bareIcon(brandIcon);
         }
         var effective = Paths.moddedAppId(appId || "");
         var coreIcon = AppSearchService.windowIcon(appId || "", {
@@ -251,11 +262,6 @@ PluginComponent {
             return IconThemeService.bareIcon(coreIcon);
         var entry = DesktopEntries.heuristicLookup(effective);
         return IconThemeService.bareIcon(Paths.getAppIcon(effective, entry));
-    }
-
-    function isWebBrowserAppId(appId) {
-        var id = String(appId || "");
-        return id === "bitcubo-web-browser" || id.indexOf("bitcubo-web-browser-") === 0;
     }
 
     function installAsApp(appId, title) {

@@ -162,6 +162,12 @@ layout, isso é estado opcional do adaptador, descartável se o compositor mudar
 - `system_files/.../bitcubo-tasks/TasksBar.qml` — mapeia `app_id` das janelas
   do niri para o favicon atual via `bitcubo-web windows --json`; menu de
   contexto da janela com “Instalar como app”.
+- `bitcubo-web/scripts/build-artifacts.sh` — build na imagem (CEF pinado +
+  host C++ + daemon Rust); estágio `bitcubo-web-builder` no `Containerfile`.
+- `system_files/usr/share/applications/bitcubo-web.desktop`,
+  `system_files/usr/share/dbus-1/services/org.bitcubo.Web.service`,
+  `system_files/usr/libexec/bit-cubo/pwa-list.sh` — entrada XDG, ativação
+  D-Bus e launcher (Bit Cubo Web + PWAs legados do Chromium).
 - `bitcubo-web/spike/` — notas do spike CEF e host `cef-mini` de referência.
 
 ## Spike atual: CEF no Fedora 45 + niri

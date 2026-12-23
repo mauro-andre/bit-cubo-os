@@ -20,22 +20,33 @@ fn print_usage() {
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
-    if args.is_empty() || args[0] == "--help" || args[0] == "-h" || args[0] == "help" {
+    if !args.is_empty()
+        && (args[0] == "--help" || args[0] == "-h" || args[0] == "help")
+    {
         print_usage();
-        return if args.is_empty() {
-            ExitCode::from(2)
-        } else {
-            ExitCode::SUCCESS
-        };
+        return ExitCode::SUCCESS;
     }
 
     let paths = Paths::from_env();
+    if args.is_empty() {
+        return match open_browser(&paths, "chrome://newtab/") {
+            Ok(reply) => {
+                println!("Opened window {}", reply.window_id);
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("bitcubo-web: {err}");
+                ExitCode::from(1)
+            }
+        };
+    }
+
     let result: Result<(), String> = match args[0].as_str() {
         "open" => {
-            let Some(url) = args.get(1) else {
-                print_usage();
-                return ExitCode::from(2);
-            };
+            let url = args
+                .get(1)
+                .map(String::as_str)
+                .unwrap_or("chrome://newtab/");
             open_browser(&paths, url).map(|reply| {
                 if reply.focused {
                     println!("Opened (focused) window {}", reply.window_id);

@@ -54,6 +54,12 @@ cp -avf "/ctx/system_files"/. /
 # system_files traz org.freedesktop.FileManager1.service correto.
 rm -f /usr/share/dbus-1/services/dev.duxlabs.files.FileManager1.service
 
+# Bit Cubo Web: sandbox helper do CEF precisa ser setuid root na imagem final.
+if [ -f /usr/libexec/bitcubo-web/chrome-sandbox ]; then
+  chown root:root /usr/libexec/bitcubo-web/chrome-sandbox
+  chmod 4755 /usr/libexec/bitcubo-web/chrome-sandbox
+fi
+
 ### Sessão: niri como compositor + DMS como serviço de usuário
 # Equivale a `systemctl --user add-wants niri.service dms`: vale pra TODOS os usuários
 # (inclusive usuários existentes no rebase), sem tocar em ~/.config.

@@ -36,7 +36,7 @@ QtObject {
             results.push({
                 id: app.id || app.desktop_id,
                 name: name,
-                comment: "PWA · " + String(app.url || "app web"),
+                comment: "App web · " + String(app.url || ""),
                 icon: app.icon && app.icon.length > 0 ? "image:" + app.icon : "material:apps",
                 action: app.desktop_id || app.id,
                 categories: ["PWA"],

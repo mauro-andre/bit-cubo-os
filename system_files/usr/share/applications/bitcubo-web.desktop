@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Bit Cubo Web
+GenericName=Web Browser
+Comment=Navegador e runtime de apps web do Bit Cubo OS
+Exec=/usr/bin/bitcubo-web open %u
+TryExec=/usr/bin/bitcubo-web
+Icon=bitcubo-web
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;application/xhtml+xml;
+StartupNotify=true
+StartupWMClass=bitcubo-web-browser

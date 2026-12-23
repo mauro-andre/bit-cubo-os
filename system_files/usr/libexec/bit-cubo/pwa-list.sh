@@ -1,14 +1,11 @@
 #!/bin/bash
-# Bit Cubo OS — lista PWAs instalados pelo Chromium (chrome-*.desktop) como JSON.
+# Bit Cubo OS — lista apps web/PWAs instalados como JSON.
+# Fontes: bitcubo-webd (apps do Bit Cubo Web) + Chromium (chrome-*.desktop legados).
 # Usado pelo plugin DMS bitcuboPwa (surface launcher).
 set -euo pipefail
 dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 shopt -s nullglob
 files=("$dir"/chrome-*.desktop)
-if [ ${#files[@]} -eq 0 ]; then
-  echo '[]'
-  exit 0
-fi
 
 desktop_key() {
   # Lê uma chave do grupo [Desktop Entry] (primeira ocorrência).
@@ -22,6 +19,7 @@ desktop_key() {
 
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
+
 for f in "${files[@]}"; do
   base="$(basename "$f")"
   desktop_id="${base%.desktop}"
@@ -30,14 +28,14 @@ for f in "${files[@]}"; do
   icon="$(desktop_key "$f" Icon)"
   # Resolve nome de tema pro caminho absoluto (o DMS renderiza melhor como imagem).
   if [ -n "$icon" ] && [[ "$icon" != /* ]]; then
-    base="${icon%.png}"
-    base="${base%.svg}"
-    base="${base%.xpm}"
+    baseicon="${icon%.png}"
+    baseicon="${baseicon%.svg}"
+    baseicon="${baseicon%.xpm}"
     found=""
     for d in "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" \
              "/usr/share/icons/hicolor" "/usr/share/pixmaps"; do
       [ -d "$d" ] || continue
-      found="$(find "$d" -maxdepth 4 \( -name "${base}.png" -o -name "${base}.svg" -o -name "${base}.xpm" \) 2>/dev/null | head -n1)"
+      found="$(find "$d" -maxdepth 4 \( -name "${baseicon}.png" -o -name "${baseicon}.svg" -o -name "${baseicon}.xpm" \) 2>/dev/null | head -n1)"
       [ -n "$found" ] && break
     done
     [ -n "$found" ] && icon="$found"
@@ -57,4 +55,22 @@ for f in "${files[@]}"; do
     --arg desktop_id "$desktop_id" \
     '{id:$id, name:$name, icon:$icon, wm_class:$wm, desktop_id:$desktop_id}' >> "$tmp"
 done
+
+# Apps registrados pelo bitcubo-webd (Bit Cubo Web). Mantém os PWAs antigos do
+# Chromium acima durante a transição; novos apps usam bitcubo-web app <slug>.
+if command -v bitcubo-web >/dev/null 2>&1; then
+  if apps="$(bitcubo-web apps --json 2>/dev/null)"; then
+    if [ -n "$apps" ] && [ "$apps" != "[]" ]; then
+      jq -c '.[]? | {
+        id: .app_id,
+        name: .name,
+        icon: .icon_path,
+        wm_class: .app_id,
+        desktop_id: ((.desktop_file // "") | split("/") | last | sub("\\.desktop$"; "")),
+        url: .start_url
+      }' <<< "$apps" >> "$tmp" || true
+    fi
+  fi
+fi
+
 jq -s '.' "$tmp"

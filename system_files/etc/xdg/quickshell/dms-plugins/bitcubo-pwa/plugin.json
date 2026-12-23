@@ -1,7 +1,7 @@
 {
   "id": "bitcuboPwa",
   "name": "Bit Cubo PWA",
-  "description": "PWAs do Chromium como apps de primeira classe: busca global no launcher com foco single-instance no niri",
+  "description": "Apps web do Bit Cubo Web (e PWAs legados do Chromium) na busca global do launcher, com foco single-instance no niri",
   "version": "1.0.0",
   "author": "Bit Cubo",
   "type": "composite",
