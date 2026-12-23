@@ -5,8 +5,8 @@ set -euo pipefail
 
 WORK="${WORK_DIR:-/tmp/bitcubo-web-build}"
 OUT="${OUT_DIR:-/out}"
-CEF_URL="${CEF_URL:-https://cef-builds.spotifycdn.com/cef_binary_150.0.26%2Bg3457369%2Bchromium-150.0.7871.323_linux64.tar.xz}"
-CEF_SHA256="${CEF_SHA256:-7529889b3a7eaf8c703ea7d53fa30cb8fc21c40b169347cb9655adb4de3c1051}"
+CEF_URL="${CEF_URL:-https://github.com/mauro-andre/bit-cubo-os/releases/download/cef-150.0.26-custom.1/cef_150_custom_linux64.tar.xz}"
+CEF_SHA256="${CEF_SHA256:-0525d70a9c2c9dbbe6e86f9cbc40f2e88e48f3b817ce1bad12158031ec5b3f81}"
 JOBS="${JOBS:-$(nproc)}"
 SRC="${SRC_DIR:-/src/bitcubo-web}"
 

@@ -7,6 +7,7 @@
 #include "host_app.h"
 #include "host_ipc.h"
 #include "host_registry.h"
+#include "include/base/cef_compiler_specific.h"
 #include "include/base/cef_logging.h"
 #include "include/cef_app.h"
 #include "include/cef_command_line.h"
@@ -25,6 +26,7 @@ bool NoSandboxRequested(int argc, char* argv[]) {
 
 }  // namespace
 
+NO_STACK_PROTECTOR
 int main(int argc, char* argv[]) {
   CefMainArgs main_args(argc, argv);
   int exit_code = CefExecuteProcess(main_args, nullptr, nullptr);

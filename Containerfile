@@ -5,8 +5,8 @@ COPY system_files /system_files
 
 # Bit Cubo Web: builder do host CEF + daemon/CLI Rust (artefatos vão para a imagem final)
 FROM registry.fedoraproject.org/fedora:45 AS bitcubo-web-builder
-ARG CEF_URL=https://cef-builds.spotifycdn.com/cef_binary_150.0.26%2Bg3457369%2Bchromium-150.0.7871.323_linux64.tar.xz
-ARG CEF_SHA256=7529889b3a7eaf8c703ea7d53fa30cb8fc21c40b169347cb9655adb4de3c1051
+ARG CEF_URL=https://github.com/mauro-andre/bit-cubo-os/releases/download/cef-150.0.26-custom.1/cef_150_custom_linux64.tar.xz
+ARG CEF_SHA256=0525d70a9c2c9dbbe6e86f9cbc40f2e88e48f3b817ce1bad12158031ec5b3f81
 RUN dnf -q install -y --setopt=install_weak_deps=False \
       gcc-c++ cmake ninja-build pkgconf-pkg-config \
       gtk3-devel nss-devel libXScrnSaver-devel alsa-lib-devel at-spi2-core-devel \
