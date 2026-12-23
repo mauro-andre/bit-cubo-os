@@ -9,6 +9,7 @@ void OpenHostWindow(int window_id,
                     bool app_mode,
                     const std::string& app_id,
                     const std::string& url);
+void OpenBrowserWindow(const std::string& url);
 void FocusHostWindow(int window_id);
 
 }  // namespace bitcubo

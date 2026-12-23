@@ -1,18 +1,59 @@
 #include "host_client.h"
 
 #include <atomic>
+#include <string>
 
 #include "host_registry.h"
+#include "host_window.h"
 #include "include/base/cef_logging.h"
 #include "include/cef_app.h"
+#include "include/cef_command_handler.h"
+#include "include/cef_context_menu_handler.h"
+#include "include/cef_id_mappers.h"
 #include "include/views/cef_browser_view.h"
 #include "include/views/cef_window.h"
 #include "include/wrapper/cef_helpers.h"
 
 namespace bitcubo {
 namespace {
+
 std::atomic<int> g_open_browsers{0};
+
+int ChromeCommand(const char* name) {
+  return cef_id_for_command_id_name(name);
 }
+
+bool OpenChromePageCommand(int command_id) {
+  struct CommandUrl {
+    const char* command_name;
+    const char* url;
+  };
+  static const CommandUrl kPageCommands[] = {
+      {"IDC_SHOW_HISTORY", "chrome://history/"},
+      {"IDC_SHOW_BOOKMARK_MANAGER", "chrome://bookmarks/"},
+      {"IDC_SHOW_DOWNLOADS", "chrome://downloads/"},
+      {"IDC_OPTIONS", "chrome://settings/"},
+      {"IDC_MANAGE_EXTENSIONS", "chrome://extensions/"},
+      {"IDC_EXTENSIONS_SUBMENU_MANAGE_EXTENSIONS", "chrome://extensions/"},
+      {"IDC_SHOW_PASSWORD_MANAGER", "chrome://password-manager/passwords"},
+      {"IDC_CLEAR_BROWSING_DATA", "chrome://settings/clearBrowserData"},
+      {"IDC_ABOUT", "chrome://settings/help"},
+      {"IDC_SHOW_CHROME_LABS", "chrome://flags/"},
+      {"IDC_PERFORMANCE", "chrome://settings/performance"},
+      {"IDC_SHOW_MANAGEMENT_PAGE", "chrome://management/"},
+      {"IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE",
+       "https://chromewebstore.google.com/"},
+  };
+  for (const auto& entry : kPageCommands) {
+    if (command_id == ChromeCommand(entry.command_name)) {
+      OpenBrowserWindow(entry.url);
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
 
 HostClient::HostClient(int window_id, bool app_mode, std::string app_id)
     : window_id_(window_id), app_mode_(app_mode), app_id_(std::move(app_id)) {}
@@ -61,6 +102,40 @@ void HostClient::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   }
 }
 
+bool HostClient::OnBeforePopup(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> frame,
+    int popup_id,
+    const CefString& target_url,
+    const CefString& target_frame_name,
+    CefLifeSpanHandler::WindowOpenDisposition target_disposition,
+    bool user_gesture,
+    const CefPopupFeatures& popup_features,
+    CefWindowInfo& window_info,
+    CefRefPtr<CefClient>& client,
+    CefBrowserSettings& settings,
+    CefRefPtr<CefDictionaryValue>& extra_info,
+    bool* no_javascript_access) {
+  CEF_REQUIRE_UI_THREAD();
+  const std::string url = target_url.ToString();
+  const bool script_popup =
+      popup_features.isPopup != 0 ||
+      target_disposition == CEF_WOD_NEW_POPUP;
+  const bool with_toolbar = !url.empty() && !script_popup;
+  popup_toolbar_queue_.push_back(with_toolbar);
+  return false;
+}
+
+bool HostClient::ConsumePopupToolbar() {
+  CEF_REQUIRE_UI_THREAD();
+  if (popup_toolbar_queue_.empty()) {
+    return false;
+  }
+  const bool value = popup_toolbar_queue_.front();
+  popup_toolbar_queue_.pop_front();
+  return value;
+}
+
 void HostClient::OnLoadError(CefRefPtr<CefBrowser> browser,
                              CefRefPtr<CefFrame> frame,
                              ErrorCode errorCode,
@@ -72,6 +147,117 @@ void HostClient::OnLoadError(CefRefPtr<CefBrowser> browser,
   }
   LOG(WARNING) << "[bitcubo-web] load error url=" << failedUrl.ToString()
                << " code=" << errorCode << " text=" << errorText.ToString();
+}
+
+bool HostClient::OnChromeCommand(
+    CefRefPtr<CefBrowser> browser,
+    int command_id,
+    cef_window_open_disposition_t disposition) {
+  CEF_REQUIRE_UI_THREAD();
+
+  if (command_id == ChromeCommand("IDC_NEW_TAB") ||
+      command_id == ChromeCommand("IDC_NEW_WINDOW")) {
+    OpenBrowserWindow("chrome://newtab/");
+    return true;
+  }
+
+  if (OpenChromePageCommand(command_id)) {
+    return true;
+  }
+
+  // Tab-only commands don't make sense in a tabless host and may cause the
+  // Chrome runtime to create a Chrome UI window with its own tab strip.
+  static const char* kBlockedCommands[] = {
+      "IDC_NEW_INCOGNITO_WINDOW",
+      "IDC_NEW_TAB_TO_RIGHT",
+      "IDC_DUPLICATE_TAB",
+      "IDC_RESTORE_TAB",
+      "IDC_MOVE_TAB_TO_NEW_WINDOW",
+      "IDC_SHOW_AS_TAB",
+      "IDC_NEW_SPLIT_TAB",
+      "IDC_SELECT_NEXT_TAB",
+      "IDC_SELECT_PREVIOUS_TAB",
+      "IDC_TAB_SEARCH",
+      "IDC_ORGANIZE_TABS",
+      "IDC_CREATE_NEW_TAB_GROUP",
+  };
+  for (const char* name : kBlockedCommands) {
+    if (command_id == ChromeCommand(name)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+bool HostClient::IsChromeAppMenuItemVisible(CefRefPtr<CefBrowser> browser,
+                                            int command_id) {
+  CEF_REQUIRE_UI_THREAD();
+  if (command_id == ChromeCommand("IDC_NEW_TAB") ||
+      command_id == ChromeCommand("IDC_NEW_INCOGNITO_WINDOW")) {
+    return false;
+  }
+  return true;
+}
+
+void HostClient::OnBeforeContextMenu(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> frame,
+    CefRefPtr<CefContextMenuParams> params,
+    CefRefPtr<CefMenuModel> model) {
+  CEF_REQUIRE_UI_THREAD();
+  if (!model) {
+    return;
+  }
+  // Incognito windows are not implemented in the host; don't offer them.
+  const int incognito =
+      ChromeCommand("IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD");
+  if (model->GetIndexOf(incognito) >= 0) {
+    model->Remove(incognito);
+  }
+  const int split_view =
+      ChromeCommand("IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW");
+  if (model->GetIndexOf(split_view) >= 0) {
+    model->Remove(split_view);
+  }
+}
+
+bool HostClient::OnContextMenuCommand(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> frame,
+    CefRefPtr<CefContextMenuParams> params,
+    int command_id,
+    CefContextMenuHandler::EventFlags event_flags) {
+  CEF_REQUIRE_UI_THREAD();
+
+  if (command_id ==
+      ChromeCommand("IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD")) {
+    return true;
+  }
+
+  if (command_id == ChromeCommand("IDC_CONTENT_CONTEXT_OPENLINKNEWTAB") ||
+      command_id == ChromeCommand("IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW")) {
+    const std::string url = params->GetLinkUrl().ToString();
+    if (!url.empty()) {
+      OpenBrowserWindow(url);
+      return true;
+    }
+    return false;
+  }
+
+  if (command_id == ChromeCommand("IDC_CONTENT_CONTEXT_OPENIMAGENEWTAB") ||
+      command_id ==
+          ChromeCommand("IDC_CONTENT_CONTEXT_OPEN_ORIGINAL_IMAGE_NEW_TAB") ||
+      command_id == ChromeCommand("IDC_CONTENT_CONTEXT_OPENAVNEWTAB")) {
+    const std::string url = params->GetSourceUrl().ToString();
+    if (!url.empty()) {
+      OpenBrowserWindow(url);
+      return true;
+    }
+    return false;
+  }
+
+  return false;
 }
 
 }  // namespace bitcubo

@@ -22,6 +22,137 @@ std::map<int, CefRefPtr<CefWindow>>& UiWindows() {
   return windows;
 }
 
+class HostPopupWindowDelegate : public CefWindowDelegate {
+ public:
+  explicit HostPopupWindowDelegate(CefRefPtr<CefBrowserView> browser_view)
+      : browser_view_(browser_view) {}
+
+  void OnWindowCreated(CefRefPtr<CefWindow> window) override {
+    CEF_REQUIRE_UI_THREAD();
+    window_ = window;
+    CefBoxLayoutSettings layout_settings;
+    layout_settings.horizontal = false;
+    layout_settings.between_child_spacing = 0;
+    CefRefPtr<CefBoxLayout> layout =
+        window_->SetToBoxLayout(layout_settings);
+    window_->AddChildView(browser_view_);
+    layout->SetFlexForView(browser_view_, 1);
+    window_->Show();
+  }
+
+  void OnWindowDestroyed(CefRefPtr<CefWindow> window) override {
+    CEF_REQUIRE_UI_THREAD();
+    window_ = nullptr;
+    browser_view_ = nullptr;
+  }
+
+  bool CanClose(CefRefPtr<CefWindow> window) override {
+    if (browser_view_) {
+      if (auto browser = browser_view_->GetBrowser()) {
+        return browser->GetHost()->TryCloseBrowser();
+      }
+    }
+    return true;
+  }
+
+  CefSize GetPreferredSize(CefRefPtr<CefView> view) override {
+    return CefSize(720, 560);
+  }
+
+  cef_runtime_style_t GetWindowRuntimeStyle() override {
+    return CEF_RUNTIME_STYLE_CHROME;
+  }
+
+#if defined(OS_LINUX)
+  bool GetLinuxWindowProperties(
+      CefRefPtr<CefWindow> window,
+      CefLinuxWindowProperties& properties) override {
+    const CefString id("bitcubo-web-browser");
+    CefString(&properties.wayland_app_id) = id;
+    CefString(&properties.wm_class_class) = id;
+    CefString(&properties.wm_class_name) = id;
+    CefString(&properties.wm_role_name) = id;
+    return true;
+  }
+#endif
+
+ private:
+  CefRefPtr<CefBrowserView> browser_view_;
+  CefRefPtr<CefWindow> window_;
+
+  IMPLEMENT_REFCOUNTING(HostPopupWindowDelegate);
+};
+
+class HostPopupBrowserViewDelegate : public CefBrowserViewDelegate {
+ public:
+  static constexpr int kPopupBrowserViewId = 1002;
+
+  explicit HostPopupBrowserViewDelegate(bool with_toolbar)
+      : with_toolbar_(with_toolbar) {}
+
+  void OnBrowserCreated(CefRefPtr<CefBrowserView> browser_view,
+                        CefRefPtr<CefBrowser> browser) override {
+    browser_view_ = browser_view;
+    browser_view_->SetID(kPopupBrowserViewId);
+  }
+
+  void OnBrowserDestroyed(CefRefPtr<CefBrowserView> browser_view,
+                          CefRefPtr<CefBrowser> browser) override {
+    browser_view_ = nullptr;
+  }
+
+  CefBrowserViewDelegate::ChromeToolbarType GetChromeToolbarType(
+      CefRefPtr<CefBrowserView> browser_view) override {
+    return with_toolbar_ ? CEF_CTT_NORMAL : CEF_CTT_NONE;
+  }
+
+  cef_runtime_style_t GetBrowserRuntimeStyle() override {
+    return CEF_RUNTIME_STYLE_CHROME;
+  }
+
+  void OnWindowChanged(CefRefPtr<CefView> view, bool added) override {
+    if (!added || !with_toolbar_ || toolbar_added_ || !browser_view_ ||
+        view->GetID() != kPopupBrowserViewId) {
+      return;
+    }
+    auto window = browser_view_->GetWindow();
+    if (!window) {
+      return;
+    }
+    CefRefPtr<CefView> toolbar = browser_view_->GetChromeToolbar();
+    if (toolbar) {
+      window->AddChildViewAt(toolbar, 0);
+      toolbar_added_ = true;
+    }
+  }
+
+  CefRefPtr<CefBrowserViewDelegate> GetDelegateForPopupBrowserView(
+      CefRefPtr<CefBrowserView> browser_view,
+      const CefBrowserSettings& settings,
+      CefRefPtr<CefClient> client,
+      bool is_devtools) override {
+    return new HostPopupBrowserViewDelegate(with_toolbar_);
+  }
+
+  bool OnPopupBrowserViewCreated(
+      CefRefPtr<CefBrowserView> browser_view,
+      CefRefPtr<CefBrowserView> popup_browser_view,
+      bool is_devtools) override {
+    if (is_devtools) {
+      return false;
+    }
+    CefWindow::CreateTopLevelWindow(
+        new HostPopupWindowDelegate(popup_browser_view));
+    return true;
+  }
+
+ private:
+  const bool with_toolbar_;
+  CefRefPtr<CefBrowserView> browser_view_;
+  bool toolbar_added_ = false;
+  IMPLEMENT_REFCOUNTING(HostPopupBrowserViewDelegate);
+};
+
 class HostWindowDelegate : public CefWindowDelegate,
                            public CefBrowserViewDelegate {
  public:
@@ -119,11 +250,27 @@ class HostWindowDelegate : public CefWindowDelegate,
     }
   }
 
+  CefRefPtr<CefBrowserViewDelegate> GetDelegateForPopupBrowserView(
+      CefRefPtr<CefBrowserView> browser_view,
+      const CefBrowserSettings& settings,
+      CefRefPtr<CefClient> client,
+      bool is_devtools) override {
+    if (is_devtools) {
+      return nullptr;
+    }
+    const bool with_toolbar = client_ && client_->ConsumePopupToolbar();
+    return new HostPopupBrowserViewDelegate(with_toolbar);
+  }
+
   bool OnPopupBrowserViewCreated(CefRefPtr<CefBrowserView> browser_view,
                                  CefRefPtr<CefBrowserView> popup_browser_view,
                                  bool is_devtools) override {
-    // Let the Chrome runtime create its default popup window for now.
-    return false;
+    if (is_devtools) {
+      return false;
+    }
+    CefWindow::CreateTopLevelWindow(
+        new HostPopupWindowDelegate(popup_browser_view));
+    return true;
   }
 
  private:
@@ -149,6 +296,17 @@ void OpenHostWindow(int window_id,
   CefRefPtr<HostWindowDelegate> delegate(new HostWindowDelegate(
       client, url, app_mode, app_id, window_id));
   CefWindow::CreateTopLevelWindow(delegate);
+}
+
+void OpenBrowserWindow(const std::string& url) {
+  CEF_REQUIRE_UI_THREAD();
+  WindowInfo info;
+  info.id = HostRegistry::Instance().ReserveWindowId();
+  info.app_mode = false;
+  info.app_id = "bitcubo-web-browser";
+  info.url = url;
+  HostRegistry::Instance().AddWindow(info);
+  OpenHostWindow(info.id, false, info.app_id, url);
 }
 
 void FocusHostWindow(int window_id) {

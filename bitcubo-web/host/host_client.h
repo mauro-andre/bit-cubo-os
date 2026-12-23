@@ -1,6 +1,7 @@
 #ifndef BITCUBO_WEB_HOST_CLIENT_H_
 #define BITCUBO_WEB_HOST_CLIENT_H_
 
+#include <deque>
 #include <string>
 
 #include "include/cef_client.h"
@@ -8,6 +9,8 @@
 namespace bitcubo {
 
 class HostClient : public CefClient,
+                   public CefCommandHandler,
+                   public CefContextMenuHandler,
                    public CefDisplayHandler,
                    public CefLifeSpanHandler,
                    public CefLoadHandler {
@@ -15,6 +18,10 @@ class HostClient : public CefClient,
   HostClient(int window_id, bool app_mode, std::string app_id);
   ~HostClient() override;
 
+  CefRefPtr<CefCommandHandler> GetCommandHandler() override { return this; }
+  CefRefPtr<CefContextMenuHandler> GetContextMenuHandler() override {
+    return this;
+  }
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
@@ -29,17 +36,52 @@ class HostClient : public CefClient,
   bool DoClose(CefRefPtr<CefBrowser> browser) override;
   void OnBeforeClose(CefRefPtr<CefBrowser> browser) override;
 
+  bool OnBeforePopup(
+      CefRefPtr<CefBrowser> browser,
+      CefRefPtr<CefFrame> frame,
+      int popup_id,
+      const CefString& target_url,
+      const CefString& target_frame_name,
+      CefLifeSpanHandler::WindowOpenDisposition target_disposition,
+      bool user_gesture,
+      const CefPopupFeatures& popup_features,
+      CefWindowInfo& window_info,
+      CefRefPtr<CefClient>& client,
+      CefBrowserSettings& settings,
+      CefRefPtr<CefDictionaryValue>& extra_info,
+      bool* no_javascript_access) override;
+
+  bool ConsumePopupToolbar();
+
   void OnLoadError(CefRefPtr<CefBrowser> browser,
                    CefRefPtr<CefFrame> frame,
                    ErrorCode errorCode,
                    const CefString& errorText,
                    const CefString& failedUrl) override;
 
+  bool OnChromeCommand(CefRefPtr<CefBrowser> browser,
+                       int command_id,
+                       cef_window_open_disposition_t disposition) override;
+  bool IsChromeAppMenuItemVisible(CefRefPtr<CefBrowser> browser,
+                                  int command_id) override;
+
+  void OnBeforeContextMenu(CefRefPtr<CefBrowser> browser,
+                           CefRefPtr<CefFrame> frame,
+                           CefRefPtr<CefContextMenuParams> params,
+                           CefRefPtr<CefMenuModel> model) override;
+
+  bool OnContextMenuCommand(CefRefPtr<CefBrowser> browser,
+                            CefRefPtr<CefFrame> frame,
+                            CefRefPtr<CefContextMenuParams> params,
+                            int command_id,
+                            CefContextMenuHandler::EventFlags event_flags) override;
+
  private:
   const int window_id_;
   const bool app_mode_;
   const std::string app_id_;
   bool is_closing_ = false;
+  std::deque<bool> popup_toolbar_queue_;
 
   IMPLEMENT_REFCOUNTING(HostClient);
 };
