@@ -3,6 +3,8 @@ set(BITCUBO_WEB_HOST_SRCS
   host_app.h
   host_client.cc
   host_client.h
+  host_dialog.cc
+  host_dialog.h
   host_ipc.cc
   host_ipc.h
   host_main.cc
@@ -24,7 +26,11 @@ add_executable(${CEF_TARGET} ${BITCUBO_WEB_HOST_SRCS})
 SET_EXECUTABLE_TARGET_PROPERTIES(${CEF_TARGET})
 set_target_properties(${CEF_TARGET} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 add_dependencies(${CEF_TARGET} libcef_dll_wrapper)
-target_link_libraries(${CEF_TARGET} libcef_lib libcef_dll_wrapper ${CEF_STANDARD_LIBS})
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GTK3 REQUIRED gtk+-3.0)
+target_include_directories(${CEF_TARGET} PRIVATE ${GTK3_INCLUDE_DIRS})
+target_compile_options(${CEF_TARGET} PRIVATE ${GTK3_CFLAGS_OTHER})
+target_link_libraries(${CEF_TARGET} libcef_lib libcef_dll_wrapper ${CEF_STANDARD_LIBS} ${GTK3_LIBRARIES})
 set_target_properties(${CEF_TARGET} PROPERTIES INSTALL_RPATH "$ORIGIN")
 set_target_properties(${CEF_TARGET} PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE)
 set_target_properties(${CEF_TARGET} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CEF_TARGET_OUT_DIR})

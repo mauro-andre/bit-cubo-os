@@ -138,6 +138,9 @@ recent-windows {
     }
 }
 
+// Regras do Bit Cubo Web (popups flutuando).
+include optional=true "bitcubo-web.kdl"
+
 // Fragmentos gerenciados pelo DMS.
 include optional=true "dms/colors.kdl"
 include optional=true "dms/layout.kdl"

@@ -1,7 +1,7 @@
 [Default Applications]
-x-scheme-handler/http=chromium-browser.desktop
-x-scheme-handler/https=chromium-browser.desktop
-text/html=chromium-browser.desktop
-application/xhtml+xml=chromium-browser.desktop
-x-scheme-handler/about=chromium-browser.desktop
-x-scheme-handler/unknown=chromium-browser.desktop
+x-scheme-handler/http=bitcubo-web.desktop
+x-scheme-handler/https=bitcubo-web.desktop
+text/html=bitcubo-web.desktop
+application/xhtml+xml=bitcubo-web.desktop
+x-scheme-handler/about=bitcubo-web.desktop
+x-scheme-handler/unknown=bitcubo-web.desktop

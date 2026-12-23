@@ -19,6 +19,13 @@ if [ ! -e "$niri_cfg" ]; then
   mkdir -p "$cfg/niri"
   cp -a "$share/niri/." "$cfg/niri/"
 fi
+# Regras do Bit Cubo Web em configs niri existentes (aditivo, não sobrescreve).
+if [ ! -e "$cfg/niri/bitcubo-web.kdl" ]; then
+  cp "$share/niri/bitcubo-web.kdl" "$cfg/niri/bitcubo-web.kdl"
+fi
+if ! grep -qs 'bitcubo-web\.kdl' "$niri_cfg"; then
+  printf '\n// Bit Cubo Web — popups/OAuth flutuando.\ninclude optional=true "bitcubo-web.kdl"\n' >> "$niri_cfg"
+fi
 
 # DMS: drop-in da marca em config.d (precedência sobre settings.json; a UI do DMS
 # passa a editar esse arquivo quando o usuário muda os ajustes).
@@ -53,6 +60,15 @@ jq 'del(.bitcuboWindows)' "$ps" > "$tmp" && mv "$tmp" "$ps"
 mime="$cfg/mimeapps.list"
 if [ -f "$mime" ] && grep -qE 'org\.chromium\.Chromium\.desktop|fedora-chromium-browser\.desktop' "$mime"; then
   sed -i -E 's/org\.chromium\.Chromium\.desktop/chromium-browser.desktop/g; s/fedora-chromium-browser\.desktop/chromium-browser.desktop/g' "$mime"
+fi
+# Migração única do navegador padrão herdado do Chromium para o Bit Cubo Web.
+web_marker="$state/bit-cubo-web-default"
+if [ ! -e "$web_marker" ]; then
+  mkdir -p "$state"
+  if [ -f "$mime" ]; then
+    sed -i -E '/^(x-scheme-handler\/(http|https|about|unknown)|text\/html|application\/xhtml\+xml)=/ s/(^|=)chromium-browser\.desktop/\1bitcubo-web.desktop/g' "$mime"
+  fi
+  : > "$web_marker"
 fi
 
 # Estado da sessão DMS (wallpaper por modo, terminal): só cria se ausente.

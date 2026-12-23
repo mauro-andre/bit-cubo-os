@@ -1,0 +1,11 @@
+// Bit Cubo Web — popups/OAuth flutuando no niri.
+window-rule {
+    match app-id=r#"^bitcubo-web-browser-popup$"#
+    open-floating true
+}
+
+// Diálogos nativos do host (upload/save de arquivos) flutuando.
+window-rule {
+    match app-id=r#"^bitcubo-web-host$"#
+    open-floating true
+}

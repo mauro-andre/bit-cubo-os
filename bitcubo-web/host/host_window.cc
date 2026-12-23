@@ -24,8 +24,11 @@ std::map<int, CefRefPtr<CefWindow>>& UiWindows() {
 
 class HostPopupWindowDelegate : public CefWindowDelegate {
  public:
-  explicit HostPopupWindowDelegate(CefRefPtr<CefBrowserView> browser_view)
-      : browser_view_(browser_view) {}
+  HostPopupWindowDelegate(CefRefPtr<CefBrowserView> browser_view,
+                          bool is_floating_popup)
+      : browser_view_(browser_view),
+        app_id_(is_floating_popup ? "bitcubo-web-browser-popup"
+                                  : "bitcubo-web-browser") {}
 
   void OnWindowCreated(CefRefPtr<CefWindow> window) override {
     CEF_REQUIRE_UI_THREAD();
@@ -67,7 +70,7 @@ class HostPopupWindowDelegate : public CefWindowDelegate {
   bool GetLinuxWindowProperties(
       CefRefPtr<CefWindow> window,
       CefLinuxWindowProperties& properties) override {
-    const CefString id("bitcubo-web-browser");
+    const CefString id(app_id_);
     CefString(&properties.wayland_app_id) = id;
     CefString(&properties.wm_class_class) = id;
     CefString(&properties.wm_class_name) = id;
@@ -78,6 +81,7 @@ class HostPopupWindowDelegate : public CefWindowDelegate {
 
  private:
   CefRefPtr<CefBrowserView> browser_view_;
+  const std::string app_id_;
   CefRefPtr<CefWindow> window_;
 
   IMPLEMENT_REFCOUNTING(HostPopupWindowDelegate);
@@ -141,8 +145,8 @@ class HostPopupBrowserViewDelegate : public CefBrowserViewDelegate {
     if (is_devtools) {
       return false;
     }
-    CefWindow::CreateTopLevelWindow(
-        new HostPopupWindowDelegate(popup_browser_view));
+    CefWindow::CreateTopLevelWindow(new HostPopupWindowDelegate(
+        popup_browser_view, /*is_floating_popup=*/!with_toolbar_));
     return true;
   }
 
@@ -260,6 +264,7 @@ class HostWindowDelegate : public CefWindowDelegate,
       return nullptr;
     }
     const bool with_toolbar = client_ && client_->ConsumePopupToolbar();
+    pending_popup_with_toolbar_ = with_toolbar;
     return new HostPopupBrowserViewDelegate(with_toolbar);
   }
 
@@ -269,8 +274,10 @@ class HostWindowDelegate : public CefWindowDelegate,
     if (is_devtools) {
       return false;
     }
-    CefWindow::CreateTopLevelWindow(
-        new HostPopupWindowDelegate(popup_browser_view));
+    const bool with_toolbar = pending_popup_with_toolbar_;
+    pending_popup_with_toolbar_ = false;
+    CefWindow::CreateTopLevelWindow(new HostPopupWindowDelegate(
+        popup_browser_view, /*is_floating_popup=*/!with_toolbar));
     return true;
   }
 
@@ -282,6 +289,7 @@ class HostWindowDelegate : public CefWindowDelegate,
   CefRefPtr<CefBrowserView> browser_view_;
   CefRefPtr<CefWindow> window_;
   bool toolbar_added_ = false;
+  bool pending_popup_with_toolbar_ = false;
 
   IMPLEMENT_REFCOUNTING(HostWindowDelegate);
 };

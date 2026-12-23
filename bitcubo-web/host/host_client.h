@@ -12,6 +12,7 @@ namespace bitcubo {
 class HostClient : public CefClient,
                    public CefCommandHandler,
                    public CefContextMenuHandler,
+                   public CefDialogHandler,
                    public CefDisplayHandler,
                    public CefLifeSpanHandler,
                    public CefLoadHandler,
@@ -24,10 +25,21 @@ class HostClient : public CefClient,
   CefRefPtr<CefContextMenuHandler> GetContextMenuHandler() override {
     return this;
   }
+  CefRefPtr<CefDialogHandler> GetDialogHandler() override { return this; }
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
   CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
   CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
+
+  bool OnFileDialog(
+      CefRefPtr<CefBrowser> browser,
+      CefDialogHandler::FileDialogMode mode,
+      const CefString& title,
+      const CefString& default_file_path,
+      const std::vector<CefString>& accept_filters,
+      const std::vector<CefString>& accept_extensions,
+      const std::vector<CefString>& accept_descriptions,
+      CefRefPtr<CefFileDialogCallback> callback) override;
 
   bool OnOpenURLFromTab(
       CefRefPtr<CefBrowser> browser,

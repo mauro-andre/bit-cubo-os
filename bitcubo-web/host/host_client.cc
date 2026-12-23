@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "host_dialog.h"
 #include "host_registry.h"
 #include "host_window.h"
 #include "include/base/cef_logging.h"
@@ -170,6 +171,21 @@ void HostClient::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   if (remaining <= 0) {
     CefQuitMessageLoop();
   }
+}
+
+bool HostClient::OnFileDialog(
+    CefRefPtr<CefBrowser> browser,
+    CefDialogHandler::FileDialogMode mode,
+    const CefString& title,
+    const CefString& default_file_path,
+    const std::vector<CefString>& accept_filters,
+    const std::vector<CefString>& accept_extensions,
+    const std::vector<CefString>& accept_descriptions,
+    CefRefPtr<CefFileDialogCallback> callback) {
+  CEF_REQUIRE_UI_THREAD();
+  return ShowHostFileDialog(browser, mode, title, default_file_path,
+                            accept_filters, accept_extensions,
+                            accept_descriptions, callback);
 }
 
 bool HostClient::OnOpenURLFromTab(
