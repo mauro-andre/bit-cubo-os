@@ -44,6 +44,7 @@ class HostRegistry {
 
 std::string PercentEncode(const std::string& input);
 std::string PercentDecode(const std::string& input);
+std::string UrlOrigin(const std::string& url);
 
 std::string DefaultSocketPath();
 std::string DefaultProfilePath();

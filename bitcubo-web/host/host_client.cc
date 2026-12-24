@@ -106,10 +106,12 @@ HostClient::HostClient(int window_id,
                        bool app_mode,
                        std::string app_id,
                        bool toolbar_enabled,
-                       bool floating_popup)
+                       bool floating_popup,
+                       std::string app_origin)
     : window_id_(window_id),
       app_mode_(app_mode),
       app_id_(std::move(app_id)),
+      app_origin_(std::move(app_origin)),
       toolbar_enabled_(toolbar_enabled),
       floating_popup_(floating_popup) {}
 
@@ -196,6 +198,23 @@ bool HostClient::OnFileDialog(
                             accept_descriptions, callback);
 }
 
+void HostClient::OpenWindowForTarget(const std::string& url) {
+  if (!app_mode_) {
+    OpenBrowserWindow(url);
+    return;
+  }
+  const std::string target_origin = UrlOrigin(url);
+  if (!target_origin.empty() && !app_origin_.empty() &&
+      target_origin != app_origin_) {
+    // A web app opened a link to another site: keep app mode without a
+    // toolbar, but give the new window its own site identity so the shell
+    // shows that site's favicon and title instead of the parent app's.
+    OpenSiteAppWindow(url);
+  } else {
+    OpenAppWindow(app_id_, url);
+  }
+}
+
 bool HostClient::OnOpenURLFromTab(
     CefRefPtr<CefBrowser> browser,
     CefRefPtr<CefFrame> frame,
@@ -222,11 +241,7 @@ bool HostClient::OnOpenURLFromTab(
     case CEF_WOD_SWITCH_TO_TAB:
     case CEF_WOD_NEW_PICTURE_IN_PICTURE:
     case CEF_WOD_NEW_SPLIT_VIEW:
-      if (app_mode_) {
-        OpenAppWindow(app_id_, url);
-      } else {
-        OpenBrowserWindow(url);
-      }
+      OpenWindowForTarget(url);
       return true;
     default:
       return false;
@@ -255,6 +270,7 @@ bool HostClient::OnBeforePopup(
   const bool floating_popup = script_popup;
   const bool with_toolbar = !app_mode_ && !script_popup;
 
+  const std::string target_origin = UrlOrigin(url);
   WindowInfo info;
   info.id = HostRegistry::Instance().ReserveWindowId();
   info.url = url;
@@ -264,7 +280,13 @@ bool HostClient::OnBeforePopup(
         "bitcubo-web-browser-popup-" + std::to_string(info.id);
   } else if (app_mode_) {
     info.app_mode = true;
-    info.app_id = app_id_;
+    if (!target_origin.empty() && !app_origin_.empty() &&
+        target_origin != app_origin_) {
+      info.app_id =
+          "bitcubo-web-app-site-" + std::to_string(info.id);
+    } else {
+      info.app_id = app_id_;
+    }
   } else {
     info.app_mode = false;
     info.app_id = "bitcubo-web-browser-" + std::to_string(info.id);
@@ -272,8 +294,10 @@ bool HostClient::OnBeforePopup(
   HostRegistry::Instance().AddWindow(info);
   pending_popup_windows_[popup_id] = info.id;
 
+  const std::string window_origin =
+      target_origin.empty() ? app_origin_ : target_origin;
   client = new HostClient(info.id, info.app_mode, info.app_id,
-                          with_toolbar, floating_popup);
+                          with_toolbar, floating_popup, window_origin);
   return false;
 }
 
@@ -404,11 +428,7 @@ bool HostClient::OnContextMenuCommand(
       command_id == ChromeCommand("IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW")) {
     const std::string url = params->GetLinkUrl().ToString();
     if (!url.empty()) {
-      if (app_mode_) {
-        OpenAppWindow(app_id_, url);
-      } else {
-        OpenBrowserWindow(url);
-      }
+      OpenWindowForTarget(url);
       return true;
     }
     return false;
@@ -420,11 +440,7 @@ bool HostClient::OnContextMenuCommand(
       command_id == ChromeCommand("IDC_CONTENT_CONTEXT_OPENAVNEWTAB")) {
     const std::string url = params->GetSourceUrl().ToString();
     if (!url.empty()) {
-      if (app_mode_) {
-        OpenAppWindow(app_id_, url);
-      } else {
-        OpenBrowserWindow(url);
-      }
+      OpenWindowForTarget(url);
       return true;
     }
     return false;

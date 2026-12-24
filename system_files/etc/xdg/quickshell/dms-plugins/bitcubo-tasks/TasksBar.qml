@@ -1,11 +1,12 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.Common
 import qs.Services
-import qs.Widgets
 import qs.DCommon.Widgets
+import qs.Widgets
 import qs.Modules.Plugins
 
 // bitcuboTasks — barra de tarefas do Bit Cubo OS:
@@ -26,6 +27,19 @@ PluginComponent {
     property var webWindows: ({})
     property int webRevision: 0
 
+    // Hover preview: compact card with app identity and quick actions. Live
+    // toplevel capture is unavailable on niri 26.04 in Quickshell.
+    property Item hoveredCell: null
+    property Item previewCell: null
+    property Item previewSuppressedCell: null
+    property var previewInfo: null
+    property point previewAnchorPoint: Qt.point(0, 0)
+    property bool previewActive: false
+    property bool previewRendered: false
+    property bool previewReveal: false
+    property bool previewCardHovered: false
+
+    readonly property real previewCardWidth: 336
     readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
 
     function tr(term) {
@@ -103,6 +117,62 @@ PluginComponent {
         onTriggered: {
             if (!webWindowsProcess.running)
                 webWindowsProcess.running = true;
+        }
+    }
+
+    Connections {
+        target: NiriService
+        function onWindowsChanged() {
+            if (root.previewInfo && root.previewInfo.kind === "window" && !root.previewWindowRef)
+                root.closePreview();
+        }
+    }
+
+    Timer {
+        id: previewShowTimer
+        interval: Math.max(120, Math.round(Theme.tooltipDelay * 0.8))
+        repeat: false
+        onTriggered: {
+            if (!root.hoveredCell || root.dragging)
+                return;
+            if (root.previewSuppressedCell === root.hoveredCell)
+                return;
+            root.showPreviewNow(root.hoveredCell);
+        }
+    }
+
+    Timer {
+        id: previewHideTimer
+        interval: 280
+        repeat: false
+        onTriggered: {
+            if (root.hoveredCell || root.previewCardHovered)
+                return;
+            root.closePreview();
+        }
+    }
+
+    Timer {
+        id: previewRevealTimer
+        interval: 16
+        repeat: false
+        onTriggered: {
+            if (root.previewActive)
+                root.previewReveal = true;
+        }
+    }
+
+    Timer {
+        id: previewCloseTimer
+        interval: (Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects) + 20
+        repeat: false
+        onTriggered: {
+            if (root.previewActive)
+                return;
+            root.previewRendered = false;
+            root.previewInfo = null;
+            root.previewCell = null;
+            root.previewCardHovered = false;
         }
     }
 
@@ -262,6 +332,46 @@ PluginComponent {
             || id.indexOf("bitcubo-web-browser-popup") === 0;
     }
 
+    function isWebSiteAppId(appId) {
+        return String(appId || "").indexOf("bitcubo-web-app-site-") === 0;
+    }
+
+    function isWebWindowAppId(appId) {
+        return root.isWebBrowserAppId(appId) || root.isWebSiteAppId(appId);
+    }
+
+    function isInstallableWebAppId(appId) {
+        return root.isWebBrowserAppId(appId) || root.isWebSiteAppId(appId);
+    }
+
+    function primaryNameFor(appId, title) {
+        var id = String(appId || "");
+        var webWin = root.webWindows[id];
+        if (root.isWebWindowAppId(id) || webWin) {
+            var t = String(title || (webWin && webWin.title) || "").trim();
+            if (t.length > 0)
+                return t;
+            var fallbackWeb = root.appDisplayName(id, "");
+            return fallbackWeb && fallbackWeb !== "?" ? fallbackWeb : (id || "?");
+        }
+        var name = root.appDisplayName(id, title || "");
+        if (!name || name === "?" || name === id) {
+            if (name && name.toLowerCase() === id.toLowerCase() && /^[a-z0-9_-]+$/.test(name))
+                name = name.charAt(0).toUpperCase() + name.slice(1);
+            else
+                name = String(title || "").trim() || id || "?";
+        }
+        return name;
+    }
+
+    function secondaryNameFor(appId, title) {
+        var primary = root.primaryNameFor(appId, title);
+        var winTitle = String(title || "").trim();
+        if (winTitle.length > 0 && winTitle !== primary)
+            return winTitle;
+        return "";
+    }
+
     function appIconSource(appId, title) {
         root.webRevision;
         var webWindow = root.webWindows[String(appId || "")];
@@ -270,7 +380,7 @@ PluginComponent {
             if (faviconPath.length > 0)
                 return faviconPath.startsWith("file://") ? faviconPath : ("file://" + faviconPath);
         }
-        if (root.isWebBrowserAppId(appId)) {
+        if (root.isWebWindowAppId(appId)) {
             var brandEntry = DesktopEntries.heuristicLookup("bitcubo-web");
             var brandIcon = Paths.getAppIcon("bitcubo-web", brandEntry);
             if (brandIcon)
@@ -344,6 +454,32 @@ PluginComponent {
         return out.logical;
     }
 
+    function barEdge() {
+        return String((root.axis && root.axis.edge)
+            || (root.surfaceContext && root.surfaceContext.axis && root.surfaceContext.axis.edge)
+            || "top");
+    }
+
+    function workAreaForWindow(win) {
+        var logical = root.outputLogicalForWindow(win);
+        if (!logical)
+            return null;
+        var w = Number(logical.width);
+        var h = Number(logical.height);
+        var edge = root.barEdge();
+        var thickness = Number((root.surfaceContext && root.surfaceContext.thickness) || root.barThickness || 0);
+        if (thickness > 0) {
+            if (edge === "top" || edge === "bottom")
+                h = Math.max(0, h - thickness);
+            else
+                w = Math.max(0, w - thickness);
+        }
+        return {
+            "width": w,
+            "height": h
+        };
+    }
+
     function windowState(win) {
         var st = {
             "floating": !!(win && win.is_floating),
@@ -361,9 +497,19 @@ PluginComponent {
         var ow = Number(logical.width);
         var oh = Number(logical.height);
         if (ow > 0 && oh > 0) {
+            var area = root.workAreaForWindow(win);
+            var aw = area ? Number(area.width) : ow;
+            var ah = area ? Number(area.height) : oh;
             st.fullscreen = tw >= ow - 0.75 && th >= oh - 0.75;
-            st.edgeMax = !st.fullscreen && Math.abs(tw - ow) <= 0.75 && th > oh * 0.5 && th < oh - 1.0;
-            st.columnMax = !st.fullscreen && !st.edgeMax && tw >= ow * 0.92;
+            // niri 26.04 does not expose maximize flags in its JSON IPC. A
+            // window maximized to edges fills the work area: full width and
+            // full work-area height (no vertical gaps). A maximized column
+            // keeps the gaps, and fullscreen covers the whole output.
+            st.edgeMax = !st.fullscreen
+                && tw >= aw - 2.5
+                && Math.abs(th - ah) <= 4.5
+                && th < oh - 0.75;
+            st.columnMax = !st.fullscreen && !st.edgeMax && tw >= aw * 0.92;
         }
         return st;
     }
@@ -454,6 +600,315 @@ PluginComponent {
         root.niriActionDirect(["screenshot-window", "--id", String(windowId)]);
     }
 
+    function buildPreviewInfo(cell) {
+        if (!cell || !cell.cellData)
+            return null;
+        var d = cell.cellData;
+        if (cell.cellKind === "pin") {
+            var pinAppId = String(d.appId || "");
+            var pinWindow = root.findAppWindow(pinAppId);
+            if (pinWindow) {
+                return {
+                    "kind": "window",
+                    "appId": String(pinWindow.app_id || pinAppId),
+                    "windowId": pinWindow.id,
+                    "count": 0,
+                    "isPin": true,
+                    "pinAppId": pinAppId
+                };
+            }
+            return {
+                "kind": "pin",
+                "appId": pinAppId,
+                "windowId": null,
+                "count": 0,
+                "isPin": true,
+                "pinAppId": pinAppId
+            };
+        }
+        var active = root.activeWindowForItem(d);
+        if (!active)
+            return null;
+        return {
+            "kind": "window",
+            "appId": String(active.app_id || d.appId || ""),
+            "windowId": active.id,
+            "count": d.count || 1,
+            "isPin": false,
+            "pinAppId": ""
+        };
+    }
+
+    function capturePreviewAnchor(cell) {
+        if (!cell)
+            return;
+        var p = null;
+        if (root.surfaceContext && typeof root.surfaceContext.screenPoint === "function")
+            p = root.surfaceContext.screenPoint(cell, cell.width / 2, cell.height / 2);
+        if (!p) {
+            var local = cell.mapToItem(null, cell.width / 2, cell.height / 2);
+            p = Qt.point((root.parentScreen?.x ?? 0) + local.x, (root.parentScreen?.y ?? 0) + local.y);
+        }
+        root.previewAnchorPoint = Qt.point(Number(p.x), Number(p.y));
+    }
+
+    function cancelHidePreview() {
+        previewHideTimer.stop();
+    }
+
+    function scheduleHidePreview(delay) {
+        if (!root.previewRendered && !root.previewActive)
+            return;
+        previewHideTimer.interval = delay;
+        previewHideTimer.restart();
+    }
+
+    function showPreviewNow(cell) {
+        if (!cell || !cell.cellData)
+            return;
+        var info = root.buildPreviewInfo(cell);
+        if (!info) {
+            root.closePreview();
+            return;
+        }
+        root.capturePreviewAnchor(cell);
+        root.previewCell = cell;
+        root.previewInfo = info;
+        root.previewActive = true;
+        previewCloseTimer.stop();
+        previewHideTimer.stop();
+        previewRevealTimer.stop();
+        const wasRendered = root.previewRendered;
+        root.previewRendered = true;
+        if (wasRendered) {
+            root.previewReveal = true;
+        } else {
+            root.previewReveal = false;
+            previewRevealTimer.restart();
+        }
+    }
+
+    function closePreview() {
+        root.previewActive = false;
+        root.previewReveal = false;
+        previewShowTimer.stop();
+        if (!root.previewRendered) {
+            root.previewInfo = null;
+            root.previewCell = null;
+            root.previewCardHovered = false;
+            previewCloseTimer.stop();
+            return;
+        }
+        previewCloseTimer.restart();
+    }
+
+    function dismissPreviewImmediate() {
+        previewShowTimer.stop();
+        previewHideTimer.stop();
+        previewRevealTimer.stop();
+        previewCloseTimer.stop();
+        root.previewActive = false;
+        root.previewReveal = false;
+        root.previewRendered = false;
+        root.previewInfo = null;
+        root.previewCell = null;
+        root.previewCardHovered = false;
+    }
+
+    function suppressPreviewForCell(cell) {
+        if (cell)
+            root.previewSuppressedCell = cell;
+        previewShowTimer.stop();
+        root.cancelHidePreview();
+        if (root.previewActive || root.previewRendered)
+            root.closePreview();
+    }
+
+    function handleCellEntered(cell) {
+        if (!cell || root.dragging)
+            return;
+        if (root.previewSuppressedCell === cell)
+            return;
+        root.cancelHidePreview();
+        root.hoveredCell = cell;
+        if (root.previewRendered && root.previewActive) {
+            if (root.previewCell !== cell)
+                root.showPreviewNow(cell);
+            return;
+        }
+        if (root.previewRendered && root.previewCell === cell && !root.previewActive) {
+            root.previewActive = true;
+            root.previewReveal = true;
+            previewCloseTimer.stop();
+            previewRevealTimer.stop();
+            return;
+        }
+        root.previewCell = cell;
+        root.capturePreviewAnchor(cell);
+        previewShowTimer.restart();
+    }
+
+    function handleCellExited(cell) {
+        if (!cell)
+            return;
+        if (root.previewSuppressedCell === cell)
+            root.previewSuppressedCell = null;
+        if (root.hoveredCell === cell)
+            root.hoveredCell = null;
+        previewShowTimer.stop();
+        if (root.hoveredCell)
+            return;
+        if (!root.previewRendered && !root.previewActive) {
+            root.previewCell = null;
+            return;
+        }
+        if (!root.previewCardHovered)
+            root.scheduleHidePreview(280);
+    }
+
+    function previewCardHoverChanged(hovered) {
+        root.previewCardHovered = hovered;
+        if (hovered) {
+            root.cancelHidePreview();
+            if (root.previewRendered && !root.previewActive && root.previewInfo && root.previewCell) {
+                root.previewActive = true;
+                root.previewReveal = true;
+                previewCloseTimer.stop();
+                previewRevealTimer.stop();
+            }
+            return;
+        }
+        if (!root.hoveredCell && root.previewActive)
+            root.scheduleHidePreview(200);
+    }
+
+    function previewActivate() {
+        var info = root.previewInfo;
+        var win = root.previewWindowRef;
+        if (info && info.kind === "window" && win)
+            root.focusWindowId(win.id);
+        else if (info && info.pinAppId)
+            root.activatePinned(info.pinAppId);
+        root.closePreview();
+    }
+
+    function previewToggleMaximize() {
+        var win = root.previewWindowRef;
+        if (!win)
+            return;
+        root.niriActionOnWindow(win.id, "maximize-window-to-edges");
+        root.closePreview();
+    }
+
+    function previewCloseWindow() {
+        var win = root.previewWindowRef;
+        if (!win)
+            return;
+        root.closePreview();
+        root.niriActionDirect(["close-window", "--id", String(win.id)]);
+    }
+
+    function previewOpenMenu() {
+        var cell = root.previewCell;
+        if (!cell || !cell.cellData)
+            return;
+        root.openCellMenu(cell, cell.cellData, cell.cellKind);
+    }
+
+    readonly property var previewWindowRef: {
+        var info = root.previewInfo;
+        if (!info || info.windowId === null || info.windowId === undefined)
+            return null;
+        var wins = (typeof NiriService !== "undefined" && NiriService && NiriService.windows) ? NiriService.windows : [];
+        for (var i = 0; i < wins.length; i++) {
+            if (String(wins[i].id) === String(info.windowId))
+                return wins[i];
+        }
+        return null;
+    }
+
+    readonly property string previewTitle: {
+        var info = root.previewInfo;
+        if (!info)
+            return "";
+        if (info.kind === "window") {
+            var w = root.previewWindowRef;
+            return root.primaryNameFor(info.appId || "", w ? (w.title || "") : "");
+        }
+        return root.primaryNameFor(info.appId || "", "");
+    }
+
+    readonly property string previewSubtitle: {
+        var info = root.previewInfo;
+        if (!info)
+            return "";
+        if (info.kind === "window") {
+            var w = root.previewWindowRef;
+            return root.secondaryNameFor(info.appId || "", w ? (w.title || "") : "");
+        }
+        return "";
+    }
+
+    readonly property string previewIconSource: {
+        root.webRevision;
+        root.desktopRevision;
+        var info = root.previewInfo;
+        if (!info)
+            return "";
+        var w = root.previewWindowRef;
+        return root.appIconSource(info.appId || "", w ? (w.title || "") : "");
+    }
+
+    readonly property bool previewIsWindow: !!(root.previewInfo && root.previewInfo.kind === "window")
+    readonly property bool previewIsPinOnly: !!(root.previewInfo && root.previewInfo.kind === "pin")
+    readonly property bool previewMaximized: {
+        var w = root.previewWindowRef;
+        return w ? root.windowState(w).edgeMax : false;
+    }
+
+    readonly property var previewScreen: root.parentScreen ? root.parentScreen : (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
+    readonly property real previewPadding: Theme.spacingM
+    readonly property real previewContentWidth: root.previewCardWidth - root.previewPadding * 2
+    readonly property real previewInfoHeight: 46
+    readonly property real previewActionHeight: 34
+    readonly property real previewCardHeight: root.previewPadding * 2 + root.previewInfoHeight + Theme.spacingM + root.previewActionHeight
+    readonly property real previewEdgeReserve: {
+        var thickness = Number((root.surfaceContext && root.surfaceContext.thickness) || root.barThickness || 0);
+        return thickness > 0 ? thickness : 36;
+    }
+    readonly property real previewGap: Theme.spacingS + 2
+    readonly property real previewMargin: Theme.spacingM
+    readonly property real previewCardX: {
+        var screen = root.previewScreen;
+        if (!screen)
+            return 0;
+        var edge = root.barEdge();
+        var p = root.previewAnchorPoint;
+        var w = root.previewCardWidth;
+        var margin = root.previewMargin;
+        var gap = root.previewEdgeReserve / 2 + root.previewGap;
+        if (edge === "left")
+            return Math.max(margin, Math.min(screen.width - w - margin, p.x + gap));
+        if (edge === "right")
+            return Math.max(margin, Math.min(screen.width - w - margin, p.x - gap - w));
+        return Math.max(margin, Math.min(screen.width - w - margin, p.x - w / 2));
+    }
+    readonly property real previewCardY: {
+        var screen = root.previewScreen;
+        if (!screen)
+            return 0;
+        var edge = root.barEdge();
+        var p = root.previewAnchorPoint;
+        var h = root.previewCardHeight;
+        var margin = root.previewMargin;
+        var gap = root.previewEdgeReserve / 2 + root.previewGap;
+        if (edge === "bottom")
+            return Math.max(margin, Math.min(screen.height - h - margin, p.y - gap - h));
+        if (edge === "left" || edge === "right")
+            return Math.max(margin, Math.min(screen.height - h - margin, p.y - h / 2));
+        return Math.max(margin, Math.min(screen.height - h - margin, p.y + gap));
+    }
+
     function findAppWindow(appId) {
         var target = Paths.moddedAppId(appId || "");
         var wins = NiriService.windows || [];
@@ -521,6 +976,9 @@ PluginComponent {
     function openCellMenu(cellItem, data, kind) {
         if (!cellItem || !data)
             return;
+        if (root.hoveredCell === cellItem)
+            root.previewSuppressedCell = cellItem;
+        root.dismissPreviewImmediate();
         var p = cellItem.mapToItem(null, cellItem.width / 2, cellItem.height);
         cellMenu.targetData = data;
         cellMenu.targetKind = kind;
@@ -717,38 +1175,6 @@ PluginComponent {
             return root.appIconSource(cellData ? cellData.appId : "", cellData ? cellData.title : "");
         }
 
-        readonly property string tooltipText: {
-            var d = cellData;
-            if (!d)
-                return "";
-            var appId = String(d.appId || "");
-            var name = "";
-            if (cell.isPin) {
-                name = root.appDisplayName(appId, "");
-            } else if (root.isWebBrowserAppId(appId)) {
-                name = d.title || root.appDisplayName(appId, "");
-            } else {
-                name = root.appDisplayName(appId, d.title || "");
-                if (!name || name === "?" || name === appId)
-                    name = d.title || appId;
-            }
-            if (d.count > 1)
-                name += " (" + d.count + ")";
-            return name;
-        }
-
-        DTooltipV2 {
-            id: tooltip
-            delay: 450
-        }
-
-        Timer {
-            id: tooltipTimer
-            interval: 450
-            repeat: false
-            onTriggered: tooltip.show(cell.tooltipText, cell, 0, 0, "bottom")
-        }
-
         Rectangle {
             id: pill
             anchors.centerIn: parent
@@ -759,7 +1185,9 @@ PluginComponent {
 
             Behavior on color {
                 ColorAnimation {
-                    duration: 100
+                    duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
                 }
             }
         }
@@ -781,7 +1209,7 @@ PluginComponent {
             anchors.centerIn: parent
             visible: !iconImg.visible
             text: {
-                var name = root.appDisplayName(cellData ? cellData.appId : "", cellData ? cellData.title : "");
+                var name = root.primaryNameFor(cellData ? cellData.appId : "", cellData ? cellData.title : "");
                 return name.charAt(0).toUpperCase();
             }
             font.pixelSize: 11
@@ -844,11 +1272,8 @@ PluginComponent {
             cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
             property bool pressActive: false
 
-            onEntered: tooltipTimer.restart()
-            onExited: {
-                tooltipTimer.stop();
-                tooltip.hide();
-            }
+            onEntered: root.handleCellEntered(cell)
+            onExited: root.handleCellExited(cell)
 
             function rowX(mouse) {
                 var p = cell.mapToItem(root.barRowItem, mouse.x, mouse.y);
@@ -857,6 +1282,7 @@ PluginComponent {
 
             onPressed: mouse => {
                 if (mouse.button === Qt.LeftButton) {
+                    root.suppressPreviewForCell(cell);
                     pressActive = true;
                     root.beginPress(cell.cellKind, cell.cellIndex, rowX(mouse));
                 }
@@ -888,10 +1314,13 @@ PluginComponent {
             }
 
             onClicked: mouse => {
-                if (mouse.button === Qt.MiddleButton)
+                if (mouse.button === Qt.MiddleButton) {
+                    root.suppressPreviewForCell(cell);
                     cell.middleClicked();
-                else if (mouse.button === Qt.RightButton)
+                } else if (mouse.button === Qt.RightButton) {
+                    root.suppressPreviewForCell(cell);
                     cell.rightClicked(cell);
+                }
             }
         }
     }
@@ -950,7 +1379,7 @@ PluginComponent {
                 var pinned = root.isPinnedApp(d.appId || "");
                 var webWindowAppId = String(activeWin.app_id || d.appId || "");
 
-                if (root.isWebBrowserAppId(webWindowAppId)) {
+                if (root.isInstallableWebAppId(webWindowAppId)) {
                     items.push({
                         "type": "item",
                         "icon": "add_to_home_screen",
@@ -1088,7 +1517,7 @@ PluginComponent {
                     "icon": "add",
                     "text": root.tr("New window"),
                     "action": () => {
-                        if (root.isWebBrowserAppId(webWindowAppId))
+                        if (root.isWebWindowAppId(webWindowAppId))
                             root.openNewBrowserWindow();
                         else
                             root.launchApp(d.appId);
@@ -1136,6 +1565,297 @@ PluginComponent {
         Component.onDestruction: {
             if (openState && root.parentScreen?.name)
                 TrayMenuManager.unregisterMenu(root.parentScreen.name);
+        }
+    }
+
+    component PreviewActionButton: Rectangle {
+        id: actionButton
+        property string iconName: ""
+        property string label: ""
+        property bool destructive: false
+        signal clicked()
+
+        radius: Theme.cornerRadiusS
+        color: actionMouse.containsMouse
+            ? Theme.withAlpha(actionButton.destructive ? Theme.error : Theme.onSurface, 0.10)
+            : (actionButton.destructive ? Theme.withAlpha(Theme.error, 0.08) : Theme.chipSurface)
+        border.width: actionButton.destructive ? 0 : Theme.outlineWidth
+        border.color: Theme.withAlpha(Theme.outline, 0.35)
+        scale: actionMouse.pressed ? Theme.pressScale : 1
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+            }
+        }
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+            }
+        }
+
+        Row {
+            anchors.centerIn: parent
+            spacing: actionButton.label.length > 0 ? 6 : 0
+
+            DIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: actionButton.iconName
+                size: Theme.iconSizeSmall
+                color: actionButton.destructive ? Theme.error : Theme.onSurface
+            }
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: actionButton.label.length > 0
+                text: actionButton.label
+                font.pixelSize: Theme.fontSizeSmall
+                font.weight: Theme.fontWeightMedium
+                color: actionButton.destructive ? Theme.error : Theme.onSurface
+            }
+        }
+
+        MouseArea {
+            id: actionMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: actionButton.clicked()
+        }
+    }
+
+    PanelWindow {
+        id: previewWindow
+
+        screen: root.previewScreen
+        visible: root.previewRendered
+        color: "transparent"
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "bitcubo-tasks-preview"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.exclusiveZone: -1
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        anchors {
+            top: true
+            left: true
+        }
+        margins.left: Math.round(root.previewCardX)
+        margins.top: Math.round(root.previewCardY)
+        implicitWidth: root.previewCardWidth
+        implicitHeight: root.previewCardHeight
+
+        WindowBlur {
+            targetWindow: previewWindow
+            surfaceColor: previewCard.color
+            blurEnabled: root.previewReveal
+            blurWidth: previewCard.width
+            blurHeight: previewCard.height
+            blurRadius: Theme.windowRadius
+        }
+
+        Rectangle {
+            id: previewCard
+            x: 0
+            y: 0
+            width: root.previewCardWidth
+            height: root.previewCardHeight
+            radius: Theme.windowRadius
+            color: Theme.floatingSurface
+            border.width: BlurService.borderWidth
+            border.color: BlurService.borderColor
+            opacity: root.previewReveal ? 1 : 0
+            scale: root.previewReveal ? 1 : 0.95
+            transformOrigin: Item.Center
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+                }
+            }
+
+            Behavior on scale {
+                NumberAnimation {
+                    duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+                }
+            }
+
+            HoverHandler {
+                id: previewCardHover
+                onHoveredChanged: root.previewCardHoverChanged(hovered)
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                cursorShape: root.previewIsWindow ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: root.previewActivate()
+                onWheel: wheel => wheel.accepted = true
+            }
+
+            Column {
+                id: previewContent
+                x: root.previewPadding
+                y: root.previewPadding
+                width: root.previewContentWidth
+                spacing: Theme.spacingM
+
+                Item {
+                    width: parent.width
+                    height: root.previewInfoHeight
+
+                    Rectangle {
+                        id: previewAppIconBox
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 46
+                        height: 46
+                        radius: Theme.cornerRadiusM
+                        color: Theme.chipSurface
+                        border.width: Theme.outlineWidth
+                        border.color: Theme.withAlpha(Theme.outline, 0.35)
+
+                        IconImage {
+                            id: previewSmallIcon
+                            anchors.centerIn: parent
+                            width: 28
+                            height: 28
+                            source: root.previewIconSource
+                            smooth: true
+                            mipmap: true
+                            asynchronous: true
+                            visible: status === Image.Ready
+                        }
+
+                        StyledText {
+                            anchors.centerIn: parent
+                            visible: !previewSmallIcon.visible
+                            text: {
+                                var n = root.previewTitle || "?";
+                                return n.charAt(0).toUpperCase();
+                            }
+                            font.pixelSize: Theme.fontSizeMedium
+                            font.weight: Theme.fontWeightMedium
+                            color: Theme.surfaceText
+                        }
+                    }
+
+                    Rectangle {
+                        id: previewCountBadge
+                        visible: root.previewIsWindow && root.previewInfo && root.previewInfo.count > 1
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(24, countLabel.implicitWidth + 14)
+                        height: 24
+                        radius: height / 2
+                        color: Theme.chipSurface
+                        border.width: Theme.outlineWidth
+                        border.color: Theme.withAlpha(Theme.outline, 0.35)
+
+                        StyledText {
+                            id: countLabel
+                            anchors.centerIn: parent
+                            text: root.previewInfo ? String(root.previewInfo.count) : ""
+                            font.pixelSize: Theme.fontSizeXSmall
+                            font.weight: Font.Bold
+                            color: Theme.onSurface
+                        }
+                    }
+
+                    Column {
+                        anchors.left: previewAppIconBox.right
+                        anchors.leftMargin: Theme.spacingM
+                        anchors.right: previewCountBadge.visible ? previewCountBadge.left : parent.right
+                        anchors.rightMargin: previewCountBadge.visible ? Theme.spacingS : 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+
+                        StyledText {
+                            width: parent.width
+                            text: root.previewTitle
+                            font.pixelSize: Theme.fontSizeMedium
+                            font.weight: Theme.fontWeightMedium
+                            color: Theme.onSurface
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                        }
+
+                        StyledText {
+                            width: parent.width
+                            visible: text.length > 0
+                            text: root.previewSubtitle
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.surfaceVariantText
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                        }
+                    }
+                }
+
+                Item {
+                    width: parent.width
+                    height: root.previewActionHeight
+
+                    PreviewActionButton {
+                        id: previewMaxButton
+                        visible: root.previewIsWindow
+                        anchors.left: parent.left
+                        anchors.right: previewCloseButton.left
+                        anchors.rightMargin: Theme.spacingS
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: root.previewActionHeight
+                        iconName: root.previewMaximized ? "width_normal" : "open_in_full"
+                        label: root.previewMaximized ? root.tr("Restore app") : root.tr("Maximize app")
+                        onClicked: root.previewToggleMaximize()
+                    }
+
+                    PreviewActionButton {
+                        id: previewCloseButton
+                        visible: root.previewIsWindow
+                        anchors.right: previewMoreButton.left
+                        anchors.rightMargin: Theme.spacingS
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 92
+                        height: root.previewActionHeight
+                        iconName: "close"
+                        label: root.tr("Close")
+                        destructive: true
+                        onClicked: root.previewCloseWindow()
+                    }
+
+                    PreviewActionButton {
+                        visible: root.previewIsPinOnly
+                        anchors.left: parent.left
+                        anchors.right: previewMoreButton.left
+                        anchors.rightMargin: Theme.spacingS
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: root.previewActionHeight
+                        iconName: "open_in_new"
+                        label: root.tr("Open")
+                        onClicked: root.previewActivate()
+                    }
+
+                    PreviewActionButton {
+                        id: previewMoreButton
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 34
+                        height: root.previewActionHeight
+                        iconName: "more_horiz"
+                        label: ""
+                        Accessible.name: root.tr("More options")
+                        onClicked: root.previewOpenMenu()
+                    }
+                }
+            }
         }
     }
 

@@ -19,6 +19,8 @@ PluginComponent {
     readonly property string pwaOpenCli: "/usr/libexec/bit-cubo/pwa-open.sh"
 
     property bool launcherOpen: false
+    property bool launcherRendered: false
+    property bool launcherReveal: false
     property string mode: "all"
     property string query: ""
     property var nativeApps: []
@@ -305,11 +307,21 @@ PluginComponent {
     }
 
     function openLauncher() {
+        closeTimer.stop();
+        openRevealTimer.stop();
+        const wasRendered = root.launcherRendered;
         root.launcherOpen = true;
+        root.launcherRendered = true;
         root.mode = "all";
         root.query = "";
         root.contextOpen = false;
         root.pendingUninstall = null;
+        if (wasRendered)
+            root.launcherReveal = true;
+        else {
+            root.launcherReveal = false;
+            openRevealTimer.restart();
+        }
         if (searchField) {
             searchField.text = "";
             searchField.forceActiveFocus();
@@ -319,9 +331,15 @@ PluginComponent {
     }
 
     function closeLauncher() {
+        if (!root.launcherOpen && !root.launcherRendered)
+            return;
         root.launcherOpen = false;
+        root.launcherReveal = false;
         root.contextOpen = false;
         root.pendingUninstall = null;
+        openRevealTimer.stop();
+        if (root.launcherRendered)
+            closeTimer.restart();
     }
 
     function toggleLauncher() {
@@ -449,6 +467,28 @@ PluginComponent {
     }
 
     Timer {
+        id: openRevealTimer
+        interval: 16
+        repeat: false
+        onTriggered: {
+            if (root.launcherOpen)
+                root.launcherReveal = true;
+        }
+    }
+
+    Timer {
+        id: closeTimer
+        interval: (Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects) + 20
+        repeat: false
+        onTriggered: {
+            if (root.launcherOpen)
+                return;
+            root.launcherRendered = false;
+            root.launcherReveal = false;
+        }
+    }
+
+    Timer {
         id: refreshTimer
         interval: 450
         repeat: false
@@ -489,10 +529,30 @@ PluginComponent {
         signal clicked()
         height: 32
         width: labelText.implicitWidth + 28
-        radius: 16
-        color: active ? Theme.primary : Theme.chipSurface
+        radius: height / 2
+        color: active
+            ? Theme.primary
+            : (chipMouse.containsMouse ? Theme.withAlpha(Theme.onSurface, 0.08) : Theme.chipSurface)
         border.width: active ? 0 : 1
         border.color: Theme.outlineVariant
+        scale: chipMouse.pressed ? Theme.pressScale : 1
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+            }
+        }
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+            }
+        }
+
         StyledText {
             id: labelText
             anchors.centerIn: parent
@@ -500,9 +560,17 @@ PluginComponent {
             font.pixelSize: Theme.fontSizeSmall
             font.weight: chip.active ? Theme.fontWeightMedium : Font.Normal
             color: chip.active ? Theme.onPrimary : Theme.onSurfaceVariant
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                }
+            }
         }
         MouseArea {
+            id: chipMouse
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: chip.clicked()
         }
@@ -516,7 +584,27 @@ PluginComponent {
         width: Math.max(96, buttonLabel.implicitWidth + 32)
         height: 38
         radius: Theme.cornerRadiusS
-        color: primary ? Theme.primary : Theme.chipSurface
+        color: primary
+            ? (buttonMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.9) : Theme.primary)
+            : (buttonMouse.containsMouse ? Theme.withAlpha(Theme.onSurface, 0.10) : Theme.chipSurface)
+        scale: buttonMouse.pressed ? Theme.pressScale : 1
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+            }
+        }
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+            }
+        }
+
         StyledText {
             id: buttonLabel
             anchors.centerIn: parent
@@ -526,7 +614,9 @@ PluginComponent {
             color: button.primary ? Theme.onPrimary : Theme.onSurface
         }
         MouseArea {
+            id: buttonMouse
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: button.clicked()
         }
@@ -536,7 +626,7 @@ PluginComponent {
         id: launcherWindow
 
         screen: root.parentScreen ? root.parentScreen : Quickshell.screens[0]
-        visible: root.launcherOpen
+        visible: root.launcherRendered
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.namespace: "bitcubo-launcher"
@@ -555,10 +645,21 @@ PluginComponent {
             id: overlayRoot
             anchors.fill: parent
             focus: root.launcherOpen
+            enabled: root.launcherOpen
 
             Rectangle {
+                id: backdrop
                 anchors.fill: parent
-                color: Qt.rgba(0, 0, 0, 0.45)
+                color: Theme.backdropColor
+                opacity: root.launcherReveal ? Theme.scrimAlpha : 0
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+                    }
+                }
             }
 
             MouseArea {
@@ -586,6 +687,38 @@ PluginComponent {
                 color: Theme.surfaceContainerHigh
                 border.width: Theme.outlineWidth
                 border.color: Theme.outlineVariant
+                opacity: root.launcherReveal ? 1 : 0
+                scale: root.launcherReveal ? 1 : 0.955
+                transformOrigin: Item.Center
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveEffects
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveEffects
+                    }
+                }
+
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+                    }
+                }
+
+                transform: Translate {
+                    id: cardTranslate
+                    y: root.launcherReveal ? 0 : 18
+
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+                        }
+                    }
+                }
 
                 MouseArea {
                     anchors.fill: parent
@@ -646,6 +779,14 @@ PluginComponent {
                                 height: 62
                                 radius: Theme.cornerRadiusS
                                 color: index === root.selectedIndex ? Theme.selectedContainer : (rowMouse.containsMouse ? Theme.withAlpha(Theme.onSurface, 0.06) : "transparent")
+
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+                                    }
+                                }
 
                                 AppIconRenderer {
                                     id: resultIcon
@@ -745,7 +886,11 @@ PluginComponent {
 
             Rectangle {
                 id: contextMenu
-                visible: root.contextOpen
+                visible: root.contextOpen || opacity > 0
+                opacity: root.contextOpen ? 1 : 0
+                scale: root.contextOpen ? 1 : 0.95
+                transformOrigin: Item.TopLeft
+                enabled: root.contextOpen
                 z: 200
                 x: root.contextX
                 y: root.contextY
@@ -755,6 +900,22 @@ PluginComponent {
                 color: Theme.surfaceContainerHigh
                 border.width: Theme.outlineWidth
                 border.color: Theme.outlineVariant
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+                    }
+                }
+
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+                    }
+                }
 
                 MouseArea {
                     anchors.fill: parent
@@ -779,6 +940,12 @@ PluginComponent {
                             height: 40
                             radius: Theme.cornerRadiusS
                             color: actionMouse.containsMouse ? Theme.withAlpha(Theme.onSurface, 0.08) : "transparent"
+
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                                }
+                            }
 
                             Row {
                                 anchors.fill: parent
@@ -815,7 +982,11 @@ PluginComponent {
 
             Rectangle {
                 id: confirmDialog
-                visible: root.pendingUninstall !== null
+                visible: root.pendingUninstall !== null || opacity > 0
+                opacity: root.pendingUninstall !== null ? 1 : 0
+                scale: root.pendingUninstall !== null ? 1 : 0.95
+                transformOrigin: Item.Center
+                enabled: root.pendingUninstall !== null
                 z: 300
                 anchors.centerIn: parent
                 width: 420
@@ -824,6 +995,22 @@ PluginComponent {
                 color: Theme.surfaceContainerHigh
                 border.width: Theme.outlineWidth
                 border.color: Theme.outlineVariant
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+                    }
+                }
+
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+                    }
+                }
 
                 MouseArea {
                     anchors.fill: parent

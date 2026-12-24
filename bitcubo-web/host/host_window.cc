@@ -336,8 +336,9 @@ void OpenHostWindow(int window_id,
                     const std::string& app_id,
                     const std::string& url) {
   CEF_REQUIRE_UI_THREAD();
-  CefRefPtr<HostClient> client(
-      new HostClient(window_id, app_mode, app_id, !app_mode, false));
+  const std::string app_origin = app_mode ? UrlOrigin(url) : std::string();
+  CefRefPtr<HostClient> client(new HostClient(window_id, app_mode, app_id,
+                                              !app_mode, false, app_origin));
   CefRefPtr<HostWindowDelegate> delegate(new HostWindowDelegate(
       client, url, app_mode, app_id, window_id));
   CefWindow::CreateTopLevelWindow(delegate);
@@ -360,6 +361,17 @@ void OpenAppWindow(const std::string& app_id, const std::string& url) {
   info.id = HostRegistry::Instance().ReserveWindowId();
   info.app_mode = true;
   info.app_id = app_id.empty() ? "bitcubo-web-app" : app_id;
+  info.url = url;
+  HostRegistry::Instance().AddWindow(info);
+  OpenHostWindow(info.id, true, info.app_id, url);
+}
+
+void OpenSiteAppWindow(const std::string& url) {
+  CEF_REQUIRE_UI_THREAD();
+  WindowInfo info;
+  info.id = HostRegistry::Instance().ReserveWindowId();
+  info.app_mode = true;
+  info.app_id = "bitcubo-web-app-site-" + std::to_string(info.id);
   info.url = url;
   HostRegistry::Instance().AddWindow(info);
   OpenHostWindow(info.id, true, info.app_id, url);

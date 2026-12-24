@@ -22,7 +22,8 @@ class HostClient : public CefClient,
              bool app_mode,
              std::string app_id,
              bool toolbar_enabled,
-             bool floating_popup);
+             bool floating_popup,
+             std::string app_origin);
   ~HostClient() override;
 
   CefRefPtr<CefCommandHandler> GetCommandHandler() override { return this; }
@@ -85,6 +86,7 @@ class HostClient : public CefClient,
   const std::string& app_id() const { return app_id_; }
   bool toolbar_enabled() const { return toolbar_enabled_; }
   bool floating_popup() const { return floating_popup_; }
+  const std::string& app_origin() const { return app_origin_; }
 
   void OnBeforePopupAborted(CefRefPtr<CefBrowser> browser,
                             int popup_id) override;
@@ -113,9 +115,12 @@ class HostClient : public CefClient,
                             CefContextMenuHandler::EventFlags event_flags) override;
 
  private:
+  void OpenWindowForTarget(const std::string& url);
+
   const int window_id_;
   const bool app_mode_;
   const std::string app_id_;
+  const std::string app_origin_;
   const bool toolbar_enabled_;
   const bool floating_popup_;
   bool is_closing_ = false;

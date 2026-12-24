@@ -153,6 +153,85 @@ std::string PercentDecode(const std::string& input) {
   return out;
 }
 
+std::string UrlOrigin(const std::string& url) {
+  const size_t scheme_end = url.find("://");
+  if (scheme_end == std::string::npos || scheme_end == 0) {
+    return {};
+  }
+  std::string scheme = url.substr(0, scheme_end);
+  for (char& c : scheme) {
+    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  }
+  if (scheme != "http" && scheme != "https") {
+    return {};
+  }
+  const size_t authority_start = scheme_end + 3;
+  size_t authority_end = url.find_first_of("/?#", authority_start);
+  if (authority_end == std::string::npos) {
+    authority_end = url.size();
+  }
+  std::string authority = url.substr(authority_start, authority_end - authority_start);
+  const size_t at = authority.rfind('@');
+  if (at != std::string::npos) {
+    authority.erase(0, at + 1);
+  }
+  if (authority.empty()) {
+    return {};
+  }
+
+  std::string host;
+  std::string port;
+  if (authority.front() == '[') {
+    const size_t close = authority.find(']');
+    if (close == std::string::npos) {
+      return {};
+    }
+    host = authority.substr(0, close + 1);
+    if (close + 1 < authority.size() && authority[close + 1] == ':') {
+      port = authority.substr(close + 2);
+    }
+  } else {
+    const size_t colon = authority.rfind(':');
+    if (colon != std::string::npos &&
+        authority.find(':') == colon) {
+      host = authority.substr(0, colon);
+      port = authority.substr(colon + 1);
+    } else {
+      host = authority;
+    }
+  }
+  if (host.empty()) {
+    return {};
+  }
+  for (char& c : host) {
+    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  }
+  if (!port.empty()) {
+    bool numeric = true;
+    for (char c : port) {
+      if (!std::isdigit(static_cast<unsigned char>(c))) {
+        numeric = false;
+        break;
+      }
+    }
+    if (!numeric) {
+      port.clear();
+    }
+  }
+  while (port.size() > 1 && port.front() == '0') {
+    port.erase(port.begin());
+  }
+  if ((scheme == "http" && port == "80") ||
+      (scheme == "https" && port == "443")) {
+    port.clear();
+  }
+  std::string origin = scheme + "://" + host;
+  if (!port.empty()) {
+    origin += ":" + port;
+  }
+  return origin;
+}
+
 std::string DefaultSocketPath() {
   const std::string override_path = GetEnvOrEmpty("BITCUBO_WEB_SOCKET");
   if (!override_path.empty()) {
