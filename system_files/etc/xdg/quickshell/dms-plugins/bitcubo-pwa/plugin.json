@@ -1,11 +1,14 @@
 {
   "id": "bitcuboPwa",
   "name": "Bit Cubo PWA",
-  "description": "Apps web do Bit Cubo Web (e PWAs legados do Chromium) na busca global do launcher, com foco single-instance no niri",
+  "description": "Bit Cubo Web apps and legacy Chromium PWAs in global launcher search, with single-instance focus on niri",
   "version": "1.0.0",
   "author": "Bit Cubo",
   "type": "composite",
-  "capabilities": ["daemon", "launcher"],
+  "capabilities": [
+    "daemon",
+    "launcher"
+  ],
   "icon": "apps",
   "components": {
     "daemon": "./PwaService.qml",
@@ -13,5 +16,7 @@
   },
   "trigger": "pwa",
   "requires_dms": ">=2.2.0",
-  "permissions": ["settings_read"]
+  "permissions": [
+    "settings_read"
+  ]
 }

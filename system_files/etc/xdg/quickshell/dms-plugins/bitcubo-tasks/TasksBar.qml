@@ -28,6 +28,27 @@ PluginComponent {
 
     readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
 
+    function tr(term) {
+        var args = Array.prototype.slice.call(arguments, 1);
+        var candidates = (typeof I18n.localeCandidates === "function") ? I18n.localeCandidates() : [];
+        var isPt = false;
+        if (candidates.length > 0) {
+            for (var i = 0; i < candidates.length; i++) {
+                if (String(candidates[i]).toLowerCase().indexOf("pt") === 0) {
+                    isPt = true;
+                    break;
+                }
+            }
+        } else {
+            var locale = String((typeof SessionData !== "undefined" && SessionData.locale) || Qt.locale().name || "").toLowerCase();
+            isPt = locale.indexOf("pt") === 0 || locale.indexOf("pt_") === 0 || locale.indexOf("pt-") === 0;
+        }
+        var value = isPt ? I18n.trFor("bitcuboTasks", term) : term;
+        for (var j = 0; j < args.length; j++)
+            value = value.arg(args[j]);
+        return value;
+    }
+
     // Drag state (pins reordenam barPinnedApps; colunas usam move-column-to-index no niri).
     property bool dragging: false
     property string dragKind: ""
@@ -237,7 +258,8 @@ PluginComponent {
 
     function isWebBrowserAppId(appId) {
         var id = String(appId || "");
-        return id === "bitcubo-web-browser" || id.indexOf("bitcubo-web-browser-") === 0;
+        return id === "bitcubo-web-browser" || id.indexOf("bitcubo-web-browser-") === 0
+            || id.indexOf("bitcubo-web-browser-popup") === 0;
     }
 
     function appIconSource(appId, title) {
@@ -695,6 +717,38 @@ PluginComponent {
             return root.appIconSource(cellData ? cellData.appId : "", cellData ? cellData.title : "");
         }
 
+        readonly property string tooltipText: {
+            var d = cellData;
+            if (!d)
+                return "";
+            var appId = String(d.appId || "");
+            var name = "";
+            if (cell.isPin) {
+                name = root.appDisplayName(appId, "");
+            } else if (root.isWebBrowserAppId(appId)) {
+                name = d.title || root.appDisplayName(appId, "");
+            } else {
+                name = root.appDisplayName(appId, d.title || "");
+                if (!name || name === "?" || name === appId)
+                    name = d.title || appId;
+            }
+            if (d.count > 1)
+                name += " (" + d.count + ")";
+            return name;
+        }
+
+        DTooltipV2 {
+            id: tooltip
+            delay: 450
+        }
+
+        Timer {
+            id: tooltipTimer
+            interval: 450
+            repeat: false
+            onTriggered: tooltip.show(cell.tooltipText, cell, 0, 0, "bottom")
+        }
+
         Rectangle {
             id: pill
             anchors.centerIn: parent
@@ -790,6 +844,12 @@ PluginComponent {
             cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
             property bool pressActive: false
 
+            onEntered: tooltipTimer.restart()
+            onExited: {
+                tooltipTimer.stop();
+                tooltip.hide();
+            }
+
             function rowX(mouse) {
                 var p = cell.mapToItem(root.barRowItem, mouse.x, mouse.y);
                 return p.x;
@@ -853,7 +913,7 @@ PluginComponent {
                 items.push({
                     "type": "item",
                     "icon": "open_in_new",
-                    "text": "Abrir " + root.appDisplayName(d.appId, ""),
+                    "text": root.tr("Open %1", root.appDisplayName(d.appId, "")),
                     "action": () => root.launchApp(d.appId)
                 });
                 items.push({
@@ -862,7 +922,7 @@ PluginComponent {
                 items.push({
                     "type": "item",
                     "icon": "keep_off",
-                    "text": "Desafixar da barra",
+                    "text": root.tr("Unpin from Bar"),
                     "action": () => root.unpinApp(d.appId)
                 });
                 return items;
@@ -894,7 +954,7 @@ PluginComponent {
                     items.push({
                         "type": "item",
                         "icon": "add_to_home_screen",
-                        "text": "Instalar como app",
+                        "text": root.tr("Install as app"),
                         "action": () => root.installAsApp(webWindowAppId, activeWin.title || d.title || "")
                     });
                     items.push({
@@ -905,7 +965,7 @@ PluginComponent {
                 items.push({
                     "type": "item",
                     "icon": st.edgeMax ? "width_normal" : "open_in_full",
-                    "text": st.edgeMax ? "Restaurar app" : "Maximizar app",
+                    "text": st.edgeMax ? root.tr("Restore app") : root.tr("Maximize app"),
                     "action": () => root.niriActionOnWindow(winId, "maximize-window-to-edges")
                 });
 
@@ -913,19 +973,19 @@ PluginComponent {
                     items.push({
                         "type": "item",
                         "icon": st.columnMax ? "width_normal" : "view_column",
-                        "text": st.columnMax ? "Restaurar coluna" : "Maximizar coluna",
+                        "text": st.columnMax ? root.tr("Restore column") : root.tr("Maximize column"),
                         "action": () => root.niriActionOnWindow(winId, "maximize-column")
                     });
                     items.push({
                         "type": "item",
                         "icon": st.fullscreen ? "fullscreen_exit" : "fullscreen",
-                        "text": st.fullscreen ? "Sair da tela cheia" : "Tela cheia",
+                        "text": st.fullscreen ? root.tr("Exit fullscreen") : root.tr("Fullscreen"),
                         "action": () => root.niriActionOnWindow(winId, "fullscreen-window")
                     });
                     items.push({
                         "type": "item",
                         "icon": "picture_in_picture",
-                        "text": "Flutuar janela",
+                        "text": root.tr("Float window"),
                         "action": () => root.niriActionOnWindow(winId, "toggle-window-floating")
                     });
                     if (wins.length > 1) {
@@ -933,13 +993,13 @@ PluginComponent {
                         items.push({
                             "type": "item",
                             "icon": tabbed ? "view_agenda" : "tab",
-                            "text": tabbed ? "Voltar a empilhar" : "Exibir em abas",
+                            "text": tabbed ? root.tr("Return to stacked") : root.tr("Show as tabs"),
                             "action": () => root.niriActionOnWindow(winId, "toggle-column-tabbed-display")
                         });
                         items.push({
                             "type": "item",
                             "icon": "view_column",
-                            "text": "Separar janela em nova coluna",
+                            "text": root.tr("Move window to new column"),
                             "action": () => root.expelWindow(winId)
                         });
                     }
@@ -949,38 +1009,38 @@ PluginComponent {
                     items.push({
                         "type": "item",
                         "icon": "arrow_back",
-                        "text": "Mover coluna para a esquerda",
+                        "text": root.tr("Move column left"),
                         "action": () => root.niriActionOnWindow(winId, "move-column-left")
                     });
                     items.push({
                         "type": "item",
                         "icon": "arrow_forward",
-                        "text": "Mover coluna para a direita",
+                        "text": root.tr("Move column right"),
                         "action": () => root.niriActionOnWindow(winId, "move-column-right")
                     });
                     items.push({
                         "type": "item",
                         "icon": "center_focus_strong",
-                        "text": "Centralizar coluna",
+                        "text": root.tr("Center column"),
                         "action": () => root.niriActionOnWindow(winId, "center-column")
                     });
                 } else {
                     items.push({
                         "type": "item",
                         "icon": st.fullscreen ? "fullscreen_exit" : "fullscreen",
-                        "text": st.fullscreen ? "Sair da tela cheia" : "Tela cheia",
+                        "text": st.fullscreen ? root.tr("Exit fullscreen") : root.tr("Fullscreen"),
                         "action": () => root.niriActionOnWindow(winId, "fullscreen-window")
                     });
                     items.push({
                         "type": "item",
                         "icon": "view_column",
-                        "text": "Encaixar na coluna",
+                        "text": root.tr("Tile into column"),
                         "action": () => root.niriActionOnWindow(winId, "toggle-window-floating")
                     });
                     items.push({
                         "type": "item",
                         "icon": "center_focus_strong",
-                        "text": "Centralizar janela",
+                        "text": root.tr("Center window"),
                         "action": () => root.niriActionOnWindow(winId, "center-column")
                     });
                 }
@@ -992,7 +1052,7 @@ PluginComponent {
                     });
                     for (var wi = 0; wi < wsTargets.length; wi++) {
                         const ws = wsTargets[wi];
-                        const wsLabel = ws.name ? ws.name : ("área de trabalho " + String(ws.idx));
+                        const wsLabel = ws.name ? ws.name : root.tr("Workspace %1", ws.idx);
                         const wsRef = String(ws.idx);
                         const moveAction = floating
                             ? ("move-window-to-workspace " + wsRef + " --focus false")
@@ -1000,7 +1060,7 @@ PluginComponent {
                         items.push({
                             "type": "item",
                             "icon": "desktop_windows",
-                            "text": "Enviar para " + wsLabel,
+                            "text": root.tr("Move to %1", wsLabel),
                             "action": () => root.niriActionOnWindow(winId, moveAction)
                         });
                     }
@@ -1009,7 +1069,7 @@ PluginComponent {
                     items.push({
                         "type": "item",
                         "icon": "desktop_windows",
-                        "text": "Mover para o próximo monitor",
+                        "text": root.tr("Move to next monitor"),
                         "action": () => root.niriActionOnWindow(winId, floating ? "move-window-to-monitor-next" : "move-column-to-monitor-next")
                     });
                 }
@@ -1020,13 +1080,13 @@ PluginComponent {
                 items.push({
                     "type": "item",
                     "icon": "photo_camera",
-                    "text": "Capturar janela",
+                    "text": root.tr("Capture window"),
                     "action": () => root.screenshotWindow(winId)
                 });
                 items.push({
                     "type": "item",
                     "icon": "add",
-                    "text": "Nova janela",
+                    "text": root.tr("New window"),
                     "action": () => {
                         if (root.isWebBrowserAppId(webWindowAppId))
                             root.openNewBrowserWindow();
@@ -1037,7 +1097,7 @@ PluginComponent {
                 items.push({
                     "type": "item",
                     "icon": pinned ? "keep_off" : "push_pin",
-                    "text": pinned ? "Desafixar da barra" : "Fixar na barra",
+                    "text": pinned ? root.tr("Unpin from Bar") : root.tr("Pin to Bar"),
                     "action": () => {
                         if (pinned)
                             root.unpinApp(d.appId);
@@ -1048,7 +1108,7 @@ PluginComponent {
                 items.push({
                     "type": "item",
                     "icon": "close",
-                    "text": "Fechar janela",
+                    "text": root.tr("Close window"),
                     "isDestructive": true,
                     "action": () => root.closeColumn(d)
                 });
@@ -1056,7 +1116,7 @@ PluginComponent {
                     items.push({
                         "type": "item",
                         "icon": "close",
-                        "text": "Fechar todas as " + wins.length + " janelas",
+                        "text": root.tr("Close all windows"),
                         "isDestructive": true,
                         "action": () => root.closeAllWindows(d)
                     });

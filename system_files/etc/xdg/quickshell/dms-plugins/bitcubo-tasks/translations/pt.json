@@ -1,0 +1,80 @@
+{
+  "Open %1": {
+    "Open %1": "Abrir %1"
+  },
+  "Unpin from Bar": {
+    "Unpin from Bar": "Desafixar da barra"
+  },
+  "Pin to Bar": {
+    "Pin to Bar": "Fixar na barra"
+  },
+  "Install as app": {
+    "Install as app": "Instalar como app"
+  },
+  "Restore app": {
+    "Restore app": "Restaurar app"
+  },
+  "Maximize app": {
+    "Maximize app": "Maximizar app"
+  },
+  "Restore column": {
+    "Restore column": "Restaurar coluna"
+  },
+  "Maximize column": {
+    "Maximize column": "Maximizar coluna"
+  },
+  "Exit fullscreen": {
+    "Exit fullscreen": "Sair da tela cheia"
+  },
+  "Fullscreen": {
+    "Fullscreen": "Tela cheia"
+  },
+  "Float window": {
+    "Float window": "Flutuar janela"
+  },
+  "Return to stacked": {
+    "Return to stacked": "Voltar a empilhar"
+  },
+  "Show as tabs": {
+    "Show as tabs": "Exibir em abas"
+  },
+  "Move window to new column": {
+    "Move window to new column": "Separar janela em nova coluna"
+  },
+  "Move column left": {
+    "Move column left": "Mover coluna para a esquerda"
+  },
+  "Move column right": {
+    "Move column right": "Mover coluna para a direita"
+  },
+  "Center column": {
+    "Center column": "Centralizar coluna"
+  },
+  "Tile into column": {
+    "Tile into column": "Encaixar na coluna"
+  },
+  "Center window": {
+    "Center window": "Centralizar janela"
+  },
+  "Workspace %1": {
+    "Workspace %1": "Área de trabalho %1"
+  },
+  "Move to %1": {
+    "Move to %1": "Enviar para %1"
+  },
+  "Move to next monitor": {
+    "Move to next monitor": "Mover para o próximo monitor"
+  },
+  "Capture window": {
+    "Capture window": "Capturar janela"
+  },
+  "New window": {
+    "New window": "Nova janela"
+  },
+  "Close window": {
+    "Close window": "Fechar janela"
+  },
+  "Close all windows": {
+    "Close all windows": "Fechar todas as janelas"
+  }
+}

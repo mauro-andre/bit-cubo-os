@@ -33,6 +33,28 @@ PluginComponent {
     property string latestSize: ""
     property string verifyRaw: ""
 
+    // Translations: pt-BR/pt use the plugin catalog; all other locales fall back to English.
+    function tr(term) {
+        var args = Array.prototype.slice.call(arguments, 1);
+        var candidates = (typeof I18n.localeCandidates === "function") ? I18n.localeCandidates() : [];
+        var isPt = false;
+        if (candidates.length > 0) {
+            for (var i = 0; i < candidates.length; i++) {
+                if (String(candidates[i]).toLowerCase().indexOf("pt") === 0) {
+                    isPt = true;
+                    break;
+                }
+            }
+        } else {
+            var locale = String((typeof SessionData !== "undefined" && SessionData.locale) || Qt.locale().name || "").toLowerCase();
+            isPt = locale.indexOf("pt") === 0;
+        }
+        var value = isPt ? I18n.trFor("bitcuboSystem", term) : term;
+        for (var j = 0; j < args.length; j++)
+            value = value.arg(args[j]);
+        return value;
+    }
+
     property bool sawSuccess: false
     property bool sawUpdateError: false
     property bool authFailed: false
@@ -46,26 +68,26 @@ PluginComponent {
 
     readonly property string checkTitle: {
         if (root.staged)
-            return "Atualização pronta para aplicar";
+            return root.tr("Update ready to apply");
         if (root.verifyDone)
-            return root.updateAvailable ? "Nova versão disponível" : "Você já está na versão mais nova";
-        return "Atualizações do sistema";
+            return root.updateAvailable ? root.tr("New version available") : root.tr("You are on the latest version");
+        return root.tr("System updates");
     }
 
     readonly property string checkDetail: {
         if (root.staged)
-            return "Nova imagem: " + root.stagedVersion + " · reinicie para entrar nela";
+            return root.tr("New image: %1 · reboot to use it", root.stagedVersion);
         if (root.verifyDone) {
             if (root.updateAvailable) {
-                var detail = "Disponível: " + root.latestVersion;
+                var detail = root.tr("Available: %1", root.latestVersion);
                 if (root.latestSize.length > 0)
                     detail += " · " + root.latestSize;
-                detail += " · versão instalada: " + root.version;
+                detail += root.tr(" · installed version: %1", root.version);
                 return detail;
             }
-            return "Versão instalada: " + root.version + " · você pode usar Atualizar mesmo assim para reaplicar/atualizar pacotes.";
+            return root.tr("Installed version: %1 · you can still use Update anyway to reapply/update packages.", root.version);
         }
-        return "Use Verificar para consultar a versão mais nova no servidor.";
+        return root.tr("Use Verify to check the latest version on the server.");
     }
 
     function tail(text, n) {
@@ -85,7 +107,7 @@ PluginComponent {
     function moduleLabel(title) {
         var s = String(title || "").toLowerCase();
         if (s === "system")
-            return "Sistema";
+            return root.tr("System");
         if (s === "flatpak")
             return "Flatpak";
         if (s === "firmware")
@@ -101,19 +123,19 @@ PluginComponent {
         var s = String(description || "").trim();
         var map = {
             "Bootc": "bootc",
-            "Downloading": "baixando imagem",
-            "Importing": "importando camadas",
-            "Deploying": "aplicando deploy",
-            "Loading": "carregando",
-            "System Apps": "apps do sistema",
-            "Firmware Update Notification": "verificando firmware",
-            "Waiting for network connectivity": "aguardando rede",
-            "Hardware checks passed": "verificando hardware"
+            "Downloading": "downloading image",
+            "Importing": "importing layers",
+            "Deploying": "applying deploy",
+            "Loading": "loading",
+            "System Apps": "system apps",
+            "Firmware Update Notification": "checking firmware",
+            "Waiting for network connectivity": "waiting for network",
+            "Hardware checks passed": "checking hardware"
         };
-        if (map[s])
-            return map[s];
         if (s.indexOf("Apps for User:") === 0)
-            return "apps do usuário " + s.slice("Apps for User:".length).trim();
+            return root.tr("User apps: %1", s.slice("Apps for User:".length).trim());
+        if (map[s])
+            return root.tr(map[s]);
         return s;
     }
 
@@ -121,24 +143,24 @@ PluginComponent {
         var msg = String((rec && rec.msg) || "");
         var all = (msg + " " + String(detail || "")).toLowerCase();
         if (all.indexOf("failed to init config") >= 0 || all.indexOf("invalid keys") >= 0)
-            return "Configuração do uupd inválida — veja os detalhes abaixo.";
+            return root.tr("Invalid uupd configuration — see details below.");
         if (all.indexOf("hardware checks failed") >= 0)
-            return "Atualização adiada pelas verificações de hardware (bateria/CPU/rede).";
+            return root.tr("Update postponed by hardware checks (battery/CPU/network).");
         if (all.indexOf("metered") >= 0)
-            return "Rede limitada (metered): atualização adiada.";
+            return root.tr("Metered network: update postponed.");
         if (all.indexOf("already in progress") >= 0)
-            return "Já existe uma atualização em andamento.";
+            return root.tr("An update is already in progress.");
         if (all.indexOf("dismissed") >= 0 || all.indexOf("not authorized") >= 0)
-            return "Autenticação cancelada — tente novamente.";
+            return root.tr("Authentication cancelled — try again.");
         if (msg === "module_fail") {
             var m = String((rec && rec.module) || "").trim();
             var c = String((rec && rec.context) || "").trim();
             var where = [m, c].filter(function(x) { return x.length > 0; }).join(" · ");
-            return "Falha na atualização" + (where ? " (" + where + ")." : ".");
+            return root.tr("Update failed") + (where ? " (" + where + ")." : ".");
         }
         if (msg.length > 0)
-            return "Falha na atualização: " + msg;
-        return "Falha na atualização.";
+            return root.tr("Update failed: %1", msg);
+        return root.tr("Update failed.");
     }
 
     function parseCheckOutput(raw) {
@@ -169,11 +191,11 @@ PluginComponent {
     function onVerify() {
         if (verifyProc.running || updateProc.running)
             return;
-        busy = "Verificando…";
+        busy = root.tr("Checking…");
         busyMode = "verify";
         progress = 0;
         progressIndeterminate = true;
-        stageText = "Consultando a versão mais nova no servidor…";
+        stageText = root.tr("Checking latest version on server…");
         failed = false;
         errorText = "";
         logText = "";
@@ -189,11 +211,11 @@ PluginComponent {
     function onUpdate() {
         if (verifyProc.running || updateProc.running)
             return;
-        busy = "Atualizando…";
+        busy = root.tr("Updating…");
         busyMode = "update";
         progress = 0;
         progressIndeterminate = true;
-        stageText = "Aguardando autorização…";
+        stageText = root.tr("Waiting for authorization…");
         failed = false;
         errorText = "";
         logText = "";
@@ -250,7 +272,7 @@ PluginComponent {
         if (msg === "Updates Completed Successfully") {
             root.sawSuccess = true;
             root.progress = 100;
-            root.stageText = "Atualização concluída";
+            root.stageText = root.tr("Update completed");
             return;
         }
 
@@ -260,12 +282,12 @@ PluginComponent {
         }
 
         if (msg === "An update is already in progress. Please wait for it to complete.") {
-            root.errorText = "Já existe uma atualização em andamento.";
+            root.errorText = root.tr("An update is already in progress.");
             return;
         }
 
         if (msg === "Skipping updates, network is metered") {
-            root.errorText = "Rede limitada (metered): atualização adiada.";
+            root.errorText = root.tr("Metered network: update postponed.");
             return;
         }
 
@@ -295,7 +317,7 @@ PluginComponent {
             if (msg.indexOf("module has completed") >= 0) {
                 var mod = root.moduleLabel(rec.module || "");
                 if (mod.length > 0)
-                    root.appendDetail(mod + ": concluído");
+                    root.appendDetail(root.tr("%1: completed", mod));
             }
         }
     }
@@ -322,12 +344,12 @@ PluginComponent {
         stageText = "";
         if (exitCode !== 0) {
             failed = true;
-            errorText = "Não foi possível verificar as atualizações.";
+            errorText = root.tr("Could not check for updates.");
             var raw = verifyRaw.trim();
             if (raw.length > 0)
                 appendDetail(raw);
             else
-                appendDetail("bootc upgrade --check saiu com código " + exitCode);
+                appendDetail(root.tr("bootc upgrade --check exited with code %1", exitCode));
             verifyDone = false;
         } else {
             failed = false;
@@ -345,12 +367,12 @@ PluginComponent {
 
         if (exitCode === 126 || exitCode === 127 || authFailed) {
             failed = true;
-            errorText = "Autenticação cancelada — tente novamente.";
+            errorText = root.tr("Authentication cancelled — try again.");
             stageText = "";
         } else if (sawUpdateError || exitCode !== 0) {
             failed = true;
             if (!errorText)
-                errorText = "A atualização falhou (código " + exitCode + ").";
+                errorText = root.tr("The update failed (code %1).", exitCode);
             if (!stageText)
                 stageText = "";
         } else if (sawSuccess) {
@@ -447,7 +469,7 @@ PluginComponent {
 
             StyledText {
                 visible: root.staged
-                text: "update"
+                text: root.tr("update")
                 font.pixelSize: root.textSize
                 color: Theme.widgetActiveTextColor
                 anchors.verticalCenter: parent.verticalCenter
@@ -463,8 +485,8 @@ PluginComponent {
     popoutContent: Component {
         PopoutComponent {
             id: popout
-            headerText: "Atualizações"
-            detailsText: "uupd cuida de bootc + flatpak · fwupd só notifica firmware"
+            headerText: root.tr("Updates")
+            detailsText: root.tr("uupd handles bootc + flatpak · fwupd only notifies firmware")
 
             Component.onCompleted: root.refresh()
 
@@ -655,9 +677,9 @@ PluginComponent {
                 DButton {
                     maximumWidth: parent.width
                     width: parent.width
-                    text: root.busy.length > 0 ? "Atualizando…"
-                        : (root.verifyDone && !root.updateAvailable ? "Atualizar mesmo assim"
-                            : (root.staged ? "Atualizar novamente" : "Atualizar agora"))
+                    text: root.busy.length > 0 ? root.tr("Updating…")
+                        : (root.verifyDone && !root.updateAvailable ? root.tr("Update anyway")
+                            : (root.staged ? root.tr("Update again") : root.tr("Update now")))
                     iconName: "download"
                     enabled: root.busy.length === 0
                     onClicked: root.onUpdate()
@@ -669,7 +691,7 @@ PluginComponent {
 
                     DButton {
                         width: (parent.width - parent.spacing) / 2
-                        text: "Verificar"
+                        text: root.tr("Verify")
                         iconName: "search"
                         variant: "tonal"
                         enabled: root.busy.length === 0
@@ -678,7 +700,7 @@ PluginComponent {
 
                     DButton {
                         width: (parent.width - parent.spacing) / 2
-                        text: "Reiniciar"
+                        text: root.tr("Reboot")
                         iconName: "restart_alt"
                         variant: "tonal"
                         enabled: root.staged && root.busy.length === 0

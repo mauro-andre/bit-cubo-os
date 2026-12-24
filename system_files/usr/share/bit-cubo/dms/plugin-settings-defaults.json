@@ -11,5 +11,11 @@
   },
   "bitcuboTerminal": {
     "enabled": true
+  },
+  "bitcuboTray": {
+    "enabled": true
+  },
+  "bitcuboLauncher": {
+    "enabled": true
   }
 }

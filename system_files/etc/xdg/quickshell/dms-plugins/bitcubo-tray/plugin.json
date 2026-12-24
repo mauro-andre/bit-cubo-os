@@ -1,0 +1,13 @@
+{
+  "id": "bitcuboTray",
+  "name": "Bit Cubo Tray",
+  "description": "Bit Cubo OS system tray with system-level window toggle on left click",
+  "version": "1.0.0",
+  "author": "Bit Cubo",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "icon": "notifications",
+  "component": "./TrayBar.qml",
+  "requires_dms": ">=2.2.0",
+  "permissions": []
+}

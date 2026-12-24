@@ -1,0 +1,134 @@
+{
+  "Update ready to apply": {
+    "Update ready to apply": "Atualização pronta para aplicar"
+  },
+  "New version available": {
+    "New version available": "Nova versão disponível"
+  },
+  "You are on the latest version": {
+    "You are on the latest version": "Você já está na versão mais nova"
+  },
+  "System updates": {
+    "System updates": "Atualizações do sistema"
+  },
+  "New image: %1 · reboot to use it": {
+    "New image: %1 · reboot to use it": "Nova imagem: %1 · reinicie para entrar nela"
+  },
+  "Available: %1": {
+    "Available: %1": "Disponível: %1"
+  },
+  " · installed version: %1": {
+    " · installed version: %1": " · versão instalada: %1"
+  },
+  "Installed version: %1 · you can still use Update anyway to reapply/update packages.": {
+    "Installed version: %1 · you can still use Update anyway to reapply/update packages.": "Versão instalada: %1 · você pode usar Atualizar mesmo assim para reaplicar/atualizar pacotes."
+  },
+  "Use Verify to check the latest version on the server.": {
+    "Use Verify to check the latest version on the server.": "Use Verificar para consultar a versão mais nova no servidor."
+  },
+  "System": {
+    "System": "Sistema"
+  },
+  "downloading image": {
+    "downloading image": "baixando imagem"
+  },
+  "importing layers": {
+    "importing layers": "importando camadas"
+  },
+  "applying deploy": {
+    "applying deploy": "aplicando deploy"
+  },
+  "loading": {
+    "loading": "carregando"
+  },
+  "system apps": {
+    "system apps": "apps do sistema"
+  },
+  "checking firmware": {
+    "checking firmware": "verificando firmware"
+  },
+  "waiting for network": {
+    "waiting for network": "aguardando rede"
+  },
+  "checking hardware": {
+    "checking hardware": "verificando hardware"
+  },
+  "User apps: %1": {
+    "User apps: %1": "apps do usuário %1"
+  },
+  "Invalid uupd configuration — see details below.": {
+    "Invalid uupd configuration — see details below.": "Configuração do uupd inválida — veja os detalhes abaixo."
+  },
+  "Update postponed by hardware checks (battery/CPU/network).": {
+    "Update postponed by hardware checks (battery/CPU/network).": "Atualização adiada pelas verificações de hardware (bateria/CPU/rede)."
+  },
+  "Metered network: update postponed.": {
+    "Metered network: update postponed.": "Rede limitada (metered): atualização adiada."
+  },
+  "An update is already in progress.": {
+    "An update is already in progress.": "Já existe uma atualização em andamento."
+  },
+  "Authentication cancelled — try again.": {
+    "Authentication cancelled — try again.": "Autenticação cancelada — tente novamente."
+  },
+  "Update failed": {
+    "Update failed": "Falha na atualização"
+  },
+  "Update failed: %1": {
+    "Update failed: %1": "Falha na atualização: %1"
+  },
+  "Update failed.": {
+    "Update failed.": "Falha na atualização."
+  },
+  "Checking…": {
+    "Checking…": "Verificando…"
+  },
+  "Checking latest version on server…": {
+    "Checking latest version on server…": "Consultando a versão mais nova no servidor…"
+  },
+  "Updating…": {
+    "Updating…": "Atualizando…"
+  },
+  "Waiting for authorization…": {
+    "Waiting for authorization…": "Aguardando autorização…"
+  },
+  "Update completed": {
+    "Update completed": "Atualização concluída"
+  },
+  "Could not check for updates.": {
+    "Could not check for updates.": "Não foi possível verificar as atualizações."
+  },
+  "bootc upgrade --check exited with code %1": {
+    "bootc upgrade --check exited with code %1": "bootc upgrade --check saiu com código %1"
+  },
+  "The update failed (code %1).": {
+    "The update failed (code %1).": "A atualização falhou (código %1)."
+  },
+  "%1: completed": {
+    "%1: completed": "%1: concluído"
+  },
+  "update": {
+    "update": "atualizar"
+  },
+  "Updates": {
+    "Updates": "Atualizações"
+  },
+  "uupd handles bootc + flatpak · fwupd only notifies firmware": {
+    "uupd handles bootc + flatpak · fwupd only notifies firmware": "uupd cuida de bootc + flatpak · fwupd só notifica firmware"
+  },
+  "Update anyway": {
+    "Update anyway": "Atualizar mesmo assim"
+  },
+  "Update again": {
+    "Update again": "Atualizar novamente"
+  },
+  "Update now": {
+    "Update now": "Atualizar agora"
+  },
+  "Verify": {
+    "Verify": "Verificar"
+  },
+  "Reboot": {
+    "Reboot": "Reiniciar"
+  }
+}

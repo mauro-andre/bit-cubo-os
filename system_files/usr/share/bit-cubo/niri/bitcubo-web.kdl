@@ -1,6 +1,6 @@
 // Bit Cubo Web — popups/OAuth flutuando no niri.
 window-rule {
-    match app-id=r#"^bitcubo-web-browser-popup$"#
+    match app-id=r#"^bitcubo-web-browser-popup"#
     open-floating true
 }
 

@@ -1,0 +1,62 @@
+{
+  "Search apps and web apps…": {
+    "Search apps and web apps…": "Pesquisar apps e web apps…"
+  },
+  "All": {
+    "All": "Todos"
+  },
+  "Apps": {
+    "Apps": "Apps"
+  },
+  "Web Apps": {
+    "Web Apps": "Web apps"
+  },
+  "Files": {
+    "Files": "Arquivos"
+  },
+  "No results": {
+    "No results": "Nenhum resultado"
+  },
+  "Type to search files": {
+    "Type to search files": "Digite para buscar arquivos"
+  },
+  "Searching…": {
+    "Searching…": "Pesquisando…"
+  },
+  "App": {
+    "App": "App"
+  },
+  "Web app": {
+    "Web app": "Web app"
+  },
+  "File": {
+    "File": "Arquivo"
+  },
+  "Folder": {
+    "Folder": "Pasta"
+  },
+  "Open": {
+    "Open": "Abrir"
+  },
+  "Pin to Bit Cubo Tasks": {
+    "Pin to Bit Cubo Tasks": "Fixar no Bit Cubo Tasks"
+  },
+  "Unpin from Bit Cubo Tasks": {
+    "Unpin from Bit Cubo Tasks": "Desafixar do Bit Cubo Tasks"
+  },
+  "Uninstall": {
+    "Uninstall": "Desinstalar"
+  },
+  "Cancel": {
+    "Cancel": "Cancelar"
+  },
+  "Uninstall %1?": {
+    "Uninstall %1?": "Desinstalar %1?"
+  },
+  "The launcher entry, icon and installed app registration will be removed. Browser profile data is kept.": {
+    "The launcher entry, icon and installed app registration will be removed. Browser profile data is kept.": "O atalho, o ícone e o registro do app instalado serão removidos. Os dados do perfil do navegador serão mantidos."
+  },
+  "↑↓ Navigate · Enter Open · Esc Close": {
+    "↑↓ Navigate · Enter Open · Esc Close": "↑↓ Navegar · Enter Abrir · Esc Fechar"
+  }
+}

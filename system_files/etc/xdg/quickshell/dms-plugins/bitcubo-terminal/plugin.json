@@ -1,11 +1,13 @@
 {
   "id": "bitcuboTerminal",
   "name": "Bit Cubo Terminal",
-  "description": "Sincroniza o tema dark/light do kitty com o modo do DMS",
+  "description": "Synchronizes the kitty dark/light theme with the DMS mode",
   "version": "1.0.0",
   "author": "Bit Cubo",
   "type": "composite",
-  "capabilities": ["daemon"],
+  "capabilities": [
+    "daemon"
+  ],
   "components": {
     "daemon": "./TerminalTheme.qml"
   },

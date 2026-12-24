@@ -102,8 +102,16 @@ class FaviconDownloadCallback : public CefDownloadImageCallback {
 
 }  // namespace
 
-HostClient::HostClient(int window_id, bool app_mode, std::string app_id)
-    : window_id_(window_id), app_mode_(app_mode), app_id_(std::move(app_id)) {}
+HostClient::HostClient(int window_id,
+                       bool app_mode,
+                       std::string app_id,
+                       bool toolbar_enabled,
+                       bool floating_popup)
+    : window_id_(window_id),
+      app_mode_(app_mode),
+      app_id_(std::move(app_id)),
+      toolbar_enabled_(toolbar_enabled),
+      floating_popup_(floating_popup) {}
 
 HostClient::~HostClient() = default;
 
@@ -214,7 +222,11 @@ bool HostClient::OnOpenURLFromTab(
     case CEF_WOD_SWITCH_TO_TAB:
     case CEF_WOD_NEW_PICTURE_IN_PICTURE:
     case CEF_WOD_NEW_SPLIT_VIEW:
-      OpenBrowserWindow(url);
+      if (app_mode_) {
+        OpenAppWindow(app_id_, url);
+      } else {
+        OpenBrowserWindow(url);
+      }
       return true;
     default:
       return false;
@@ -240,19 +252,42 @@ bool HostClient::OnBeforePopup(
   const bool script_popup =
       popup_features.isPopup != 0 ||
       target_disposition == CEF_WOD_NEW_POPUP;
-  const bool with_toolbar = !url.empty() && !script_popup;
-  popup_toolbar_queue_.push_back(with_toolbar);
+  const bool floating_popup = script_popup;
+  const bool with_toolbar = !app_mode_ && !script_popup;
+
+  WindowInfo info;
+  info.id = HostRegistry::Instance().ReserveWindowId();
+  info.url = url;
+  if (floating_popup) {
+    info.app_mode = app_mode_;
+    info.app_id =
+        "bitcubo-web-browser-popup-" + std::to_string(info.id);
+  } else if (app_mode_) {
+    info.app_mode = true;
+    info.app_id = app_id_;
+  } else {
+    info.app_mode = false;
+    info.app_id = "bitcubo-web-browser-" + std::to_string(info.id);
+  }
+  HostRegistry::Instance().AddWindow(info);
+  pending_popup_windows_[popup_id] = info.id;
+
+  client = new HostClient(info.id, info.app_mode, info.app_id,
+                          with_toolbar, floating_popup);
   return false;
 }
 
-bool HostClient::ConsumePopupToolbar() {
+void HostClient::OnBeforePopupAborted(CefRefPtr<CefBrowser> browser,
+                                      int popup_id) {
   CEF_REQUIRE_UI_THREAD();
-  if (popup_toolbar_queue_.empty()) {
-    return false;
+  auto it = pending_popup_windows_.find(popup_id);
+  if (it == pending_popup_windows_.end()) {
+    return;
   }
-  const bool value = popup_toolbar_queue_.front();
-  popup_toolbar_queue_.pop_front();
-  return value;
+  const int window_id = it->second;
+  pending_popup_windows_.erase(it);
+  HostRegistry::Instance().RemoveWindow(window_id);
+  RemoveFaviconFile(window_id);
 }
 
 void HostClient::OnLoadError(CefRefPtr<CefBrowser> browser,
@@ -273,6 +308,17 @@ bool HostClient::OnChromeCommand(
     int command_id,
     cef_window_open_disposition_t disposition) {
   CEF_REQUIRE_UI_THREAD();
+
+  // All "exit/close app" entry points must close only the current window.
+  // The host process exits naturally when its last browser closes.
+  if (command_id == ChromeCommand("IDC_EXIT") ||
+      command_id == ChromeCommand("IDC_CLOSE_WINDOW") ||
+      command_id == ChromeCommand("IDC_CLOSE_TAB")) {
+    if (browser && browser->GetHost()) {
+      browser->GetHost()->TryCloseBrowser();
+    }
+    return true;
+  }
 
   if (command_id == ChromeCommand("IDC_NEW_TAB") ||
       command_id == ChromeCommand("IDC_NEW_WINDOW")) {
@@ -358,7 +404,11 @@ bool HostClient::OnContextMenuCommand(
       command_id == ChromeCommand("IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW")) {
     const std::string url = params->GetLinkUrl().ToString();
     if (!url.empty()) {
-      OpenBrowserWindow(url);
+      if (app_mode_) {
+        OpenAppWindow(app_id_, url);
+      } else {
+        OpenBrowserWindow(url);
+      }
       return true;
     }
     return false;
@@ -370,7 +420,11 @@ bool HostClient::OnContextMenuCommand(
       command_id == ChromeCommand("IDC_CONTENT_CONTEXT_OPENAVNEWTAB")) {
     const std::string url = params->GetSourceUrl().ToString();
     if (!url.empty()) {
-      OpenBrowserWindow(url);
+      if (app_mode_) {
+        OpenAppWindow(app_id_, url);
+      } else {
+        OpenBrowserWindow(url);
+      }
       return true;
     }
     return false;

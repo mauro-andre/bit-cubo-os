@@ -22,6 +22,9 @@ fi
 # Regras do Bit Cubo Web em configs niri existentes (aditivo, não sobrescreve).
 if [ ! -e "$cfg/niri/bitcubo-web.kdl" ]; then
   cp "$share/niri/bitcubo-web.kdl" "$cfg/niri/bitcubo-web.kdl"
+elif grep -qs '\^bitcubo-web-browser-popup\$' "$cfg/niri/bitcubo-web.kdl"; then
+  # v2: popups têm app_id único por janela; casar por prefixo.
+  sed -i 's/\^bitcubo-web-browser-popup\$/^bitcubo-web-browser-popup/' "$cfg/niri/bitcubo-web.kdl"
 fi
 if ! grep -qs 'bitcubo-web\.kdl' "$niri_cfg"; then
   printf '\n// Bit Cubo Web — popups/OAuth flutuando.\ninclude optional=true "bitcubo-web.kdl"\n' >> "$niri_cfg"
@@ -36,6 +39,23 @@ fi
 # Primeiro login da casa: sem wizard "What's New" do DMS (tudo já vem baked).
 [ -e "$cfg/dms/.firstlaunch" ] || : > "$cfg/dms/.firstlaunch"
 [ -e "$cfg/dms/.changelog-2.2" ] || printf '2.2\n' > "$cfg/dms/.changelog-2.2"
+
+# Bit Cubo Tray/Launcher: substitui os widgets systemTray/launcherButton do DMS no
+# barConfig existente (uma vez), preservando o restante da configuração do usuário.
+tray_marker="$state/bit-cubo-tray-plugin"
+if [ ! -e "$tray_marker" ]; then
+  bar_cfg="$cfg/dms/config.d/00-bitcubo.json"
+  if [ -f "$bar_cfg" ] && grep -qsE '"(systemTray|launcherButton)"' "$bar_cfg"; then
+    tmp="$(mktemp)"
+    if jq 'walk(if type == "array" then map(if . == "systemTray" then "bitcuboTray" elif . == "launcherButton" then "bitcuboLauncher" else . end) else . end)' "$bar_cfg" > "$tmp" 2>/dev/null; then
+      mv "$tmp" "$bar_cfg"
+    else
+      rm -f "$tmp"
+    fi
+  fi
+  mkdir -p "$state"
+  : > "$tray_marker"
+fi
 
 # Plugin settings: habilita os plugins da casa sem apagar escolhas do usuário.
 ps="$cfg/dms/plugin_settings.json"

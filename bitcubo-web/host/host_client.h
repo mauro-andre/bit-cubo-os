@@ -1,7 +1,7 @@
 #ifndef BITCUBO_WEB_HOST_CLIENT_H_
 #define BITCUBO_WEB_HOST_CLIENT_H_
 
-#include <deque>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -18,7 +18,11 @@ class HostClient : public CefClient,
                    public CefLoadHandler,
                    public CefRequestHandler {
  public:
-  HostClient(int window_id, bool app_mode, std::string app_id);
+  HostClient(int window_id,
+             bool app_mode,
+             std::string app_id,
+             bool toolbar_enabled,
+             bool floating_popup);
   ~HostClient() override;
 
   CefRefPtr<CefCommandHandler> GetCommandHandler() override { return this; }
@@ -76,7 +80,14 @@ class HostClient : public CefClient,
       CefRefPtr<CefDictionaryValue>& extra_info,
       bool* no_javascript_access) override;
 
-  bool ConsumePopupToolbar();
+  int window_id() const { return window_id_; }
+  bool app_mode() const { return app_mode_; }
+  const std::string& app_id() const { return app_id_; }
+  bool toolbar_enabled() const { return toolbar_enabled_; }
+  bool floating_popup() const { return floating_popup_; }
+
+  void OnBeforePopupAborted(CefRefPtr<CefBrowser> browser,
+                            int popup_id) override;
 
   void OnLoadError(CefRefPtr<CefBrowser> browser,
                    CefRefPtr<CefFrame> frame,
@@ -105,8 +116,10 @@ class HostClient : public CefClient,
   const int window_id_;
   const bool app_mode_;
   const std::string app_id_;
+  const bool toolbar_enabled_;
+  const bool floating_popup_;
   bool is_closing_ = false;
-  std::deque<bool> popup_toolbar_queue_;
+  std::map<int, int> pending_popup_windows_;
 
   IMPLEMENT_REFCOUNTING(HostClient);
 };

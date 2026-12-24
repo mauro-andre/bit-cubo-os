@@ -39,7 +39,7 @@
       ],
       "showOnLastDisplay": true,
       "leftWidgets": [
-        "launcherButton",
+        "bitcuboLauncher",
         "workspaceSwitcher",
         {
           "id": "bitcuboTasks",
@@ -51,7 +51,7 @@
       ],
       "rightWidgets": [
         "bitcuboSystem",
-        "systemTray",
+        "bitcuboTray",
         "notificationButton",
         "battery",
         "controlCenterButton"

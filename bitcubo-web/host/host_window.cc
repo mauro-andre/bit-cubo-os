@@ -25,14 +25,18 @@ std::map<int, CefRefPtr<CefWindow>>& UiWindows() {
 class HostPopupWindowDelegate : public CefWindowDelegate {
  public:
   HostPopupWindowDelegate(CefRefPtr<CefBrowserView> browser_view,
-                          bool is_floating_popup)
+                          bool is_floating_popup,
+                          std::string app_id,
+                          int window_id)
       : browser_view_(browser_view),
-        app_id_(is_floating_popup ? "bitcubo-web-browser-popup"
-                                  : "bitcubo-web-browser") {}
+        app_id_(std::move(app_id)),
+        window_id_(window_id),
+        is_floating_popup_(is_floating_popup) {}
 
   void OnWindowCreated(CefRefPtr<CefWindow> window) override {
     CEF_REQUIRE_UI_THREAD();
     window_ = window;
+    UiWindows()[window_id_] = window;
     CefBoxLayoutSettings layout_settings;
     layout_settings.horizontal = false;
     layout_settings.between_child_spacing = 0;
@@ -45,6 +49,9 @@ class HostPopupWindowDelegate : public CefWindowDelegate {
 
   void OnWindowDestroyed(CefRefPtr<CefWindow> window) override {
     CEF_REQUIRE_UI_THREAD();
+    UiWindows().erase(window_id_);
+    HostRegistry::Instance().RemoveWindow(window_id_);
+    RemoveFaviconFile(window_id_);
     window_ = nullptr;
     browser_view_ = nullptr;
   }
@@ -82,6 +89,8 @@ class HostPopupWindowDelegate : public CefWindowDelegate {
  private:
   CefRefPtr<CefBrowserView> browser_view_;
   const std::string app_id_;
+  const int window_id_;
+  const bool is_floating_popup_;
   CefRefPtr<CefWindow> window_;
 
   IMPLEMENT_REFCOUNTING(HostPopupWindowDelegate);
@@ -135,7 +144,17 @@ class HostPopupBrowserViewDelegate : public CefBrowserViewDelegate {
       const CefBrowserSettings& settings,
       CefRefPtr<CefClient> client,
       bool is_devtools) override {
-    return new HostPopupBrowserViewDelegate(with_toolbar_);
+    if (is_devtools) {
+      return nullptr;
+    }
+    auto* host_client = static_cast<HostClient*>(client.get());
+    if (!host_client) {
+      return nullptr;
+    }
+    pending_popup_window_id_ = host_client->window_id();
+    pending_popup_app_id_ = host_client->app_id();
+    pending_popup_floating_ = host_client->floating_popup();
+    return new HostPopupBrowserViewDelegate(host_client->toolbar_enabled());
   }
 
   bool OnPopupBrowserViewCreated(
@@ -146,12 +165,19 @@ class HostPopupBrowserViewDelegate : public CefBrowserViewDelegate {
       return false;
     }
     CefWindow::CreateTopLevelWindow(new HostPopupWindowDelegate(
-        popup_browser_view, /*is_floating_popup=*/!with_toolbar_));
+        popup_browser_view, pending_popup_floating_,
+        pending_popup_app_id_, pending_popup_window_id_));
+    pending_popup_window_id_ = 0;
+    pending_popup_app_id_.clear();
+    pending_popup_floating_ = false;
     return true;
   }
 
  private:
   const bool with_toolbar_;
+  int pending_popup_window_id_ = 0;
+  std::string pending_popup_app_id_;
+  bool pending_popup_floating_ = false;
   CefRefPtr<CefBrowserView> browser_view_;
   bool toolbar_added_ = false;
   IMPLEMENT_REFCOUNTING(HostPopupBrowserViewDelegate);
@@ -263,9 +289,14 @@ class HostWindowDelegate : public CefWindowDelegate,
     if (is_devtools) {
       return nullptr;
     }
-    const bool with_toolbar = client_ && client_->ConsumePopupToolbar();
-    pending_popup_with_toolbar_ = with_toolbar;
-    return new HostPopupBrowserViewDelegate(with_toolbar);
+    auto* host_client = static_cast<HostClient*>(client.get());
+    if (!host_client) {
+      return nullptr;
+    }
+    pending_popup_window_id_ = host_client->window_id();
+    pending_popup_app_id_ = host_client->app_id();
+    pending_popup_floating_ = host_client->floating_popup();
+    return new HostPopupBrowserViewDelegate(host_client->toolbar_enabled());
   }
 
   bool OnPopupBrowserViewCreated(CefRefPtr<CefBrowserView> browser_view,
@@ -274,10 +305,12 @@ class HostWindowDelegate : public CefWindowDelegate,
     if (is_devtools) {
       return false;
     }
-    const bool with_toolbar = pending_popup_with_toolbar_;
-    pending_popup_with_toolbar_ = false;
     CefWindow::CreateTopLevelWindow(new HostPopupWindowDelegate(
-        popup_browser_view, /*is_floating_popup=*/!with_toolbar));
+        popup_browser_view, pending_popup_floating_,
+        pending_popup_app_id_, pending_popup_window_id_));
+    pending_popup_window_id_ = 0;
+    pending_popup_app_id_.clear();
+    pending_popup_floating_ = false;
     return true;
   }
 
@@ -289,7 +322,9 @@ class HostWindowDelegate : public CefWindowDelegate,
   CefRefPtr<CefBrowserView> browser_view_;
   CefRefPtr<CefWindow> window_;
   bool toolbar_added_ = false;
-  bool pending_popup_with_toolbar_ = false;
+  int pending_popup_window_id_ = 0;
+  std::string pending_popup_app_id_;
+  bool pending_popup_floating_ = false;
 
   IMPLEMENT_REFCOUNTING(HostWindowDelegate);
 };
@@ -301,7 +336,8 @@ void OpenHostWindow(int window_id,
                     const std::string& app_id,
                     const std::string& url) {
   CEF_REQUIRE_UI_THREAD();
-  CefRefPtr<HostClient> client(new HostClient(window_id, app_mode, app_id));
+  CefRefPtr<HostClient> client(
+      new HostClient(window_id, app_mode, app_id, !app_mode, false));
   CefRefPtr<HostWindowDelegate> delegate(new HostWindowDelegate(
       client, url, app_mode, app_id, window_id));
   CefWindow::CreateTopLevelWindow(delegate);
@@ -316,6 +352,17 @@ void OpenBrowserWindow(const std::string& url) {
   info.url = url;
   HostRegistry::Instance().AddWindow(info);
   OpenHostWindow(info.id, false, info.app_id, url);
+}
+
+void OpenAppWindow(const std::string& app_id, const std::string& url) {
+  CEF_REQUIRE_UI_THREAD();
+  WindowInfo info;
+  info.id = HostRegistry::Instance().ReserveWindowId();
+  info.app_mode = true;
+  info.app_id = app_id.empty() ? "bitcubo-web-app" : app_id;
+  info.url = url;
+  HostRegistry::Instance().AddWindow(info);
+  OpenHostWindow(info.id, true, info.app_id, url);
 }
 
 void FocusHostWindow(int window_id) {

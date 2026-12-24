@@ -53,7 +53,7 @@ for f in "${files[@]}"; do
     --arg icon "$icon" \
     --arg wm "$wm" \
     --arg desktop_id "$desktop_id" \
-    '{id:$id, name:$name, icon:$icon, wm_class:$wm, desktop_id:$desktop_id}' >> "$tmp"
+    '{id:$id, name:$name, icon:$icon, wm_class:$wm, desktop_id:$desktop_id, source:"chromium"}' >> "$tmp"
 done
 
 # Apps registrados pelo bitcubo-webd (Bit Cubo Web). Mantém os PWAs antigos do
@@ -63,11 +63,13 @@ if command -v bitcubo-web >/dev/null 2>&1; then
     if [ -n "$apps" ] && [ "$apps" != "[]" ]; then
       jq -c '.[]? | {
         id: .app_id,
+        slug: .slug,
         name: .name,
         icon: .icon_path,
         wm_class: .app_id,
         desktop_id: ((.desktop_file // "") | split("/") | last | sub("\\.desktop$"; "")),
-        url: .start_url
+        url: .start_url,
+        source: "bitcubo-web"
       }' <<< "$apps" >> "$tmp" || true
     fi
   fi
