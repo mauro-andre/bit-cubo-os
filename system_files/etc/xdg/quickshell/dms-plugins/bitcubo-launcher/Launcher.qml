@@ -213,8 +213,10 @@ PluginComponent {
         }
         root.results = out;
         root.selectedIndex = 0;
-        if (resultsList)
+        if (resultsList) {
             resultsList.currentIndex = 0;
+            resultsList.resetScroll();
+        }
     }
 
     function scheduleFileSearch(q) {
@@ -247,8 +249,10 @@ PluginComponent {
             }
             root.results = out;
             root.selectedIndex = 0;
-            if (resultsList)
+            if (resultsList) {
                 resultsList.currentIndex = 0;
+                resultsList.resetScroll();
+            }
         });
     }
 
@@ -278,7 +282,7 @@ PluginComponent {
         root.selectedIndex = (root.selectedIndex + delta + n) % n;
         if (resultsList) {
             resultsList.currentIndex = root.selectedIndex;
-            resultsList.positionViewAtIndex(root.selectedIndex, ListView.Contain);
+            resultsList.revealIndex(root.selectedIndex);
         }
     }
 
@@ -760,14 +764,14 @@ PluginComponent {
                         width: parent.width
                         height: Math.max(120, parent.height - searchField.height - 32 - footerText.implicitHeight - Theme.spacingM * 3)
 
-                        ListView {
+                        DListView {
                             id: resultsList
                             anchors.fill: parent
                             clip: true
-                            boundsBehavior: Flickable.StopAtBounds
                             spacing: 2
                             model: root.results
                             currentIndex: root.selectedIndex
+                            highlightFollowsCurrentItem: false
                             visible: root.results.length > 0
 
                             delegate: Rectangle {
