@@ -76,7 +76,7 @@ em `system_files/`: `bitcubo-web.desktop`, ícone `bitcubo-web.svg`, D-Bus
 
 Por padrão o build usa o archive customizado do CEF 150 com codecs
 proprietários (H.264/AAC/MP3) e Widevine, publicado no GitHub Releases
-(`cef-150.0.26-custom.1`). Para atualizar o motor, gere um novo archive no
+(`cef-150.0.26-custom.2`). Para atualizar o motor, gere um novo archive no
 mesmo layout de distribuição do CEF e atualize `CEF_URL`/`CEF_SHA256` nos
 defaults do `Containerfile`/`build-artifacts.sh`. Detalhes do build e dos
 testes em [`docs/CEF_CUSTOM.md`](docs/CEF_CUSTOM.md).
