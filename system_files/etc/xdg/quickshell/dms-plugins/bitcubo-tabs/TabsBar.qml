@@ -42,6 +42,8 @@ PluginComponent {
     readonly property int tabTitleGap: 6
     readonly property int plusButtonWidth: 32
     readonly property int maxVisibleWorkspaces: 5
+    property int layoutRevision: 0
+    property bool startupNudge: false
     readonly property real tabMaxAreaWidth: {
         var screen = root.parentScreen;
         var width = Number((screen && screen.width) || 1440);
@@ -72,16 +74,69 @@ PluginComponent {
         onTriggered: root.syncTabsModel()
     }
 
-    // Segurança contra corrida de inicialização (SessionData/ícones ainda
-    // carregando quando a barra nasce): reavalia pins e ícones uma vez.
+    // Segurança contra corrida de inicialização (SessionData/ícones/largura da
+    // barra ainda carregando quando o plugin nasce): reavalia modelo e layout
+    // algumas vezes nos primeiros segundos.
     Timer {
-        id: bootPinsRefreshTimer
-        interval: 900
+        id: startupRefreshTimer
+        interval: 200
+        running: true
+        repeat: true
+        property int ticks: 0
+        onTriggered: {
+            ticks++;
+            root.layoutRevision++;
+            root.pinsRevision++;
+            root.desktopRevision++;
+            root.scheduleTabsSync();
+            if (ticks >= 30)
+                stop();
+        }
+    }
+
+    // Pequeno pulso de largura para forçar o DMS a remedir a seção da barra
+    // caso o primeiro frame tenha sido calculado antes dos pins/ícones.
+    Timer {
+        id: startupNudgeOnTimer
+        interval: 600
         running: true
         repeat: false
         onTriggered: {
-            root.pinsRevision++;
-            root.desktopRevision++;
+            root.startupNudge = true;
+            root.layoutRevision++;
+        }
+    }
+
+    Timer {
+        id: startupNudgeOffTimer
+        interval: 1100
+        running: true
+        repeat: false
+        onTriggered: {
+            root.startupNudge = false;
+            root.layoutRevision++;
+        }
+    }
+
+    Timer {
+        id: startupNudgeOn2Timer
+        interval: 2600
+        running: true
+        repeat: false
+        onTriggered: {
+            root.startupNudge = true;
+            root.layoutRevision++;
+        }
+    }
+
+    Timer {
+        id: startupNudgeOff2Timer
+        interval: 3200
+        running: true
+        repeat: false
+        onTriggered: {
+            root.startupNudge = false;
+            root.layoutRevision++;
         }
     }
 
@@ -174,11 +229,13 @@ PluginComponent {
         target: DesktopEntries
         function onApplicationsChanged() {
             root.desktopRevision++;
+            root.layoutRevision++;
         }
     }
 
     Component.onCompleted: {
         root.pinsRevision++;
+        root.layoutRevision++;
         root.scheduleTabsSync();
     }
 
@@ -242,14 +299,21 @@ PluginComponent {
         target: SessionData
         function onLoaded() {
             root.pinsRevision++;
+            root.layoutRevision++;
             root.scheduleTabsSync();
         }
-        function onBarPinnedAppsChanged() { root.pinsRevision++; }
+        function onBarPinnedAppsChanged() {
+            root.pinsRevision++;
+            root.layoutRevision++;
+        }
     }
 
     Connections {
         target: IconThemeService
-        function onReadyChanged() { root.desktopRevision++; }
+        function onReadyChanged() {
+            root.desktopRevision++;
+            root.layoutRevision++;
+        }
     }
 
     readonly property var pinModel: {
@@ -1273,7 +1337,7 @@ PluginComponent {
                 smooth: true
                 mipmap: true
                 asynchronous: true
-                visible: status === Image.Ready
+                visible: cell.iconSource.length > 0 && status === Image.Ready
             }
 
             StyledText {
@@ -1322,7 +1386,7 @@ PluginComponent {
                     smooth: true
                     mipmap: true
                     asynchronous: true
-                    visible: status === Image.Ready
+                    visible: cell.iconSource.length > 0 && status === Image.Ready
                 }
 
                 StyledText {
@@ -1731,8 +1795,46 @@ PluginComponent {
         Item {
             id: barItem
 
-            implicitWidth: row.implicitWidth
-            implicitHeight: row.implicitHeight
+            readonly property real dotsWidth: {
+                if (!root.showWorkspaceDots)
+                    return 0;
+                var list = root.workspaceEntries || [];
+                var w = 0;
+                for (var i = 0; i < list.length; i++) {
+                    if (i > 0)
+                        w += 2;
+                    w += workspaceModel.isActive(list[i]) ? 16 : 10;
+                }
+                return w;
+            }
+            readonly property real pinsWidth: {
+                var count = root.pinModel ? root.pinModel.length : 0;
+                if (count <= 0)
+                    return 0;
+                return count * root.pinCellW + (count - 1) * 2;
+            }
+            readonly property real tabsSeparatorWidth: (root.pinModel.length > 0 && tabsModel.count > 0) ? 10 : 0
+            readonly property real runsWidth: tabsModel.count > 0 ? runsRow.implicitWidth : 0
+            readonly property real contentWidth: {
+                root.layoutRevision;
+                return pinsWidth + tabsSeparatorWidth + runsWidth;
+            }
+            readonly property real viewportWidth: {
+                root.layoutRevision;
+                return Math.min(contentWidth, root.tabMaxAreaWidth);
+            }
+            readonly property real rowWidth: {
+                root.layoutRevision;
+                root.startupNudge;
+                var w = dotsWidth;
+                if (root.showWorkspaceDots && (root.pinModel.length > 0 || tabsModel.count > 0))
+                    w += 10;
+                w += viewportWidth + root.plusButtonWidth;
+                return w + (root.startupNudge ? 0.5 : 0);
+            }
+
+            implicitWidth: rowWidth
+            implicitHeight: root.cellH
 
             Component.onCompleted: {
                 root.barRowItem = barItem;
@@ -1753,6 +1855,8 @@ PluginComponent {
 
             Row {
                 id: row
+                width: barItem.rowWidth
+                height: root.cellH
                 spacing: 0
 
                 // Workspace dots: discretos, sem pill; o ativo alonga em cor de destaque.
@@ -1760,6 +1864,7 @@ PluginComponent {
                     id: workspaceDotsRow
                     visible: root.showWorkspaceDots
                     anchors.verticalCenter: parent.verticalCenter
+                    width: barItem.dotsWidth
                     spacing: 2
 
                     Repeater {
@@ -1843,14 +1948,14 @@ PluginComponent {
                 // Faixa rolável de pinned apps + abas abertas.
                 Item {
                     id: tabViewport
-                    width: Math.min(tabsContentRow.implicitWidth, root.tabMaxAreaWidth)
+                    width: barItem.viewportWidth
                     height: row.height
                     clip: true
 
                     Flickable {
                         id: tabsFlickable
                         anchors.fill: parent
-                        contentWidth: tabsContentRow.implicitWidth
+                        contentWidth: barItem.contentWidth
                         contentHeight: height
                         interactive: false
                         boundsBehavior: Flickable.StopAtBounds
@@ -1868,12 +1973,14 @@ PluginComponent {
                         Row {
                             id: tabsContentRow
                             spacing: 2
-                            width: implicitWidth
+                            width: barItem.contentWidth
                             height: tabsFlickable.height
 
                             Row {
                                 id: pinsRow
                                 visible: root.pinModel.length > 0
+                                width: barItem.pinsWidth
+                                height: tabsFlickable.height
                                 spacing: 2
 
                                 Repeater {
