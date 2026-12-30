@@ -17,5 +17,8 @@
   },
   "bitcuboLauncher": {
     "enabled": true
+  },
+  "bitcuboTabs": {
+    "enabled": true
   }
 }

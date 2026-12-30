@@ -218,6 +218,16 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     janela e fechar todas as janelas da coluna. Ações que dependem de foco fazem
     `focus-window --id` + ação na mesma linha `sh -c`; labels de maximizar/tela cheia/abas
     são detectados pela geometria (`tile_size` vs `logical` do output) e atualizam no menu.
+    **Chrome de abas `bitcuboTabs` (padrão atual):** o plugin
+    `/etc/xdg/quickshell/dms-plugins/bitcubo-tabs/` substitui `bitcuboTasks` +
+    `workspaceSwitcher` + clock central. A barra fica full-width no topo
+    (`barLengthPercent: 100`, `attachToScreenEdge: true`), com launcher + workspace dots
+    discretos + pinned apps (só ícone) + abas (colunas do workspace atual, sem flutuantes) +
+    botão `+` no fim; relógio/calendário e demais widgets vão para a direita. Arrastar abas
+    continua usando `move-column-to-index`; `+` abre `chrome://newtab/` e move a coluna para
+    o fim. O `seed.sh` migra o `00-bitcubo.json` uma vez com backup
+    `.pre-bitcubotabs.bak`, preservando widgets extras; `bitcuboTasks` fica instalado como
+    rollback.
 18. **DMS What's New:** modal de release aparece no primeiro login se não houver
     `~/.config/dms/.changelog-2.2` (conteúdo `2.2\n`) e `.firstlaunch`; o seed cria os dois.
     `[shell]`/FirstLaunch: com settings já existente o DMS marca silenciosamente como não-first.

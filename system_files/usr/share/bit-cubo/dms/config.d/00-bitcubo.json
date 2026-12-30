@@ -40,16 +40,14 @@
       "showOnLastDisplay": true,
       "leftWidgets": [
         "bitcuboLauncher",
-        "workspaceSwitcher",
         {
-          "id": "bitcuboTasks",
+          "id": "bitcuboTabs",
           "enabled": true
         }
       ],
-      "centerWidgets": [
-        "clock"
-      ],
+      "centerWidgets": [],
       "rightWidgets": [
+        "clock",
         "bitcuboSystem",
         "bitcuboTray",
         "notificationButton",
@@ -58,12 +56,12 @@
       ],
       "spacing": 6,
       "innerPadding": 6,
-      "barInsetPadding": 4,
+      "barInsetPadding": 0,
       "barLengthPadding": 0,
       "barLengthMode": "percent",
-      "barLengthPercent": 80,
+      "barLengthPercent": 100,
       "bottomGap": 0,
-      "attachToScreenEdge": false,
+      "attachToScreenEdge": true,
       "followInterfaceStyle": false,
       "transparency": 0.22,
       "surfaceColor": "default",

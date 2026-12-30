@@ -1,0 +1,15 @@
+{
+  "id": "bitcuboTabs",
+  "name": "Bit Cubo Tabs",
+  "description": "Pinned apps, discreet workspace dots and open niri columns as browser-style tabs, with drag to reorder",
+  "version": "1.0.0",
+  "author": "Bit Cubo",
+  "type": "widget",
+  "capabilities": [
+    "dankbar-widget"
+  ],
+  "icon": "tab",
+  "component": "./TabsBar.qml",
+  "requires_dms": ">=2.2.0",
+  "permissions": []
+}

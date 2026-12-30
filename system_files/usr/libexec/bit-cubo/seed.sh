@@ -82,6 +82,48 @@ fi
 tmp="$(mktemp)"
 jq 'del(.bitcuboWindows)' "$ps" > "$tmp" && mv "$tmp" "$ps"
 
+# bitcuboTabs: troca a taskbar DMS pelo chrome de abas (uma vez, com backup).
+# Move workspace dots para dentro do plugin, tira o clock do centro e coloca-o
+# à direita junto aos demais; preserva widgets extras e escolhas de aparência.
+tabs_marker="$state/bit-cubo-tabs-plugin"
+if [ ! -e "$tabs_marker" ]; then
+  bar_cfg="$cfg/dms/config.d/00-bitcubo.json"
+  if [ -f "$bar_cfg" ]; then
+    cp -a "$bar_cfg" "$bar_cfg.pre-bitcubotabs.bak"
+    tmp="$(mktemp)"
+    if jq '
+      def isWidget($id): . == $id or (type == "object" and .id == $id);
+      .barConfigs |= map(
+        (if ((.leftWidgets // []) | map(isWidget("bitcuboTasks") or isWidget("workspaceSwitcher")) | any)
+         then
+           .leftWidgets = (
+             (if ((.leftWidgets // []) | map(isWidget("bitcuboLauncher")) | any) then ["bitcuboLauncher"] else [] end)
+             + ((.leftWidgets // []) | map(select((isWidget("bitcuboLauncher") or isWidget("bitcuboTasks") or isWidget("workspaceSwitcher") or isWidget("bitcuboTabs")) | not)))
+             + [{"id":"bitcuboTabs","enabled":true}]
+           )
+         else . end)
+        | (if ((.centerWidgets // []) | map(isWidget("clock")) | any)
+           then
+             .centerWidgets = ((.centerWidgets // []) | map(select(isWidget("clock") | not)))
+             | .rightWidgets = (
+                 (if ((.rightWidgets // []) | map(isWidget("clock")) | any) then [] else ["clock"] end)
+                 + ((.rightWidgets // []) | map(select(isWidget("clock") | not)))
+               )
+           else . end)
+        | (if (.barLengthPercent == 80 or .barLengthPercent == null) then .barLengthPercent = 100 else . end)
+        | (if (.attachToScreenEdge == false or .attachToScreenEdge == null) then .attachToScreenEdge = true else . end)
+        | (if (.barInsetPadding == 4 or .barInsetPadding == -1 or .barInsetPadding == null) then .barInsetPadding = 0 else . end)
+      )
+    ' "$bar_cfg" > "$tmp" 2>/dev/null; then
+      mv "$tmp" "$bar_cfg"
+    else
+      rm -f "$tmp"
+    fi
+  fi
+  mkdir -p "$state"
+  : > "$tabs_marker"
+fi
+
 # Navegador padrão nativo: instalações antigas (Kinoite) apontavam para o Chromium
 # Flatpak (`org.chromium.Chromium.desktop`) ou para o desktop file legado do Fedora.
 mime="$cfg/mimeapps.list"
