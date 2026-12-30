@@ -81,6 +81,23 @@ mime="$cfg/mimeapps.list"
 if [ -f "$mime" ] && grep -qE 'org\.chromium\.Chromium\.desktop|fedora-chromium-browser\.desktop' "$mime"; then
   sed -i -E 's/org\.chromium\.Chromium\.desktop/chromium-browser.desktop/g; s/fedora-chromium-browser\.desktop/chromium-browser.desktop/g' "$mime"
 fi
+# Ícones de web apps do Bit Cubo Web: atualiza em background ícones antigos
+# de baixa resolução a partir dos ícones em alta resolução publicados pelo site.
+web_icons="/usr/libexec/bit-cubo/web-icons-refresh"
+if [ -x "$web_icons" ] && command -v bitcubo-web >/dev/null 2>&1; then
+  if apps="$(bitcubo-web apps --json 2>/dev/null)" && [ -n "$apps" ] && [ "$apps" != "[]" ]; then
+    if command -v systemd-run >/dev/null 2>&1; then
+      env_args=()
+      [ -n "${XDG_DATA_HOME:-}" ] && env_args+=(--setenv="XDG_DATA_HOME=$XDG_DATA_HOME")
+      [ -n "${BITCUBO_WEB_DATA_DIR:-}" ] && env_args+=(--setenv="BITCUBO_WEB_DATA_DIR=$BITCUBO_WEB_DATA_DIR")
+      systemd-run --user --quiet --collect --unit=bit-cubo-web-icons "${env_args[@]}" "$web_icons" >/dev/null 2>&1 \
+        || (setsid "$web_icons" >/dev/null 2>&1 < /dev/null &)
+    else
+      (setsid "$web_icons" >/dev/null 2>&1 < /dev/null &)
+    fi
+  fi
+fi
+
 # Migração única do navegador padrão herdado do Chromium para o Bit Cubo Web.
 web_marker="$state/bit-cubo-web-default"
 if [ ! -e "$web_marker" ]; then

@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.Common
 import qs.Services
+import qs.DCommon.Common as DCommonCommon
 import qs.DCommon.Widgets
 import qs.Widgets
 import qs.Modules.Plugins
@@ -374,7 +375,17 @@ PluginComponent {
 
     function appIconSource(appId, title) {
         root.webRevision;
-        var webWindow = root.webWindows[String(appId || "")];
+        var id = String(appId || "");
+        if (id.indexOf("bitcubo-web-app-") === 0 && id.indexOf("bitcubo-web-app-site-") !== 0) {
+            var installedId = Paths.moddedAppId(id);
+            var installedEntry = DesktopEntries.heuristicLookup(installedId);
+            if (installedEntry) {
+                var installedIcon = Paths.getAppIcon(installedId, installedEntry);
+                if (installedIcon)
+                    return IconThemeService.bareIcon(installedIcon);
+            }
+        }
+        var webWindow = root.webWindows[id];
         if (webWindow && webWindow.favicon_path) {
             var faviconPath = String(webWindow.favicon_path);
             if (faviconPath.length > 0)
@@ -861,6 +872,7 @@ PluginComponent {
 
     readonly property bool previewIsWindow: !!(root.previewInfo && root.previewInfo.kind === "window")
     readonly property bool previewIsPinOnly: !!(root.previewInfo && root.previewInfo.kind === "pin")
+    readonly property int previewIconRequestPx: DCommonCommon.Paths.iconSourceSize(root.previewIconSource, 28, Screen.devicePixelRatio || 1, 1)
     readonly property bool previewMaximized: {
         var w = root.previewWindowRef;
         return w ? root.windowState(w).edgeMax : false;
@@ -1175,6 +1187,8 @@ PluginComponent {
             return root.appIconSource(cellData ? cellData.appId : "", cellData ? cellData.title : "");
         }
 
+        readonly property int iconRequestPx: DCommonCommon.Paths.iconSourceSize(iconSource, root.iconPx, Screen.devicePixelRatio || 1, 1)
+
         Rectangle {
             id: pill
             anchors.centerIn: parent
@@ -1198,6 +1212,7 @@ PluginComponent {
             width: root.iconPx
             height: root.iconPx
             source: cell.iconSource
+            backer.sourceSize: Qt.size(cell.iconRequestPx, cell.iconRequestPx)
             smooth: true
             mipmap: true
             asynchronous: true
@@ -1729,6 +1744,7 @@ PluginComponent {
                             width: 28
                             height: 28
                             source: root.previewIconSource
+                            backer.sourceSize: Qt.size(root.previewIconRequestPx, root.previewIconRequestPx)
                             smooth: true
                             mipmap: true
                             asynchronous: true

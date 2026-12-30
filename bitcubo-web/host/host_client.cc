@@ -158,7 +158,7 @@ void HostClient::OnFaviconURLChange(
     return;
   }
   browser->GetHost()->DownloadImage(
-      CefString(url), true, 64, false,
+      CefString(url), true, 256, false,
       new FaviconDownloadCallback(window_id_, url));
 }
 

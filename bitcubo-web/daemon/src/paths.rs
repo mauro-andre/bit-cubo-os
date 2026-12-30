@@ -64,7 +64,7 @@ impl Paths {
 
         let apps_dir = xdg_data_home.join("applications");
         let icons_dir = xdg_data_home.join("icons/hicolor/scalable/apps");
-        let icons_png_dir = xdg_data_home.join("icons/hicolor/64x64/apps");
+        let icons_png_dir = xdg_data_home.join("icons/hicolor/256x256/apps");
         let db_path = data_dir.join("web.sqlite");
 
         Self {

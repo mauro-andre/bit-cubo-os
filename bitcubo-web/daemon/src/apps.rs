@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -161,6 +162,46 @@ fn xml_escape(input: &str) -> String {
         .replace('\'', "&apos;")
 }
 
+fn spawn_icon_refresh(slug: &str) {
+    if slug.is_empty() {
+        return;
+    }
+    let helper = std::env::var("BITCUBO_WEB_ICON_HELPER")
+        .unwrap_or_else(|_| "/usr/libexec/bit-cubo/web-icons-refresh".to_string());
+    if !Path::new(&helper).is_file() {
+        return;
+    }
+    let unit = format!("bit-cubo-web-icons-{slug}");
+    let mut run = Command::new("systemd-run");
+    run.arg("--user")
+        .arg("--quiet")
+        .arg("--collect")
+        .arg(format!("--unit={unit}"));
+    for key in ["HOME", "XDG_DATA_HOME", "BITCUBO_WEB_DATA_DIR"] {
+        if let Ok(value) = std::env::var(key) {
+            run.arg(format!("--setenv={key}={value}"));
+        }
+    }
+    run.arg(&helper).arg("--slug").arg(slug);
+    if let Ok(status) = run
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+    {
+        if status.success() {
+            return;
+        }
+    }
+    let _ = Command::new(&helper)
+        .arg("--slug")
+        .arg(slug)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+}
+
 fn write_icon(paths: &Paths, icon_name: &str, name: &str, url: &str) -> Result<PathBuf, String> {
     fs::create_dir_all(&paths.icons_dir)
         .map_err(|e| format!("create icons dir {}: {}", paths.icons_dir.display(), e))?;
@@ -285,6 +326,7 @@ pub fn install_app(
         .optional()
         .map_err(|e| format!("find existing app: {e}"))?;
     if let Some(app) = existing {
+        spawn_icon_refresh(&app.slug);
         return Ok(app);
     }
 
@@ -348,6 +390,7 @@ pub fn install_app(
         return Err(format!("insert app: {err}"));
     }
 
+    spawn_icon_refresh(&slug);
     Ok(AppInfo {
         slug,
         app_id,

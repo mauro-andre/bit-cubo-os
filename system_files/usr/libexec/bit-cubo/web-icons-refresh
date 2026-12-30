@@ -1,0 +1,417 @@
+#!/usr/bin/python3
+"""Atualiza ícones de apps do Bit Cubo Web usando ícones em alta resolução do site.
+
+Os favicons expostos pelo Chromium/CEF às vezes são 16x16 (ex.: WhatsApp Web),
+mesmo quando o site publica manifest/apple-touch-icon em 192/512. Este helper
+lê os apps registrados no bitcubo-webd, busca o melhor ícone disponível no HTML
+e no manifesto e grava um PNG em hicolor/256x256/apps.
+"""
+import argparse
+import html.parser
+import json
+import os
+import sqlite3
+import struct
+import sys
+import urllib.parse
+import urllib.request
+
+try:
+    import gi
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf
+except Exception:
+    sys.exit(0)
+
+TARGET_PX = 256
+MIN_GOOD_PX = 128
+MAX_BYTES = 2 * 1024 * 1024
+UA = "Mozilla/5.0"
+
+RE = {
+    "icon": "icon",
+    "apple": "apple-touch-icon",
+}
+URL_TIMEOUT = 4.0
+
+
+def xdg_data_home():
+    return os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+
+
+def data_dir():
+    return os.environ.get("BITCUBO_WEB_DATA_DIR") or os.path.join(xdg_data_home(), "bit-cubo/web")
+
+
+def db_path():
+    return os.path.join(data_dir(), "web.sqlite")
+
+
+def png_dimensions(path):
+    try:
+        with open(path, "rb") as handle:
+            header = handle.read(24)
+        if len(header) >= 24 and header[:8] == b"\x89PNG\r\n\x1a\n":
+            width, height = struct.unpack(">II", header[16:24])
+            return int(width), int(height)
+    except OSError:
+        pass
+    return 0, 0
+
+
+def fetch(url, timeout=URL_TIMEOUT, max_bytes=MAX_BYTES):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            length = response.headers.get("Content-Length")
+            if length and int(length) > max_bytes:
+                return None
+            data = response.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                return None
+            return data, response.geturl()
+    except Exception:
+        return None
+
+
+def parse_sizes(value):
+    best = 0
+    for token in str(value or "").lower().split():
+        parts = token.split("x")
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            best = max(best, min(int(parts[0]), int(parts[1])))
+    return best
+
+
+class LinkParser(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() != "link":
+            return
+        data = {}
+        for key, value in attrs:
+            data[key.lower()] = value or ""
+        if data.get("href"):
+            self.links.append(data)
+
+    handle_startendtag = handle_starttag
+
+
+def is_svg_bytes(data):
+    head = data[:512].lstrip().lower()
+    return head.startswith(b"<svg") or (head.startswith(b"<?xml") and b"<svg" in head)
+
+
+def prioritize_icon(url, score, kind):
+    # SVG escalável ganha bônus moderado; maskable costuma ter padding extra.
+    if url.lower().split("?")[0].endswith(".svg") or kind == "svg":
+        score += 32
+    if kind == "maskable":
+        score -= 64
+    return {"url": url, "score": score}
+
+
+def collect_candidates(page_url, html_bytes):
+    parser = LinkParser()
+    try:
+        parser.feed(html_bytes.decode("utf-8", "replace"))
+    except Exception:
+        pass
+    candidates = []
+    manifests = []
+    for link in parser.links:
+        rel = link.get("rel", "").lower()
+        href = link.get("href", "").strip()
+        if not href:
+            continue
+        absolute = urllib.parse.urljoin(page_url, href)
+        if "manifest" in rel.split():
+            manifests.append(absolute)
+            continue
+        if "mask-icon" in rel:
+            kind = "mask"
+        elif "apple-touch-icon" in rel:
+            kind = "apple"
+        elif "icon" in rel.split():
+            kind = "icon"
+        else:
+            continue
+        size = parse_sizes(link.get("sizes"))
+        if kind == "apple" and size == 0:
+            size = 180
+        if not size and kind == "icon" and ("shortcut" in rel or "icon" in rel.split()):
+            size = 160
+        if not size and link.get("type", "").lower() == "image/svg+xml":
+            size = 512
+        score = size + (256 if kind == "apple" else 0) + (32 if link.get("type", "").lower() == "image/svg+xml" else 0)
+        if kind == "mask":
+            score = 64
+        candidates.append(prioritize_icon(absolute, score, kind))
+
+    for manifest_url in manifests[:2]:
+        fetched = fetch(manifest_url, max_bytes=512 * 1024)
+        if not fetched:
+            continue
+        data, final_url = fetched
+        try:
+            manifest = json.loads(data.decode("utf-8", "replace"))
+        except Exception:
+            continue
+        for icon in manifest.get("icons", []) or []:
+            src = str(icon.get("src") or "").strip()
+            if not src:
+                continue
+            size = parse_sizes(icon.get("sizes"))
+            purpose = str(icon.get("purpose") or "").lower()
+            kind = "maskable" if "maskable" in purpose else "manifest"
+            if not size and str(icon.get("type") or "").lower() == "image/svg+xml":
+                size = 512
+            score = size + 48
+            if kind == "maskable":
+                score -= 64
+            candidates.append(prioritize_icon(urllib.parse.urljoin(final_url, src), score, kind))
+
+    seen = set()
+    unique = []
+    for item in sorted(candidates, key=lambda entry: entry["score"], reverse=True):
+        if item["url"] in seen:
+            continue
+        seen.add(item["url"])
+        unique.append(item)
+    return unique
+
+
+def decode_image(data, target=TARGET_PX):
+    svg = is_svg_bytes(data)
+    try:
+        loader = GdkPixbuf.PixbufLoader()
+        if svg:
+            loader.set_size(target, target)
+        loader.write(data)
+        loader.close()
+        pix = loader.get_pixbuf()
+    except Exception:
+        return None, False
+    if pix is None:
+        return None, svg
+    return pix, svg
+
+
+def fit_square(pix, target=TARGET_PX):
+    width, height = pix.get_width(), pix.get_height()
+    if width <= 0 or height <= 0:
+        return None
+    max_dim = max(width, height)
+    if max_dim > target:
+        scale = target / float(max_dim)
+        new_w = max(1, int(round(width * scale)))
+        new_h = max(1, int(round(height * scale)))
+        try:
+            return pix.scale_simple(new_w, new_h, GdkPixbuf.InterpType.HYPER)
+        except Exception:
+            return None
+    return pix
+
+
+def trim_alpha(pix):
+    if not pix.get_has_alpha():
+        return pix
+    width, height = pix.get_width(), pix.get_height()
+    channels = pix.get_n_channels()
+    rowstride = pix.get_rowstride()
+    pixels = pix.get_pixels()
+    if channels != 4:
+        return pix
+    min_x, min_y, max_x, max_y = width, height, -1, -1
+    for y in range(height):
+        row = pixels[y * rowstride : y * rowstride + width * 4]
+        for x in range(width):
+            if row[x * 4 + 3] > 8:
+                if x < min_x:
+                    min_x = x
+                if x > max_x:
+                    max_x = x
+                if y < min_y:
+                    min_y = y
+                if y > max_y:
+                    max_y = y
+    if max_x < min_x or max_y < min_y:
+        return pix
+    if min_x == 0 and min_y == 0 and max_x == width - 1 and max_y == height - 1:
+        return pix
+    try:
+        return pix.new_subpixbuf(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+    except Exception:
+        return pix
+
+
+def pad_square(pix):
+    width, height = pix.get_width(), pix.get_height()
+    if width == height:
+        return pix
+    size = max(width, height)
+    try:
+        canvas = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, size, size)
+        canvas.fill(0x00000000)
+        src = pix if pix.get_has_alpha() else pix.add_alpha(True, 0, 0, 0)
+        src.copy_area(0, 0, width, height, canvas, (size - width) // 2, (size - height) // 2)
+        return canvas
+    except Exception:
+        return pix
+
+
+def icon_quality(pix):
+    width, height = pix.get_width(), pix.get_height()
+    if width <= 0 or height <= 0:
+        return 0.0
+    channels = pix.get_n_channels()
+    rowstride = pix.get_rowstride()
+    data = pix.get_pixels()
+    step = max(1, min(width, height) // 96)
+    transparent = white = colored = total = 0
+    for y in range(0, height, step):
+        row = data[y * rowstride : y * rowstride + width * channels]
+        for x in range(0, width, step):
+            off = x * channels
+            if channels == 4:
+                r, g, b, a = row[off], row[off + 1], row[off + 2], row[off + 3]
+            else:
+                r, g, b = row[off], row[off + 1], row[off + 2]
+                a = 255
+            total += 1
+            if a < 16:
+                transparent += 1
+            elif r > 245 and g > 245 and b > 245:
+                white += 1
+            else:
+                colored += 1
+    if total == 0:
+        return 0.0
+    trimmed = trim_alpha(pix)
+    dim = max(trimmed.get_width(), trimmed.get_height())
+    white_ratio = white / total
+    colored_ratio = colored / total
+    score = float(dim)
+    if white_ratio > 0.35 and colored_ratio < 0.25:
+        # Ícones PWA com fundo branco quadrado deixam a marca pequena na barra.
+        score *= 0.35
+    elif transparent / total < 0.05:
+        score *= 0.9
+    return score
+
+
+def best_icon_for(app):
+    start_url = app["start_url"]
+    fetched = fetch(start_url, timeout=URL_TIMEOUT, max_bytes=1024 * 1024)
+    if not fetched:
+        return None, 0
+    html_bytes, final_url = fetched
+    candidates = collect_candidates(final_url, html_bytes)
+    best_pix = None
+    best_dim = 0
+    best_score = 0.0
+    tried = 0
+    for candidate in candidates:
+        if tried >= 12:
+            break
+        tried += 1
+        image_data = fetch(candidate["url"], timeout=URL_TIMEOUT, max_bytes=MAX_BYTES)
+        if not image_data:
+            continue
+        raw, _ = image_data
+        pix, svg = decode_image(raw, TARGET_PX)
+        if pix is None:
+            continue
+        quality = icon_quality(pix)
+        if quality <= best_score:
+            continue
+        trimmed = trim_alpha(pix)
+        fitted = fit_square(pad_square(trimmed), TARGET_PX)
+        if fitted is None or fitted.get_width() <= 0 or fitted.get_height() <= 0:
+            continue
+        best_pix = fitted
+        best_dim = max(fitted.get_width(), fitted.get_height())
+        best_score = quality
+    return best_pix, best_dim
+
+
+def process_app(conn, app, force=False):
+    slug, icon_name, icon_path, start_url = app
+    if not start_url.startswith(("http://", "https://")):
+        return False
+    if icon_path.lower().endswith(".svg"):
+        return False
+    old_w, old_h = png_dimensions(icon_path)
+    old_dim = max(old_w, old_h)
+    if not force and old_dim >= MIN_GOOD_PX:
+        return False
+    if old_dim >= TARGET_PX and not force:
+        return False
+    best_pix, best_dim = best_icon_for({"start_url": start_url})
+    if best_pix is None or best_dim <= old_dim:
+        return False
+    icons_dir = os.path.join(xdg_data_home(), "icons", "hicolor", "256x256", "apps")
+    os.makedirs(icons_dir, exist_ok=True)
+    base_name = os.path.basename(icon_name or slug)
+    if not base_name:
+        base_name = f"bitcubo-web-{slug}"
+    dest = os.path.join(icons_dir, f"{base_name}.png")
+    tmp = dest + ".tmp"
+    try:
+        best_pix.savev(tmp, "png", [], [])
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, dest)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return False
+    try:
+        conn.execute("UPDATE web_apps SET icon_path=? WHERE slug=?", (dest, slug))
+        conn.commit()
+    except Exception:
+        pass
+    if icon_path and os.path.abspath(icon_path) != os.path.abspath(dest):
+        try:
+            if os.path.commonpath([os.path.abspath(icon_path), os.path.abspath(xdg_data_home())]) == os.path.abspath(xdg_data_home()):
+                os.unlink(icon_path)
+        except Exception:
+            pass
+    print(f"bitcubo-web icons: {slug} -> {dest} ({best_dim}px)", file=sys.stderr)
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--slug", default="")
+    parser.add_argument("--force", action="store_true")
+    args = parser.parse_args()
+    database = db_path()
+    if not os.path.isfile(database):
+        return 0
+    try:
+        conn = sqlite3.connect(database, timeout=3)
+    except Exception:
+        return 0
+    try:
+        query = "SELECT slug, icon, icon_path, start_url FROM web_apps"
+        params = ()
+        if args.slug:
+            query += " WHERE slug = ?"
+            params = (args.slug,)
+        for row in conn.execute(query, params).fetchall():
+            try:
+                process_app(conn, row, force=args.force)
+            except Exception as exc:
+                print(f"bitcubo-web icons: {row[0]}: {exc}", file=sys.stderr)
+    finally:
+        conn.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
