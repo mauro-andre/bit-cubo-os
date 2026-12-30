@@ -13,23 +13,33 @@ import qs.Modules.Plugins
 // bitcuboTabs — chrome superior do Bit Cubo OS:
 // - workspace dots discretos (Niri/CompositorService);
 // - pinned apps como atalhos fixos só de ícone;
-// - abas = colunas do workspace atual do niri, com favicon, título e fechar;
+// - abas = colunas do workspace atual do niri, com favicon, título,
+//   maximizar/restaurar e fechar ancorados à direita;
 // - botão + para abrir uma nova aba do Bit Cubo Web no fim da faixa;
-// - drag para reordenar pins/colunas, preview compacto no hover e menu de contexto.
+// - drag para reordenar pins/colunas e menu de contexto no botão direito.
 PluginComponent {
     id: root
 
     layerNamespacePlugin: "bitcubo-tabs"
 
-    readonly property int iconPx: Math.max(16, Math.round(root.iconSizeLarge * 1.25))
+    readonly property real safeIconBase: {
+        var value = Number(root.iconSizeLarge);
+        return (isFinite(value) && value > 0) ? value : 22;
+    }
+    readonly property int iconPx: Math.max(16, Math.round(root.safeIconBase * 1.25))
     readonly property int pinCellW: root.iconPx + 10
     readonly property int cellH: Math.max(root.iconPx + 6, Math.min(root.widgetThickness, root.iconPx + 10))
     readonly property int tabIconPx: Math.max(16, Math.round(root.iconPx * 0.8))
     readonly property int tabHeight: Math.max(28, Math.min(root.widgetThickness + 2, 34))
-    readonly property int tabMinWidth: 124
-    readonly property int tabMaxWidth: 210
-    readonly property int tabMaxTitleWidth: 142
-    readonly property int tabCloseWidth: 20
+    readonly property int tabMinWidth: 136
+    readonly property int tabMaxWidth: 220
+    readonly property int tabMaxTitleWidth: 140
+    readonly property int tabActionWidth: 20
+    readonly property int tabActionGap: 2
+    readonly property int tabActionAreaWidth: root.tabActionWidth * 2 + root.tabActionGap
+    readonly property int tabHorizontalPadding: 8
+    readonly property int tabRightPadding: 4
+    readonly property int tabTitleGap: 6
     readonly property int plusButtonWidth: 32
     readonly property int maxVisibleWorkspaces: 5
     readonly property real tabMaxAreaWidth: {
@@ -39,6 +49,7 @@ PluginComponent {
     }
 
     property int desktopRevision: 0
+    property int pinsRevision: 0
     property var webWindows: ({})
     property int webRevision: 0
 
@@ -59,6 +70,19 @@ PluginComponent {
         interval: 0
         repeat: false
         onTriggered: root.syncTabsModel()
+    }
+
+    // Segurança contra corrida de inicialização (SessionData/ícones ainda
+    // carregando quando a barra nasce): reavalia pins e ícones uma vez.
+    Timer {
+        id: bootPinsRefreshTimer
+        interval: 900
+        running: true
+        repeat: false
+        onTriggered: {
+            root.pinsRevision++;
+            root.desktopRevision++;
+        }
     }
 
     Timer {
@@ -108,19 +132,6 @@ PluginComponent {
         return list.slice(start, start + root.maxVisibleWorkspaces);
     }
 
-    // Hover preview: compact card with app identity and quick actions. Live
-    // toplevel capture is unavailable on niri 26.04 in Quickshell.
-    property Item hoveredCell: null
-    property Item previewCell: null
-    property Item previewSuppressedCell: null
-    property var previewInfo: null
-    property point previewAnchorPoint: Qt.point(0, 0)
-    property bool previewActive: false
-    property bool previewRendered: false
-    property bool previewReveal: false
-    property bool previewCardHovered: false
-
-    readonly property real previewCardWidth: 336
     readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
 
     function tr(term) {
@@ -166,7 +177,10 @@ PluginComponent {
         }
     }
 
-    Component.onCompleted: root.scheduleTabsSync()
+    Component.onCompleted: {
+        root.pinsRevision++;
+        root.scheduleTabsSync();
+    }
 
     Process {
         id: webWindowsProcess
@@ -208,8 +222,6 @@ PluginComponent {
     Connections {
         target: NiriService
         function onWindowsChanged() {
-            if (root.previewInfo && root.previewInfo.kind === "window" && !root.previewWindowRef)
-                root.closePreview();
             root.scheduleTabsSync();
             root.checkPendingNewTab();
         }
@@ -226,55 +238,22 @@ PluginComponent {
         function onDesktopRevisionChanged() { root.scheduleTabsSync(); }
     }
 
-    Timer {
-        id: previewShowTimer
-        interval: Math.max(120, Math.round(Theme.tooltipDelay * 0.8))
-        repeat: false
-        onTriggered: {
-            if (!root.hoveredCell || root.dragging)
-                return;
-            if (root.previewSuppressedCell === root.hoveredCell)
-                return;
-            root.showPreviewNow(root.hoveredCell);
+    Connections {
+        target: SessionData
+        function onLoaded() {
+            root.pinsRevision++;
+            root.scheduleTabsSync();
         }
+        function onBarPinnedAppsChanged() { root.pinsRevision++; }
     }
 
-    Timer {
-        id: previewHideTimer
-        interval: 280
-        repeat: false
-        onTriggered: {
-            if (root.hoveredCell || root.previewCardHovered)
-                return;
-            root.closePreview();
-        }
-    }
-
-    Timer {
-        id: previewRevealTimer
-        interval: 16
-        repeat: false
-        onTriggered: {
-            if (root.previewActive)
-                root.previewReveal = true;
-        }
-    }
-
-    Timer {
-        id: previewCloseTimer
-        interval: (Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects) + 20
-        repeat: false
-        onTriggered: {
-            if (root.previewActive)
-                return;
-            root.previewRendered = false;
-            root.previewInfo = null;
-            root.previewCell = null;
-            root.previewCardHovered = false;
-        }
+    Connections {
+        target: IconThemeService
+        function onReadyChanged() { root.desktopRevision++; }
     }
 
     readonly property var pinModel: {
+        root.pinsRevision;
         var pins = SessionData.barPinnedApps;
         var out = [];
         if (Array.isArray(pins)) {
@@ -543,6 +522,7 @@ PluginComponent {
 
     function appIconSource(appId, title) {
         root.webRevision;
+        IconThemeService.ready;
         var id = String(appId || "");
         if (id.indexOf("bitcubo-web-app-") === 0 && id.indexOf("bitcubo-web-app-site-") !== 0) {
             var installedId = Paths.moddedAppId(id);
@@ -826,324 +806,6 @@ PluginComponent {
         root.niriActionDirect(["screenshot-window", "--id", String(windowId)]);
     }
 
-    function buildPreviewInfo(cell) {
-        if (!cell || !cell.cellData)
-            return null;
-        var d = cell.cellData;
-        if (cell.cellKind === "pin") {
-            var pinAppId = String(d.appId || "");
-            var pinWindow = root.findAppWindow(pinAppId);
-            if (pinWindow) {
-                return {
-                    "kind": "window",
-                    "appId": String(pinWindow.app_id || pinAppId),
-                    "windowId": pinWindow.id,
-                    "count": 0,
-                    "isPin": true,
-                    "pinAppId": pinAppId
-                };
-            }
-            return {
-                "kind": "pin",
-                "appId": pinAppId,
-                "windowId": null,
-                "count": 0,
-                "isPin": true,
-                "pinAppId": pinAppId
-            };
-        }
-        var active = root.activeWindowForItem(d);
-        if (!active)
-            return null;
-        return {
-            "kind": "window",
-            "appId": String(active.app_id || d.appId || ""),
-            "windowId": active.id,
-            "count": d.count || 1,
-            "isPin": false,
-            "pinAppId": ""
-        };
-    }
-
-    function capturePreviewAnchor(cell) {
-        if (!cell)
-            return;
-        var p = null;
-        if (root.surfaceContext && typeof root.surfaceContext.screenPoint === "function")
-            p = root.surfaceContext.screenPoint(cell, cell.width / 2, cell.height / 2);
-        if (!p) {
-            var local = cell.mapToItem(null, cell.width / 2, cell.height / 2);
-            p = Qt.point((root.parentScreen?.x ?? 0) + local.x, (root.parentScreen?.y ?? 0) + local.y);
-        }
-        root.previewAnchorPoint = Qt.point(Number(p.x), Number(p.y));
-    }
-
-    function cancelHidePreview() {
-        previewHideTimer.stop();
-    }
-
-    function scheduleHidePreview(delay) {
-        if (!root.previewRendered && !root.previewActive)
-            return;
-        previewHideTimer.interval = delay;
-        previewHideTimer.restart();
-    }
-
-    function showPreviewNow(cell) {
-        if (!cell || !cell.cellData)
-            return;
-        var info = root.buildPreviewInfo(cell);
-        if (!info) {
-            root.closePreview();
-            return;
-        }
-        root.capturePreviewAnchor(cell);
-        root.previewCell = cell;
-        root.previewInfo = info;
-        root.previewActive = true;
-        previewCloseTimer.stop();
-        previewHideTimer.stop();
-        previewRevealTimer.stop();
-        const wasRendered = root.previewRendered;
-        root.previewRendered = true;
-        if (wasRendered) {
-            root.previewReveal = true;
-        } else {
-            root.previewReveal = false;
-            previewRevealTimer.restart();
-        }
-    }
-
-    function closePreview() {
-        root.previewActive = false;
-        root.previewReveal = false;
-        previewShowTimer.stop();
-        if (!root.previewRendered) {
-            root.previewInfo = null;
-            root.previewCell = null;
-            root.previewCardHovered = false;
-            previewCloseTimer.stop();
-            return;
-        }
-        previewCloseTimer.restart();
-    }
-
-    function dismissPreviewImmediate() {
-        previewShowTimer.stop();
-        previewHideTimer.stop();
-        previewRevealTimer.stop();
-        previewCloseTimer.stop();
-        root.previewActive = false;
-        root.previewReveal = false;
-        root.previewRendered = false;
-        root.previewInfo = null;
-        root.previewCell = null;
-        root.previewCardHovered = false;
-    }
-
-    function suppressPreviewForCell(cell) {
-        if (cell)
-            root.previewSuppressedCell = cell;
-        previewShowTimer.stop();
-        root.cancelHidePreview();
-        if (root.previewActive || root.previewRendered)
-            root.closePreview();
-    }
-
-    function handleCellEntered(cell) {
-        if (!cell || root.dragging)
-            return;
-        if (root.previewSuppressedCell === cell)
-            return;
-        root.cancelHidePreview();
-        root.hoveredCell = cell;
-        if (root.previewRendered && root.previewActive) {
-            if (root.previewCell !== cell)
-                root.showPreviewNow(cell);
-            return;
-        }
-        if (root.previewRendered && root.previewCell === cell && !root.previewActive) {
-            root.previewActive = true;
-            root.previewReveal = true;
-            previewCloseTimer.stop();
-            previewRevealTimer.stop();
-            return;
-        }
-        root.previewCell = cell;
-        root.capturePreviewAnchor(cell);
-        previewShowTimer.restart();
-    }
-
-    function handleCellExited(cell) {
-        if (!cell)
-            return;
-        if (root.previewSuppressedCell === cell)
-            root.previewSuppressedCell = null;
-        if (root.hoveredCell === cell)
-            root.hoveredCell = null;
-        previewShowTimer.stop();
-        if (root.hoveredCell)
-            return;
-        if (!root.previewRendered && !root.previewActive) {
-            root.previewCell = null;
-            return;
-        }
-        if (!root.previewCardHovered)
-            root.scheduleHidePreview(280);
-    }
-
-    function previewCardHoverChanged(hovered) {
-        root.previewCardHovered = hovered;
-        if (hovered) {
-            root.cancelHidePreview();
-            if (root.previewRendered && !root.previewActive && root.previewInfo && root.previewCell) {
-                root.previewActive = true;
-                root.previewReveal = true;
-                previewCloseTimer.stop();
-                previewRevealTimer.stop();
-            }
-            return;
-        }
-        if (!root.hoveredCell && root.previewActive)
-            root.scheduleHidePreview(200);
-    }
-
-    function previewActivate() {
-        var info = root.previewInfo;
-        var win = root.previewWindowRef;
-        if (info && info.kind === "window" && win)
-            root.focusWindowId(win.id);
-        else if (info && info.pinAppId)
-            root.activatePinned(info.pinAppId);
-        root.closePreview();
-    }
-
-    function previewToggleMaximize() {
-        var win = root.previewWindowRef;
-        if (!win)
-            return;
-        root.niriActionOnWindow(win.id, "maximize-window-to-edges");
-        root.closePreview();
-    }
-
-    function previewCloseWindow() {
-        var win = root.previewWindowRef;
-        if (!win)
-            return;
-        root.closePreview();
-        root.niriActionDirect(["close-window", "--id", String(win.id)]);
-    }
-
-    function previewOpenMenu() {
-        var cell = root.previewCell;
-        if (!cell || !cell.cellData)
-            return;
-        root.openCellMenu(cell, cell.cellData, cell.cellKind);
-    }
-
-    readonly property var previewWindowRef: {
-        var info = root.previewInfo;
-        if (!info || info.windowId === null || info.windowId === undefined)
-            return null;
-        var wins = (typeof NiriService !== "undefined" && NiriService && NiriService.windows) ? NiriService.windows : [];
-        for (var i = 0; i < wins.length; i++) {
-            if (String(wins[i].id) === String(info.windowId))
-                return wins[i];
-        }
-        return null;
-    }
-
-    readonly property string previewTitle: {
-        var info = root.previewInfo;
-        if (!info)
-            return "";
-        if (info.kind === "window") {
-            var w = root.previewWindowRef;
-            var appId = info.appId || "";
-            var winTitle = w ? (w.title || "") : "";
-            if (root.isWebWindowAppId(appId) || root.webWindows[String(appId)]) {
-                return root.tabTitleFor({
-                    "appId": appId,
-                    "title": winTitle
-                });
-            }
-            return root.primaryNameFor(appId, winTitle);
-        }
-        return root.primaryNameFor(info.appId || "", "");
-    }
-
-    readonly property string previewSubtitle: {
-        var info = root.previewInfo;
-        if (!info)
-            return "";
-        if (info.kind === "window") {
-            var w = root.previewWindowRef;
-            return root.secondaryNameFor(info.appId || "", w ? (w.title || "") : "");
-        }
-        return "";
-    }
-
-    readonly property string previewIconSource: {
-        root.webRevision;
-        root.desktopRevision;
-        var info = root.previewInfo;
-        if (!info)
-            return "";
-        var w = root.previewWindowRef;
-        return root.appIconSource(info.appId || "", w ? (w.title || "") : "");
-    }
-
-    readonly property bool previewIsWindow: !!(root.previewInfo && root.previewInfo.kind === "window")
-    readonly property bool previewIsPinOnly: !!(root.previewInfo && root.previewInfo.kind === "pin")
-    readonly property int previewIconRequestPx: DCommonCommon.Paths.iconSourceSize(root.previewIconSource, 28, Screen.devicePixelRatio || 1, 1)
-    readonly property bool previewMaximized: {
-        var w = root.previewWindowRef;
-        return w ? root.windowState(w).edgeMax : false;
-    }
-
-    readonly property var previewScreen: root.parentScreen ? root.parentScreen : (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
-    readonly property real previewPadding: Theme.spacingM
-    readonly property real previewContentWidth: root.previewCardWidth - root.previewPadding * 2
-    readonly property real previewInfoHeight: 46
-    readonly property real previewActionHeight: 34
-    readonly property real previewCardHeight: root.previewPadding * 2 + root.previewInfoHeight + Theme.spacingM + root.previewActionHeight
-    readonly property real previewEdgeReserve: {
-        var thickness = Number((root.surfaceContext && root.surfaceContext.thickness) || root.barThickness || 0);
-        return thickness > 0 ? thickness : 36;
-    }
-    readonly property real previewGap: Theme.spacingS + 2
-    readonly property real previewMargin: Theme.spacingM
-    readonly property real previewCardX: {
-        var screen = root.previewScreen;
-        if (!screen)
-            return 0;
-        var edge = root.barEdge();
-        var p = root.previewAnchorPoint;
-        var w = root.previewCardWidth;
-        var margin = root.previewMargin;
-        var gap = root.previewEdgeReserve / 2 + root.previewGap;
-        if (edge === "left")
-            return Math.max(margin, Math.min(screen.width - w - margin, p.x + gap));
-        if (edge === "right")
-            return Math.max(margin, Math.min(screen.width - w - margin, p.x - gap - w));
-        return Math.max(margin, Math.min(screen.width - w - margin, p.x - w / 2));
-    }
-    readonly property real previewCardY: {
-        var screen = root.previewScreen;
-        if (!screen)
-            return 0;
-        var edge = root.barEdge();
-        var p = root.previewAnchorPoint;
-        var h = root.previewCardHeight;
-        var margin = root.previewMargin;
-        var gap = root.previewEdgeReserve / 2 + root.previewGap;
-        if (edge === "bottom")
-            return Math.max(margin, Math.min(screen.height - h - margin, p.y - gap - h));
-        if (edge === "left" || edge === "right")
-            return Math.max(margin, Math.min(screen.height - h - margin, p.y - h / 2));
-        return Math.max(margin, Math.min(screen.height - h - margin, p.y + gap));
-    }
-
     function findAppWindow(appId) {
         var target = Paths.moddedAppId(appId || "");
         var wins = NiriService.windows || [];
@@ -1211,9 +873,6 @@ PluginComponent {
     function openCellMenu(cellItem, data, kind) {
         if (!cellItem || !data)
             return;
-        if (root.hoveredCell === cellItem)
-            root.previewSuppressedCell = cellItem;
-        root.dismissPreviewImmediate();
         var p = cellItem.mapToItem(null, cellItem.width / 2, cellItem.height);
         cellMenu.targetData = data;
         cellMenu.targetKind = kind;
@@ -1251,6 +910,13 @@ PluginComponent {
         if (!item || !item.activeWindowId)
             return;
         Quickshell.execDetached(["niri", "msg", "action", "close-window", "--id", String(item.activeWindowId)]);
+    }
+
+    function toggleItemMaximize(item) {
+        var win = root.activeWindowForItem(item);
+        if (!win)
+            return;
+        root.niriActionOnWindow(win.id, "maximize-window-to-edges");
     }
 
     function beginPress(kind, index, x) {
@@ -1432,6 +1098,66 @@ PluginComponent {
         }
     }
 
+    component TabActionButton: Item {
+        id: actionButton
+
+        property string iconName: ""
+        property string accessibleName: ""
+        property color iconColor: Theme.surfaceText
+        property bool destructive: false
+        signal clicked()
+
+        width: root.tabActionWidth
+        height: root.tabActionWidth
+        scale: actionMouse.containsMouse ? 1.08 : 1
+
+        Accessible.name: actionButton.accessibleName
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: actionMouse.containsMouse
+                ? Theme.withAlpha(actionButton.destructive ? Theme.error : Theme.surfaceText, 0.12)
+                : "transparent"
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+                }
+            }
+        }
+
+        DIcon {
+            anchors.centerIn: parent
+            name: actionButton.iconName
+            size: 14
+            color: actionMouse.containsMouse && actionButton.destructive ? Theme.error : actionButton.iconColor
+        }
+
+        MouseArea {
+            id: actionMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton
+            cursorShape: Qt.PointingHandCursor
+            onPressed: mouse => mouse.accepted = true
+            onClicked: mouse => {
+                mouse.accepted = true;
+                actionButton.clicked();
+            }
+        }
+    }
+
     component TaskCell: Item {
         id: cell
 
@@ -1445,6 +1171,9 @@ PluginComponent {
         readonly property bool draggingSelf: root.dragging && root.dragKind === cellKind && root.dragIndex === cellIndex
         readonly property var pinWindow: isPin && cellData ? root.findAppWindow(cellData.appId) : null
         readonly property bool pinFocused: !!(pinWindow && pinWindow.is_focused)
+        readonly property var activeWindow: !isPin && cellData ? root.activeWindowForItem(cellData) : null
+        readonly property bool maximized: activeWindow ? root.windowState(activeWindow).edgeMax : false
+        readonly property bool showActions: !isPin && (hovered || focused) && !root.dragging
 
         signal activated()
         signal middleClicked()
@@ -1454,11 +1183,13 @@ PluginComponent {
         readonly property string iconSource: {
             root.desktopRevision;
             root.webRevision;
+            root.pinsRevision;
             return root.appIconSource(cellData ? cellData.appId : "", cellData ? cellData.title : "");
         }
         readonly property int iconRequestPx: DCommonCommon.Paths.iconSourceSize(iconSource, cell.isPin ? root.iconPx : root.tabIconPx, Screen.devicePixelRatio || 1, 1)
         readonly property real titleWidth: Math.min(root.tabMaxTitleWidth, Math.max(12, titleMetrics.advanceWidth))
-        readonly property real runWidth: Math.max(root.tabMinWidth, Math.min(root.tabMaxWidth, root.tabCloseWidth + root.tabIconPx + 26 + titleWidth))
+        readonly property real runWidth: Math.max(root.tabMinWidth, Math.min(root.tabMaxWidth,
+            root.tabHorizontalPadding + root.tabIconPx + root.tabTitleGap * 2 + root.tabActionAreaWidth + root.tabRightPadding + titleWidth))
         readonly property string fallbackLetter: {
             var name = root.isPin ? root.appDisplayName(cellData ? cellData.appId : "") : root.tabTitleFor(cellData);
             return name.length > 0 ? name.charAt(0).toUpperCase() : "?";
@@ -1500,12 +1231,6 @@ PluginComponent {
 
         HoverHandler {
             id: cellHover
-            onHoveredChanged: {
-                if (hovered)
-                    root.handleCellEntered(cell);
-                else
-                    root.handleCellExited(cell);
-            }
         }
 
         Rectangle {
@@ -1572,17 +1297,17 @@ PluginComponent {
             }
         }
 
-        Row {
+        Item {
             id: tabContent
             visible: !cell.isPin
             z: 1
             anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 4
-            spacing: 6
+            anchors.leftMargin: root.tabHorizontalPadding
+            anchors.rightMargin: root.tabRightPadding
 
             Item {
                 id: tabIconBox
+                anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 width: root.tabIconPx
                 height: root.tabIconPx
@@ -1633,8 +1358,11 @@ PluginComponent {
 
             StyledText {
                 id: titleLabel
+                anchors.left: tabIconBox.right
+                anchors.leftMargin: root.tabTitleGap
+                anchors.right: tabActions.left
+                anchors.rightMargin: root.tabTitleGap
                 anchors.verticalCenter: parent.verticalCenter
-                width: cell.titleWidth
                 text: cell.titleText
                 font.pixelSize: Math.max(12, Theme.fontSizeSmall)
                 font.weight: cell.focused ? Theme.fontWeightMedium : Theme.fontWeight
@@ -1645,18 +1373,20 @@ PluginComponent {
                 horizontalAlignment: Text.AlignLeft
             }
 
-            Item {
-                id: closeButton
+            Row {
+                id: tabActions
+                anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: root.tabCloseWidth
-                height: root.tabCloseWidth
-                opacity: (cell.hovered || cell.focused) && !root.dragging ? 1 : 0
-                enabled: opacity > 0.05
-                scale: closeMouse.containsMouse ? 1.08 : 1
+                spacing: root.tabActionGap
+                opacity: cell.showActions ? 1 : 0
+                enabled: cell.showActions
+                scale: cell.showActions ? 1 : 0.92
 
                 Behavior on opacity {
                     NumberAnimation {
                         duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
                     }
                 }
 
@@ -1668,37 +1398,19 @@ PluginComponent {
                     }
                 }
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: closeMouse.containsMouse ? Theme.withAlpha(Theme.surfaceText, 0.12) : "transparent"
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
-                        }
-                    }
+                TabActionButton {
+                    iconName: cell.maximized ? "width_normal" : "open_in_full"
+                    iconColor: cell.focused ? Theme.onSelectedContainer : Theme.surfaceText
+                    accessibleName: cell.maximized ? root.tr("Restore app") : root.tr("Maximize app")
+                    onClicked: root.toggleItemMaximize(cell.cellData)
                 }
 
-                DIcon {
-                    anchors.centerIn: parent
-                    name: "close"
-                    size: 13
-                    color: cell.focused ? Theme.onSelectedContainer : Theme.surfaceText
-                }
-
-                MouseArea {
-                    id: closeMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.LeftButton
-                    cursorShape: Qt.PointingHandCursor
-                    onPressed: mouse => mouse.accepted = true
-                    onClicked: mouse => {
-                        mouse.accepted = true;
-                        root.suppressPreviewForCell(cell);
-                        root.closeColumn(cell.cellData);
-                    }
+                TabActionButton {
+                    iconName: "close"
+                    iconColor: cell.focused ? Theme.onSelectedContainer : Theme.surfaceText
+                    destructive: true
+                    accessibleName: root.tr("Close")
+                    onClicked: root.closeColumn(cell.cellData)
                 }
             }
         }
@@ -1733,7 +1445,6 @@ PluginComponent {
 
             onPressed: mouse => {
                 if (mouse.button === Qt.LeftButton) {
-                    root.suppressPreviewForCell(cell);
                     pressActive = true;
                     root.beginPress(cell.cellKind, cell.cellIndex, rowX(mouse));
                 }
@@ -1766,10 +1477,8 @@ PluginComponent {
 
             onClicked: mouse => {
                 if (mouse.button === Qt.MiddleButton) {
-                    root.suppressPreviewForCell(cell);
                     cell.middleClicked();
                 } else if (mouse.button === Qt.RightButton) {
-                    root.suppressPreviewForCell(cell);
                     cell.rightClicked(cell);
                 }
             }
@@ -2013,300 +1722,8 @@ PluginComponent {
                 TrayMenuManager.unregisterMenu(screenName);
         }
         Component.onDestruction: {
-            if (openState && root.parentScreen?.name)
+            if (root && openState && root.parentScreen?.name)
                 TrayMenuManager.unregisterMenu(root.parentScreen.name);
-        }
-    }
-
-    component PreviewActionButton: Rectangle {
-        id: actionButton
-        property string iconName: ""
-        property string label: ""
-        property bool destructive: false
-        signal clicked()
-
-        radius: Theme.cornerRadiusS
-        color: actionMouse.containsMouse
-            ? Theme.withAlpha(actionButton.destructive ? Theme.error : Theme.onSurface, 0.10)
-            : (actionButton.destructive ? Theme.withAlpha(Theme.error, 0.08) : Theme.chipSurface)
-        border.width: actionButton.destructive ? 0 : Theme.outlineWidth
-        border.color: Theme.withAlpha(Theme.outline, 0.35)
-        scale: actionMouse.pressed ? Theme.pressScale : 1
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
-            }
-        }
-
-        Behavior on scale {
-            NumberAnimation {
-                duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
-            }
-        }
-
-        Row {
-            anchors.centerIn: parent
-            spacing: actionButton.label.length > 0 ? 6 : 0
-
-            DIcon {
-                anchors.verticalCenter: parent.verticalCenter
-                name: actionButton.iconName
-                size: Theme.iconSizeSmall
-                color: actionButton.destructive ? Theme.error : Theme.onSurface
-            }
-
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: actionButton.label.length > 0
-                text: actionButton.label
-                font.pixelSize: Theme.fontSizeSmall
-                font.weight: Theme.fontWeightMedium
-                color: actionButton.destructive ? Theme.error : Theme.onSurface
-            }
-        }
-
-        MouseArea {
-            id: actionMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: actionButton.clicked()
-        }
-    }
-
-    PanelWindow {
-        id: previewWindow
-
-        screen: root.previewScreen
-        visible: root.previewRendered
-        color: "transparent"
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.namespace: "bitcubo-tabs-preview"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.exclusiveZone: -1
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        anchors {
-            top: true
-            left: true
-        }
-        margins.left: Math.round(root.previewCardX)
-        margins.top: Math.round(root.previewCardY)
-        implicitWidth: root.previewCardWidth
-        implicitHeight: root.previewCardHeight
-
-        WindowBlur {
-            targetWindow: previewWindow
-            surfaceColor: previewCard.color
-            blurEnabled: root.previewReveal
-            blurWidth: previewCard.width
-            blurHeight: previewCard.height
-            blurRadius: Theme.windowRadius
-        }
-
-        Rectangle {
-            id: previewCard
-            x: 0
-            y: 0
-            width: root.previewCardWidth
-            height: root.previewCardHeight
-            radius: Theme.windowRadius
-            color: Theme.floatingSurface
-            border.width: BlurService.borderWidth
-            border.color: BlurService.borderColor
-            opacity: root.previewReveal ? 1 : 0
-            scale: root.previewReveal ? 1 : 0.95
-            transformOrigin: Item.Center
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
-                }
-            }
-
-            Behavior on scale {
-                NumberAnimation {
-                    duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
-                }
-            }
-
-            HoverHandler {
-                id: previewCardHover
-                onHoveredChanged: root.previewCardHoverChanged(hovered)
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-                cursorShape: root.previewIsWindow ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: root.previewActivate()
-                onWheel: wheel => wheel.accepted = true
-            }
-
-            Column {
-                id: previewContent
-                x: root.previewPadding
-                y: root.previewPadding
-                width: root.previewContentWidth
-                spacing: Theme.spacingM
-
-                Item {
-                    width: parent.width
-                    height: root.previewInfoHeight
-
-                    Rectangle {
-                        id: previewAppIconBox
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 46
-                        height: 46
-                        radius: Theme.cornerRadiusM
-                        color: Theme.chipSurface
-                        border.width: Theme.outlineWidth
-                        border.color: Theme.withAlpha(Theme.outline, 0.35)
-
-                        IconImage {
-                            id: previewSmallIcon
-                            anchors.centerIn: parent
-                            width: 28
-                            height: 28
-                            source: root.previewIconSource
-                            backer.sourceSize: Qt.size(root.previewIconRequestPx, root.previewIconRequestPx)
-                            smooth: true
-                            mipmap: true
-                            asynchronous: true
-                            visible: status === Image.Ready
-                        }
-
-                        StyledText {
-                            anchors.centerIn: parent
-                            visible: !previewSmallIcon.visible
-                            text: {
-                                var n = root.previewTitle || "?";
-                                return n.charAt(0).toUpperCase();
-                            }
-                            font.pixelSize: Theme.fontSizeMedium
-                            font.weight: Theme.fontWeightMedium
-                            color: Theme.surfaceText
-                        }
-                    }
-
-                    Rectangle {
-                        id: previewCountBadge
-                        visible: root.previewIsWindow && root.previewInfo && root.previewInfo.count > 1
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(24, countLabel.implicitWidth + 14)
-                        height: 24
-                        radius: height / 2
-                        color: Theme.chipSurface
-                        border.width: Theme.outlineWidth
-                        border.color: Theme.withAlpha(Theme.outline, 0.35)
-
-                        StyledText {
-                            id: countLabel
-                            anchors.centerIn: parent
-                            text: root.previewInfo ? String(root.previewInfo.count) : ""
-                            font.pixelSize: Theme.fontSizeXSmall
-                            font.weight: Font.Bold
-                            color: Theme.onSurface
-                        }
-                    }
-
-                    Column {
-                        anchors.left: previewAppIconBox.right
-                        anchors.leftMargin: Theme.spacingM
-                        anchors.right: previewCountBadge.visible ? previewCountBadge.left : parent.right
-                        anchors.rightMargin: previewCountBadge.visible ? Theme.spacingS : 0
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
-
-                        StyledText {
-                            width: parent.width
-                            text: root.previewTitle
-                            font.pixelSize: Theme.fontSizeMedium
-                            font.weight: Theme.fontWeightMedium
-                            color: Theme.onSurface
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
-                        }
-
-                        StyledText {
-                            width: parent.width
-                            visible: text.length > 0
-                            text: root.previewSubtitle
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.surfaceVariantText
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
-                        }
-                    }
-                }
-
-                Item {
-                    width: parent.width
-                    height: root.previewActionHeight
-
-                    PreviewActionButton {
-                        id: previewMaxButton
-                        visible: root.previewIsWindow
-                        anchors.left: parent.left
-                        anchors.right: previewCloseButton.left
-                        anchors.rightMargin: Theme.spacingS
-                        anchors.verticalCenter: parent.verticalCenter
-                        height: root.previewActionHeight
-                        iconName: root.previewMaximized ? "width_normal" : "open_in_full"
-                        label: root.previewMaximized ? root.tr("Restore app") : root.tr("Maximize app")
-                        onClicked: root.previewToggleMaximize()
-                    }
-
-                    PreviewActionButton {
-                        id: previewCloseButton
-                        visible: root.previewIsWindow
-                        anchors.right: previewMoreButton.left
-                        anchors.rightMargin: Theme.spacingS
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 92
-                        height: root.previewActionHeight
-                        iconName: "close"
-                        label: root.tr("Close")
-                        destructive: true
-                        onClicked: root.previewCloseWindow()
-                    }
-
-                    PreviewActionButton {
-                        visible: root.previewIsPinOnly
-                        anchors.left: parent.left
-                        anchors.right: previewMoreButton.left
-                        anchors.rightMargin: Theme.spacingS
-                        anchors.verticalCenter: parent.verticalCenter
-                        height: root.previewActionHeight
-                        iconName: "open_in_new"
-                        label: root.tr("Open")
-                        onClicked: root.previewActivate()
-                    }
-
-                    PreviewActionButton {
-                        id: previewMoreButton
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 34
-                        height: root.previewActionHeight
-                        iconName: "more_horiz"
-                        label: ""
-                        Accessible.name: root.tr("More options")
-                        onClicked: root.previewOpenMenu()
-                    }
-                }
-            }
         }
     }
 
@@ -2322,9 +1739,9 @@ PluginComponent {
                 root.tabScrollAnimation = tabsScrollAnim;
             }
             Component.onDestruction: {
-                if (root.barRowItem === barItem)
+                if (root && root.barRowItem === barItem)
                     root.barRowItem = null;
-                if (root.tabScrollAnimation === tabsScrollAnim)
+                if (root && root.tabScrollAnimation === tabsScrollAnim)
                     root.tabScrollAnimation = null;
             }
 
@@ -2444,7 +1861,7 @@ PluginComponent {
                             Qt.callLater(root.revealActiveTab);
                         }
                         Component.onDestruction: {
-                            if (root.tabFlickableRef === tabsFlickable)
+                            if (root && root.tabFlickableRef === tabsFlickable)
                                 root.tabFlickableRef = null;
                         }
 
@@ -2465,7 +1882,7 @@ PluginComponent {
 
                                     Component.onCompleted: root.pinsRep = pinsRepeater
                                     Component.onDestruction: {
-                                        if (root.pinsRep === pinsRepeater)
+                                        if (root && root.pinsRep === pinsRepeater)
                                             root.pinsRep = null;
                                     }
 
@@ -2504,7 +1921,7 @@ PluginComponent {
 
                                     Component.onCompleted: root.runsRep = runsRepeater
                                     Component.onDestruction: {
-                                        if (root.runsRep === runsRepeater)
+                                        if (root && root.runsRep === runsRepeater)
                                             root.runsRep = null;
                                     }
 
