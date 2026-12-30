@@ -22,7 +22,7 @@ BITCUBO_PKGS_MAIN=(
   gnome-calculator fwupd glibc-langpack-en glibc-langpack-pt
   hunspell hunspell-en hunspell-pt-BR
   hicolor-icon-theme adwaita-icon-theme shared-mime-info desktop-file-utils
-  gnome-keyring gnome-keyring-pam libnotify wl-clipboard grim slurp
+  gnome-keyring gnome-keyring-pam oo7-daemon oo7-portal pam_oo7 libnotify wl-clipboard grim slurp
   accountsservice git-core tmux
   bash-completion fzf zoxide eza bat ripgrep fd-find fastfetch btop just
   firewalld libva-intel-media-driver libva-utils

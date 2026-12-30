@@ -1,0 +1,160 @@
+#!/usr/bin/python3
+"""Bit Cubo OS — repara a migração v0 -> v1 quebrada do oo7-daemon.
+
+Se o oo7 sobe sem a senha do login (por exemplo, sem pam_oo7), ele cria um
+keyring v1 vazio como placeholder. Quando a senha chega depois, o oo7 carrega
+esse v1 vazio, marca o v0 antigo como migrado e os segredos originais ficam
+inacessíveis (o diálogo do gcr ainda aparece e o login do keyring falha).
+
+Com o pam_oo7 instalado, removemos o placeholder (guardando backup) para o v0
+ser migrado de verdade pelo oo7 no próximo login, quando o helper do PAM já
+entrega a senha ao daemon.
+"""
+
+import os
+import shutil
+import struct
+import sys
+import time
+from pathlib import Path
+
+HEADER = b"GnomeKeyring\n\r\0\n"
+V1_TYPE = "(uayutua(a{say}ay))"
+
+
+def legacy_item_count(path: Path):
+    """Conta os itens ativos de um keyring legado v0 (formato GnomeKeyring)."""
+    data = path.read_bytes()
+    if not data.startswith(HEADER) or len(data) < len(HEADER) + 2:
+        return None
+    if data[len(HEADER) : len(HEADER) + 2] != b"\0\0":
+        return None
+
+    pos = len(HEADER) + 2
+
+    def take(count: int) -> bytes:
+        nonlocal pos
+        if pos + count > len(data):
+            raise ValueError("truncated keyring")
+        chunk = data[pos : pos + count]
+        pos += count
+        return chunk
+
+    def u8() -> int:
+        return take(1)[0]
+
+    def u32() -> int:
+        return struct.unpack(">I", take(4))[0]
+
+    def rstr() -> bytes:
+        length = u32()
+        if length == 0xFFFFFFFF:
+            return b""
+        if length > len(data) - pos:
+            raise ValueError("invalid string length")
+        return take(length)
+
+    try:
+        u8()  # crypto algorithm
+        u8()  # hash algorithm
+        rstr()  # display name
+        for _ in range(4):
+            u32()  # created/modified time
+        u32()  # flags
+        u32()  # lock timeout
+        u32()  # iteration count
+        take(8)  # salt
+        for _ in range(4):
+            u32()  # reserved
+        return u32()
+    except (ValueError, struct.error):
+        return None
+
+
+def v1_item_count(path: Path):
+    """Conta os itens de um keyring v1 (GVariant) sem precisar da senha."""
+    data = path.read_bytes()
+    if not data.startswith(HEADER) or len(data) < len(HEADER) + 2:
+        return None
+    if data[len(HEADER) : len(HEADER) + 2] != b"\x01\x00":
+        return None
+    try:
+        import gi
+
+        gi.require_version("GLib", "2.0")
+        from gi.repository import GLib
+
+        variant = GLib.Variant.new_from_bytes(
+            GLib.VariantType(V1_TYPE),
+            GLib.Bytes.new(data[len(HEADER) + 2 :]),
+            False,
+        )
+        return len(variant.unpack()[5])
+    except Exception:
+        return None
+
+
+def pam_oo7_installed() -> bool:
+    override = os.environ.get("BITCUBO_PAM_OO7")
+    if override:
+        return os.path.exists(override)
+    return any(
+        os.path.exists(candidate)
+        for candidate in (
+            "/usr/lib64/security/pam_oo7.so",
+            "/usr/lib/security/pam_oo7.so",
+        )
+    )
+
+
+def main() -> int:
+    home = Path(os.path.expanduser("~"))
+    data_home = Path(os.environ.get("XDG_DATA_HOME", str(home / ".local/share")))
+    keyrings = data_home / "keyrings"
+    v0 = keyrings / "login.keyring"
+    v1 = keyrings / "v1" / "login.keyring"
+    stamp = keyrings / "login.keyring.migrated"
+    state = Path(os.environ.get("XDG_STATE_HOME", str(home / ".local/state"))) / "bit-cubo"
+    marker = state / "oo7-keyring-repair-v1"
+
+    if marker.exists():
+        return 0
+    if not (v0.is_file() and v1.is_file() and stamp.is_file()):
+        return 0
+    if not pam_oo7_installed():
+        return 0
+
+    old_count = legacy_item_count(v0)
+    new_count = v1_item_count(v1)
+    if old_count is None or new_count is None:
+        return 0
+
+    state.mkdir(parents=True, exist_ok=True)
+
+    # Assinatura do placeholder quebrado: o v1 quase não tem os itens do v0.
+    if old_count >= 6 and new_count <= 4 and old_count >= new_count * 2:
+        suffix = time.strftime("%Y%m%d-%H%M%S")
+        backup = v1.with_name(f"login.keyring.placeholder-{suffix}.bak")
+        shutil.copy2(v1, backup)
+        os.chmod(backup, 0o600)
+        v1.unlink()
+        stamp.unlink()
+        print(
+            f"bit-cubo seed: keyring oo7 incompleto ({new_count}/{old_count} itens) "
+            f"preservado em {backup}; v0 será migrado no próximo login",
+            flush=True,
+        )
+        # Sem marcador: se a nova migração falhar/recriar placeholder, o seed
+        # tenta reparar de novo no próximo login. No caminho saudável ele marca.
+        return 0
+
+    marker.write_text("done\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:  # noqa: BLE001 - seed nunca deve derrubar o login
+        print(f"bit-cubo seed: oo7-keyring-repair: {exc}", file=sys.stderr)
+        sys.exit(1)

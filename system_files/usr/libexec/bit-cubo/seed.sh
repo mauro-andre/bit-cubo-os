@@ -6,6 +6,13 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 state="${XDG_STATE_HOME:-$HOME/.local/state}"
 share="/usr/share/bit-cubo"
 
+# oo7/keyring: repara placeholder vazio de migração antiga (feita sem pam_oo7)
+# antes do oo7-daemon subir; com pam_oo7 o v0 é migrado de verdade no login.
+keyring_repair="/usr/libexec/bit-cubo/oo7-keyring-repair"
+if [ -x "$keyring_repair" ]; then
+  "$keyring_repair" || true
+fi
+
 # niri + fragmentos do DMS: se existir config antiga (sem os includes dms/ da marca),
 # guarda backup e instala a árvore da marca; config já migrada não é sobrescrita.
 niri_cfg="$cfg/niri/config.kdl"

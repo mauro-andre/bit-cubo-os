@@ -157,31 +157,43 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
    capturar o framebuffer VNC via RFB raw (`scripts/vm/vncsnap.py`) funciona sempre.
 7. **greetd `initial_session`:** só roda **uma vez por boot** (runfile `/run/greetd.run`).
    Para auto-login via `systemctl restart greetd` na VM, remover `/run/greetd.run` antes.
-8. **Keyring em VM com autologin:** sem senha no PAM o Chromium abre `gcr-prompter`
-   ("Choose password for new keyring"). Em login normal pelo greeter o `pam_gnome_keyring`
-   cria/destrava o keyring; no teste PWA em VM autologin matamos o prompter.
-9. **`gnome-keyring-pam`** é pacote separado no Fedora; sem ele o PAM do greetd pula
-   (`-auth optional`) e o usuário ganha o dialog de keyring.
-10. **DMS sem config system-wide de usuário:** `~/.config/dms/config.d/*.json` é o caminho
+8. **Keyring (oo7 + pam_oo7):** o Fedora 45 usa o `oo7-daemon` como Secret Service
+   (puxado pelo `niri.service`/`xdg-desktop-portal-gnome`). `pam_oo7` é pacote separado:
+   sem ele o oo7 sobe sem a senha do login, mostra o `gcr-prompter` e cria um placeholder
+   v1 vazio antes de migrar o `login.keyring` v0 — perdendo os itens antigos. O
+   `oo7-keyring-repair` no `seed.sh` detecta esse placeholder (v0 x v1), guarda backup
+   do v1 e deixa o v0 migrar de novo com o `pam_oo7` já no próximo login. O segredo do
+   PAM chega ao daemon via `oo7-daemon-login`, por isso `seed.service` roda antes do
+   `oo7-daemon.service`.
+9. **Keyring em VM com autologin:** sem senha no PAM o Chromium abre `gcr-prompter`
+   ("Choose password for new keyring"). Em login normal pelo greeter o `pam_oo7` (ou o
+   `pam_gnome_keyring`) destrava o keyring; no teste PWA em VM autologin matamos o prompter.
+10. **Sync do greeter:** o `greeter-seed.sh` liga `/var/cache/dms-greeter`
+    (settings/session/colors) aos arquivos ao vivo do DMS do usuário principal e cria
+    slots `users/<nome>/` por usuário, com ACL do usuário `greeter`. Assim tema claro/escuro
+    e wallpaper do login acompanham o DMS sem `dms-greeter sync` manual; sem DMS ainda,
+    usa o fallback da marca em `/usr/share/bit-cubo/dms-greeter`.
+11. **DMS sem config system-wide de usuário:** `~/.config/dms/config.d/*.json` é o caminho
     suportado; semear via `seed.sh` (oneshot em `graphical-session-pre.target`, com
-    `Before=graphical-session-pre.target niri.service dms.service` pra rodar antes do DMS).
-11. **Plugins DMS:** sistema em `/etc/xdg/quickshell/dms-plugins/<dir>/plugin.json`
+    `Before=graphical-session-pre.target niri.service dms.service oo7-daemon.service` pra
+    rodar antes do DMS e da migração do keyring).
+12. **Plugins DMS:** sistema em `/etc/xdg/quickshell/dms-plugins/<dir>/plugin.json`
     (QML: `composite` com `components: {daemon, launcher}` etc.); habilitar em
     `~/.config/dms/plugin_settings.json` (`{"id": {"enabled": true}}`). Para busca global no
     launcher sem prefixo, `noTrigger: true`; o `trigger` do manifest deixa de valer nesse modo.
-12. **Ícone de PWA no launcher:** o plugin deve entregar caminho absoluto (`"image:" + path`);
+13. **Ícone de PWA no launcher:** o plugin deve entregar caminho absoluto (`"image:" + path`);
     o nome de tema do `.desktop` pode não ser achado pelo cache de ícones do Quickshell.
     `pwa-list.sh` resolve `Icon=` de tema procurando em `~/.local/share/icons/hicolor` etc.
-13. **Tema custom do DMS:** `currentThemeName: "custom"`, `currentThemeCategory: "custom"`,
+14. **Tema custom do DMS:** `currentThemeName: "custom"`, `currentThemeCategory: "custom"`,
     `customThemeFile` com variantes `dark`/`light` (chaves `primaryText`, `surfaceText`,
     `surfaceContainer*`, `matugen_type`...). O DMS usa matugen pra gerar `niri/dms/colors.kdl`,
     GTK (`dank-colors.css`), Qt (qt5ct/qt6ct), kitty (`dank-theme.conf`), etc.
-14. **GTK claro/escuro:** precisa de `adw-gtk3-theme` + `gtk-theme` via gsettings; não deixar
+15. **GTK claro/escuro:** precisa de `adw-gtk3-theme` + `gtk-theme` via gsettings; não deixar
     `gtk-application-prefer-dark-theme=true` fixo em `settings.ini` (prendia apps GTK no dark).
-15. **`prefer-no-csd` no niri** + `draw-border-with-background false` deixa uma decoração só
+16. **`prefer-no-csd` no niri** + `draw-border-with-background false` deixa uma decoração só
     (sem dupla titlebar) nos apps que negociam CSD; `geometry-corner-radius` + `clip-to-geometry`
     nos fragments do DMS.
-16. **Barra de tarefas `bitcuboTasks` (sem dock):** configuração em `barConfigs`/`dockConfigs`
+17. **Barra de tarefas `bitcuboTasks` (sem dock):** configuração em `barConfigs`/`dockConfigs`
     dentro do config.d (objetos não são setáveis via IPC). A barra usa o plugin
     `/etc/xdg/quickshell/dms-plugins/bitcubo-tasks/` (widget `bitcuboTasks`, habilitado em
     `plugin_settings.json`), que substitui o `appsDock` nativo:
@@ -206,36 +218,36 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     janela e fechar todas as janelas da coluna. Ações que dependem de foco fazem
     `focus-window --id` + ação na mesma linha `sh -c`; labels de maximizar/tela cheia/abas
     são detectados pela geometria (`tile_size` vs `logical` do output) e atualizam no menu.
-17. **DMS What's New:** modal de release aparece no primeiro login se não houver
+18. **DMS What's New:** modal de release aparece no primeiro login se não houver
     `~/.config/dms/.changelog-2.2` (conteúdo `2.2\n`) e `.firstlaunch`; o seed cria os dois.
     `[shell]`/FirstLaunch: com settings já existente o DMS marca silenciosamente como não-first.
-18. **Hooks de teclado no niri:** binds do DMS em `~/.config/niri/dms/binds.kdl`; incluir os
+19. **Hooks de teclado no niri:** binds do DMS em `~/.config/niri/dms/binds.kdl`; incluir os
     fragmentos `dms/*.kdl` no `config.kdl` (o DMS regrava layout/cores/binds/input/animations).
-19. **OnlyOffice (opcional, CEF/XWayland) no niri:** `xwayland-satellite` vem como
+20. **OnlyOffice (opcional, CEF/XWayland) no niri:** `xwayland-satellite` vem como
     dependência do niri; a regra de `open-maximized true` (KDL) fica no `config.kdl` para
     quem instalar o Flatpak manualmente (não faz parte dos Flatpaks baked da imagem).
-20. **Portal file chooser:** `niri-portals.conf` em `/etc/xdg/xdg-desktop-portal/` aponta
+21. **Portal file chooser:** `niri-portals.conf` em `/etc/xdg/xdg-desktop-portal/` aponta
     `FileChooser=dfiles;gtk;` (Dux Files) e mantém GNOME pros demais/screencast.
-21. **Vidro Lucid no niri + DMS:** niri 26.04 suporta `ext-background-effect-v1`
+22. **Vidro Lucid no niri + DMS:** niri 26.04 suporta `ext-background-effect-v1`
     (`dms blur check` → `supported`); `blurEnabled: true` + `blurStrength` geram o bloco
     `blur { passes offset }` em `dms/layout.kdl`. A barra usa `followInterfaceStyle: false`
     + `transparency` própria (0.22) para não herdar `popupTransparency` (0.35);
     `foregroundLayerTransparency: 0.7` controla os cards internos dos popups.
     No terminal, `background_opacity 0.85` do kitty só ganha blur com a window-rule
     `background-effect { blur true }` no niri.
-22. **Tema dark/light do kitty:** `kitty.conf` inclui `~/.config/kitty/bit-cubo-theme.conf`;
+23. **Tema dark/light do kitty:** `kitty.conf` inclui `~/.config/kitty/bit-cubo-theme.conf`;
     o daemon `bitcuboTerminal` copia `bit-cubo-{dark,light}.conf` conforme
     `SessionData.isLightMode` e manda `SIGUSR1` no kitty (recarrega config). Não incluir o
     `dank-theme.conf` do matugen (paleta gerada difere do Konsole da marca). O Starship usa
     nomes ANSI para seguir essa paleta automaticamente.
-23. **Codecs/RPM Fusion no bootc:** não usar `rpm-ostree install` (Howto/OSTree é para camada
+24. **Codecs/RPM Fusion no bootc:** não usar `rpm-ostree install` (Howto/OSTree é para camada
     em runtime). No build: baixar `rpmfusion-{free,nonfree}-release-${FEDORA_VER}.noarch.rpm`
     com retry, trocar `metalink` por `baseurl=https://download1.rpmfusion.org/...` (metalink/
     mirrors dão DNS instável em container) e instalar `ffmpeg`/`ffmpeg-libs` +
     GStreamer com `--allowerasing` (substitui `libavcodec-free` etc.). No fim desligar
     `rpmfusion-*.repo` em `/usr/share/dnf5/repos.d` (e `/etc/yum.repos.d` se existir).
     VA-API Intel é Fedora oficial (`libva-intel-media-driver`), não RPM Fusion.
-24. **VSCodium nativo + tema da marca:** o RPM `codium` vem do repo oficial
+25. **VSCodium nativo + tema da marca:** o RPM `codium` vem do repo oficial
     (`https://repo.vscodium.dev/rpm`, chave GPG importada no build; repo desligado no fim).
     A extensão de tema vira built-in copiando a pasta para
     `/usr/share/codium/resources/app/extensions/bit-cubo-theme` (sobrevive por ser imagem
@@ -243,20 +255,20 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     `~/.config/VSCodium/User/settings.json` (não `~/.vscode-oss`, que é só de extensões).
     Com `window.autoDetectColorScheme: true` + `workbench.preferred{Dark,Light}ColorTheme`,
     a janela troca Bit Cubo Dark ↔ Light junto com o tema do DMS.
-25. **Clique duplo no título = maximizar app:** desde o niri 25.11 o pedido de maximize
+26. **Clique duplo no título = maximizar app:** desde o niri 25.11 o pedido de maximize
     de apps CSD (clique duplo no título/abas) vira `maximize-window-to-edges` (ocupa a tela
     abaixo da barra, colado nas bordas). É o comportamento desejado (não é fullscreen nem
     `maximize-column`); o antigo plugin `bitcuboWindows` que convertia para `maximize-column`
     foi removido. No menu do `bitcuboTasks`, **Maximizar app** usa `maximize-window-to-edges`
     e **Maximizar coluna** usa `maximize-column` (este mantém gaps/borda).
-26. **Menu do bitcuboTasks:** o `DContextMenu` do DMS trunca textos longos se `minMenuWidth`
+27. **Menu do bitcuboTasks:** o `DContextMenu` do DMS trunca textos longos se `minMenuWidth`
     ficar no default; o menu da taskbar usa `minMenuWidth: 340` para caber “Mover coluna para
     a esquerda”/“Enviar para área de trabalho N”. Ações niri sem `--id` (maximize-column,
     fullscreen-window, center-column, move-column-*) precisam de `focus-window --id <id>`
     antes; `consume-or-expel-window-right --id` e `screenshot-window --id` aceitam id direto.
     Áreas de trabalho dinâmicas: `move-column-to-workspace <idx> --focus false` envia a coluna
     sem arrastar o foco (o app “some” da área atual e o niri cria a próxima área vazia).
-27. **Clique duplo rápido na VM (libinput debounce):** o libinput tem debounce de botão
+28. **Clique duplo rápido na VM (libinput debounce):** o libinput tem debounce de botão
     “bounce” sempre ligado (janela de 25 ms): uma sequência `press-release-press` muito rápida
     (típica do tablet virtual do QEMU, que gera cliques quase instantâneos) é fundida num
     único clique antes de chegar ao cliente — Chromium/Qt não recebem `double click`.
@@ -264,13 +276,13 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     com `MatchName=QEMU *Tablet` + `ModelBouncingKeys=1` (desliga o debounce só no tablet
     virtual; teclado/mouse físico não é afetado). A VM também usa `-device virtio-tablet-pci`
     no lugar do `usb-tablet` (ponteiro absoluto mais direto no VNC/QMP).
-28. **Firmware/áudio do hardware real:** o `fedora-bootc` base não traz os subpacotes de
+29. **Firmware/áudio do hardware real:** o `fedora-bootc` base não traz os subpacotes de
     firmware do laptop — sem `iwlwifi-mvm-firmware` o kernel pede `iwlwifi-ma-b0-gf-a0-89.ucode`
     e não cria a interface Wi-Fi (DMS mostra Wi-Fi sem redes); sem `iwlbluetooth-firmware` o
     Bluetooth falha no `ibt-0180-0041.sfi`; sem `alsa-sof-firmware`/`alsa-ucm` o SOF do
     Meteor Lake não carrega o áudio. A lista `packages.sh` inclui esses pacotes + os demais
     firmware que o Kinoite já tinha (iwlwifi-mld/dvm, iwlegacy, libertas, intel-vsc).
-29. **Locale e limpezas do rebase:** o `fedora-bootc` não traz langpacks; sem
+30. **Locale e limpezas do rebase:** o `fedora-bootc` não traz langpacks; sem
     `glibc-langpack-en` (e `pt` por conveniência) qualquer `LANG=en_US.UTF-8` vindo do
     `/etc/locale.conf` persistido do Kinoite gera `setlocale: cannot change locale` em
     todo terminal, DMS/GTK caem para locale C e o portal reclama. `packages.sh` inclui os
@@ -280,12 +292,12 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     o service D-Bus do `dfiles` precisa se chamar `org.freedesktop.FileManager1.service`
     (o RPM traz `dev.duxlabs.files.FileManager1.service` e o dbus-broker reclama), e o
     `dfiles.portal` precisa de `UseIn=gnome;niri;` para o flatpak-portal não reclamar.
-30. **Seed do niri em rebase:** se `~/.config/niri/config.kdl` já existia de outra instalação
+31. **Seed do niri em rebase:** se `~/.config/niri/config.kdl` já existia de outra instalação
     (ex.: Kinoite/niri antigo) sem os includes `dms/*.kdl`, o seed antigo não sobrescrevia e
     as configurações do DMS (touchpad, layout, cores, binds) não tinham efeito. Agora o seed
     detecta a ausência de `dms/colors.kdl`, move o dir antigo para `~/.config/niri.pre-bitcubo`
     e copia a árvore da marca.
-31. **Preflight do build diário (GHCR):** o workflow `Build container image` roda um step
+32. **Preflight do build diário (GHCR):** o workflow `Build container image` roda um step
     `Check if rebuild is needed` antes do `just build` (para eventos `schedule`; push/PR/
     dispatch buildam direto). O build gera `/usr/share/bit-cubo/build-manifest.json` com
     `base_digest` (ARG `BASE_IMAGE_DIGEST` injetado pelo Justfile) + versões EVR/arch dos
@@ -298,7 +310,7 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     algum pacote mudou; erro no preflight cai para “buildar por segurança”. Dependências
     transitivas fora da lista, Flatpak/fwupd e pins do Starship não disparam rebuild.
     `workflow_dispatch` também roda o preflight por padrão (input `force_build=true` pula).
-32. **Chromium nativo como padrão:** `/etc/xdg/mimeapps.list` da imagem aponta
+33. **Chromium nativo como padrão:** `/etc/xdg/mimeapps.list` da imagem aponta
     `http`/`https`/`text/html`/`xhtml`/`about`/`unknown` para `chromium-browser.desktop`. O
     `seed.sh` troca em `~/.config/mimeapps.list` referências antigas a
     `org.chromium.Chromium.desktop` (Flatpak) e `fedora-chromium-browser.desktop` pelo desktop
@@ -307,23 +319,23 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     (Exec `chromium-browser --profile-directory=Default --app-id=<id>`) e os segredos do
     KWallet exportados para o `gnome-keyring` via Secret Service.
 
-33. **Concorrência do build:** o grupo de `concurrency` do workflow incluía só
+34. **Concorrência do build:** o grupo de `concurrency` do workflow incluía só
     `workflow` + `ref`; um run agendado de preflight (que só checa atualizações e nem builda)
     podia cancelar um build de push em andamento. Agora builds de `push` usam grupo `-push`
     (cancela pushes antigos), enquanto `schedule`/`workflow_dispatch` usam `github.run_id`
     próprio e não derrubam um build em andamento.
-34. **Config do uupd tem que casar com a versão instalada:** `modules.system.notify-staged`
+35. **Config do uupd tem que casar com a versão instalada:** `modules.system.notify-staged`
     e `notify-staged-interval-hours` existem no upstream novo, mas o `uupd 1.5.9` do COPR
     instalado usa `UnmarshalExact` e rejeita essas chaves (`failed to init config: invalid
     keys`). O `bitcuboSystem` já faz o badge de update staged via `bootc status --json`;
     não usar essas chaves no `/etc/uupd/config.json` até o pacote suportar.
-35. **Atualização automática desligada:** o `fedora-bootc` traz o timer
+36. **Atualização automática desligada:** o `fedora-bootc` traz o timer
     `bootc-fetch-apply-updates.timer` (`bootc upgrade --apply --quiet`), que baixa e
     reinicia sozinho; o `uupd.timer` também roda diariamente. Como o contrato da casa é
     atualizar só pelo plugin, ambos os timers/services são mascarados no build e no host.
     O plugin chama `pkexec uupd --json --force --hw-check=false` diretamente, então
     continua funcionando com os services mascarados e permite reaplicar a mesma versão.
-36. **Locales de Flatpaks (en + pt):** o Flatpak guarda `languages` no config do repo de
+37. **Locales de Flatpaks (en + pt):** o Flatpak guarda `languages` no config do repo de
     cada instalação (`/var/lib/flatpak/repo/config` na system, `~/.local/share/flatpak/repo/config`
     na user) — não em `/etc` e, no caso da system, dentro de `/var`, que não propaga em
     rebase bootc. Padrão da casa: `en;pt` (o código de duas letras `pt` cobre `pt_BR` no
