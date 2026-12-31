@@ -164,6 +164,16 @@
       "asset": "Window",
       "slug": "window",
       "regular": "window.svg"
+    },
+    "bell-off": {
+      "asset": "Alert Off",
+      "slug": "alert_off",
+      "regular": "bell-off.svg"
+    },
+    "delete": {
+      "asset": "Delete",
+      "slug": "delete",
+      "regular": "delete.svg"
     }
   }
 }

@@ -23,7 +23,12 @@
     "launcher.hint": "↑↓ Navegar · Enter Abrir · Esc Fechar",
     "actions.openApp": "Abrir app",
     "actions.pinToBar": "Fixar na barra",
-    "actions.unpinFromBar": "Remover da barra"
+    "actions.unpinFromBar": "Remover da barra",
+    "notifications.title": "Notificações",
+    "notifications.empty": "Nenhuma notificação",
+    "notifications.clearAll": "Limpar tudo",
+    "notifications.dnd": "Não perturbar",
+    "notifications.dismiss": "Dispensar"
   },
   "date": {
     "daysShort": [

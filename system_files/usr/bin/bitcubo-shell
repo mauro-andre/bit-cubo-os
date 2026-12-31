@@ -41,6 +41,9 @@ BUILTIN_DEFAULTS = {
         "pins": ["dev.duxlabs.files", "kitty", "bitcubo-web"],
         "wideColumnPercent": DEFAULT_WIDE,
     },
+    "notifications": {
+        "dnd": False,
+    },
 }
 
 MESSAGES = {
@@ -55,9 +58,9 @@ MESSAGES = {
         "saved": "Saved {key} = {value}",
         "unknown_key": "Unknown key: {key}",
         "bad_value": "Invalid value for {key}: {value}",
-        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
+        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications> [args]",
         "not_found": "Key not found: {key}",
         "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -73,9 +76,9 @@ MESSAGES = {
         "saved": "Salvo {key} = {value}",
         "unknown_key": "Chave desconhecida: {key}",
         "bad_value": "Valor inválido para {key}: {value}",
-        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
+        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications> [args]",
         "not_found": "Chave não encontrada: {key}",
         "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -170,6 +173,13 @@ def normalize(raw, system=None) -> dict:
         "bar": {
             "pins": pins,
             "wideColumnPercent": wide,
+        },
+        "notifications": {
+            "dnd": (raw.get("notifications", {}).get("dnd")
+                    if isinstance(raw.get("notifications"), dict) and "dnd" in raw.get("notifications", {})
+                    else (system.get("notifications", {}).get("dnd")
+                          if isinstance(system.get("notifications"), dict) and "dnd" in system.get("notifications", {})
+                          else base["notifications"]["dnd"])) is True,
         },
     }
 
@@ -309,6 +319,14 @@ def apply_setting(data: dict, key: str, value: str, lang: str) -> str:
             raise SettingsError(msg(lang, "bad_value", key=key, value=value))
         data["reduceMotion"] = parsed
         return "true" if parsed else "false"
+    if key in ("notifications.dnd", "dnd"):
+        parsed = parse_bool(value)
+        if parsed is None:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not isinstance(data.get("notifications"), dict):
+            data["notifications"] = {}
+        data["notifications"]["dnd"] = parsed
+        return "true" if parsed else "false"
     if key in ("bar.wideColumnPercent", "wideColumnPercent"):
         try:
             wide = int(value)
@@ -420,6 +438,20 @@ def main(argv) -> int:
                 return 2
             try:
                 send_ipc("launcher " + action)
+            except OSError:
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
+                return 1
+            return 0
+
+        if cmd == "notifications":
+            action = args[1] if len(args) > 1 else "toggle"
+            if action not in ("toggle", "open", "close"):
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "bad_value", key="notifications", value=action), file=sys.stderr)
+                return 2
+            try:
+                send_ipc("notifications " + action)
             except OSError:
                 data, lang = ensure_settings(quiet=True)
                 print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)

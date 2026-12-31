@@ -27,7 +27,12 @@ var catalogs = {
     "launcher.hint": "↑↓ Navigate · Enter Open · Esc Close",
     "actions.openApp": "Open app",
     "actions.pinToBar": "Pin to bar",
-    "actions.unpinFromBar": "Unpin from bar"
+    "actions.unpinFromBar": "Unpin from bar",
+    "notifications.title": "Notifications",
+    "notifications.empty": "No notifications",
+    "notifications.clearAll": "Clear all",
+    "notifications.dnd": "Do not disturb",
+    "notifications.dismiss": "Dismiss"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -52,7 +57,12 @@ var catalogs = {
     "launcher.hint": "↑↓ Navegar · Enter Abrir · Esc Fechar",
     "actions.openApp": "Abrir app",
     "actions.pinToBar": "Fixar na barra",
-    "actions.unpinFromBar": "Remover da barra"
+    "actions.unpinFromBar": "Remover da barra",
+    "notifications.title": "Notificações",
+    "notifications.empty": "Nenhuma notificação",
+    "notifications.clearAll": "Limpar tudo",
+    "notifications.dnd": "Não perturbar",
+    "notifications.dismiss": "Dispensar"
   }
 };
 

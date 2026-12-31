@@ -35,6 +35,8 @@ var icons = {
     "expand": { "regular": "expand.svg", "filled": "expand.svg" },
     "fullscreen": { "regular": "fullscreen.svg", "filled": "fullscreen.svg" },
     "window": { "regular": "window.svg", "filled": "window.svg" },
+    "bell-off": { "regular": "bell-off.svg", "filled": "bell-off.svg" },
+    "delete": { "regular": "delete.svg", "filled": "delete.svg" },
 };
 
 function resolve(name, variant, baseDir) {

@@ -70,6 +70,20 @@ ShellRoot {
         } else if (verb === "language") {
             if (arg === "auto" || arg === "en_US" || arg === "pt_BR")
                 Config.setLanguage(arg);
+        } else if (verb === "notifications") {
+            if (arg === "open")
+                notificationCenter.open();
+            else if (arg === "close")
+                notificationCenter.close();
+            else
+                notificationCenter.toggle();
+        } else if (verb === "dnd") {
+            if (arg === "on")
+                Config.setDnd(true);
+            else if (arg === "off")
+                Config.setDnd(false);
+            else
+                Config.toggleDnd();
         }
     }
 
@@ -102,9 +116,16 @@ ShellRoot {
         id: bar
         niri: niri
         onLauncherRequested: launcher.toggle()
+        onNotificationsRequested: notificationCenter.toggle()
     }
 
     Launcher {
         id: launcher
     }
+
+    NotificationCenter {
+        id: notificationCenter
+    }
+
+    NotificationToasts {}
 }

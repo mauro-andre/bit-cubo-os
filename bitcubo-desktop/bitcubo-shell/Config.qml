@@ -36,6 +36,7 @@ QtObject {
         return (v === "en_US" || v === "pt_BR" || v === "auto") ? v : "auto";
     }
     readonly property bool reduceMotion: root.data.reduceMotion === true
+    readonly property bool dnd: (root.data.notifications && root.data.notifications.dnd === true)
     readonly property var pinIds: (root.data && root.data.bar && Array.isArray(root.data.bar.pins)) ? root.data.bar.pins : []
     readonly property int wideColumnPercent: {
         var v = root.data && root.data.bar ? Number(root.data.bar.wideColumnPercent) : root.defaultWideColumnPercent;
@@ -59,6 +60,9 @@ QtObject {
             "bar": {
                 "pins": ["dev.duxlabs.files", "kitty", "bitcubo-web"],
                 "wideColumnPercent": root.defaultWideColumnPercent
+            },
+            "notifications": {
+                "dnd": false
             }
         };
     }
@@ -87,6 +91,9 @@ QtObject {
             "bar": {
                 "pins": null,
                 "wideColumnPercent": root.defaultWideColumnPercent
+            },
+            "notifications": {
+                "dnd": false
             }
         };
         if (out.theme !== "dark" && out.theme !== "light")
@@ -108,6 +115,9 @@ QtObject {
         if (!isFinite(wp))
             wp = root.defaultWideColumnPercent;
         out.bar.wideColumnPercent = Math.max(root.wideColumnPercentMin, Math.min(root.wideColumnPercentMax, Math.round(wp)));
+        var srcNotif = src.notifications && typeof src.notifications === "object" ? src.notifications : {};
+        var sysNotif = sys.notifications && typeof sys.notifications === "object" ? sys.notifications : {};
+        out.notifications.dnd = (srcNotif.dnd !== undefined ? srcNotif.dnd : (sysNotif.dnd !== undefined ? sysNotif.dnd : base.notifications.dnd)) === true;
         return out;
     }
 
@@ -196,6 +206,21 @@ QtObject {
         if (v === root.reduceMotion)
             return false;
         return root.save(function(d) { d.reduceMotion = v; });
+    }
+
+    function setDnd(value) {
+        var v = value === true;
+        if (v === root.dnd)
+            return false;
+        return root.save(function(d) {
+            if (!d.notifications)
+                d.notifications = {};
+            d.notifications.dnd = v;
+        });
+    }
+
+    function toggleDnd() {
+        return root.setDnd(!root.dnd);
     }
 
     function setWideColumnPercent(value) {

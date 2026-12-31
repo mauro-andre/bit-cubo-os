@@ -19,6 +19,9 @@ bitcubo-desktop/
 │   ├── Niri.qml                  # adaptador niri via event-stream (tempo real)
 │   ├── Config.qml                # settings persistente (schema v1) + watchChanges
 │   ├── Launcher.qml              # launcher/spotlight overlay (busca de apps)
+│   ├── Notifier.qml              # NotificationServer, histórico, DND, toasts, badges
+│   ├── NotificationCenter.qml    # central de notificações (overlay à direita)
+│   ├── NotificationToasts.qml    # toasts de notificação (canto superior direito)
 │   ├── Background.qml            # wallpaper da marca na camada background
 │   └── qmldir
 └── bitcubo-ui/                   # design system (módulo BitCubo.UI)
@@ -70,6 +73,8 @@ bitcubo-shell language pt_BR         # auto|en_US|pt_BR|get
 bitcubo-shell set bar.wideColumnPercent 70
 bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
 bitcubo-shell launcher toggle       # abre/fecha o launcher via IPC local
+bitcubo-shell notifications toggle  # abre/fecha a central de notificações via IPC
+bitcubo-shell set notifications.dnd true
 bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo-shell.sock)
 ```
 
@@ -82,6 +87,21 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   resolve pelo locale do ambiente (`LC_ALL`/`LC_MESSAGES`/`LANG`), sem gravar escolha por
   cima; escolha explícita `en_US`/`pt_BR` sempre prevalece. Datas da barra e menus seguem o
   idioma.
+
+## Notificações (Fase 3)
+
+- Servidor `org.freedesktop.Notifications` via `Quickshell.Services.Notifications`
+  (`Notifier.qml`), com histórico de notificações rastreadas, ações e DND persistido
+  (`notifications.dnd` em `settings.json`).
+- **Toasts** de vidro no canto superior direito (5 s, pausa no hover, fechar dispensa;
+  ações inline quando o app envia ações).
+- **Central de notificações** (sino na barra ou `bitcubo-shell notifications toggle`):
+  lista com ícone do app, horário, resumo, corpo, ações e dispensar individual; chip de
+  Não perturbar, limpar tudo e estado vazio; fecha com Esc ou clique fora.
+- **Badges**: sino com contagem no canto da barra (preenchido quando há notificações,
+  `bell-off` dourado em DND) e badge vermelho nas abas de apps com notificações
+  (casamento por desktop entry/app name/ícone, como no DMS).
+- Com DND ativo, novas notificações continuam no histórico mas não geram toast.
 
 ## Launcher (Fase 3 inicial)
 
@@ -193,7 +213,9 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 ## Limitações conscientes desta fase
 
 - Launcher inicial cobre apps de `DesktopEntries`; web apps (`bitcubo-web`), arquivos,
-  ações e providers ficam para a Fase 3, junto com tray/notificações/badges.
+  ações e providers ficam para a Fase 3, junto com o tray SNI.
+- Notificações: histórico em memória (não persiste entre reloads/sessões); ações e
+  inline reply básicas (inline reply ainda não); sem agrupamento por app na central.
 - Painel visual de configurações ainda não existe (por enquanto settings via CLI/arquivo).
 - O launcher ainda não tem blur do compositor atrás do cartão (usa tinta de vidro sobre
   scrim); o frame usa `dms qs` como runtime atual (decisão runtime x fork segue em aberto).

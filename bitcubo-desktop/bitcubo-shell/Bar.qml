@@ -16,6 +16,7 @@ PanelWindow {
     property var pinsViewItem: null
 
     signal launcherRequested()
+    signal notificationsRequested()
     property bool revealed: false
     property real revealOffset: 6
 
@@ -1026,6 +1027,7 @@ PanelWindow {
         readonly property real actionsWidth: Theme.tabActionPx * 2 + Theme.tabActionGap
         readonly property bool showActions: tab.focused
         readonly property bool dragging: bar.dragActive && bar.dragKind === "tab" && bar.dragKey === tab.key
+        readonly property int notifyCount: Notifier.countForApp(tab.appId)
 
         FontMetrics {
             id: titleMetrics
@@ -1143,6 +1145,32 @@ PanelWindow {
                     anchors.centerIn: parent
                     text: tab.count > 9 ? "9+" : String(tab.count)
                     color: Theme.accentOn
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 7
+                    font.weight: Theme.weightBold
+                }
+            }
+
+            Rectangle {
+                id: notifyBadge
+                visible: tab.notifyCount > 0
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.rightMargin: -5
+                anchors.topMargin: -5
+                width: Math.max(13, notifyBadgeText.implicitWidth + 6)
+                height: 13
+                radius: 6.5
+                color: Theme.error
+                border.width: 1
+                border.color: Theme.bgBase
+                z: 3
+
+                Text {
+                    id: notifyBadgeText
+                    anchors.centerIn: parent
+                    text: tab.notifyCount > 9 ? "9+" : String(tab.notifyCount)
+                    color: Theme.onError
                     font.family: Theme.fontFamily
                     font.pixelSize: 7
                     font.weight: Theme.weightBold
@@ -1425,6 +1453,49 @@ PanelWindow {
                     hoverIconColor: Theme.textPrimary
                     accessibleName: I18n.tr("bar.newTab")
                     onClicked: bar.openNewTab()
+                }
+            }
+        }
+
+        // Notificações (sino + badge + DND)
+        Item {
+            Layout.alignment: Qt.AlignVCenter
+            width: 30
+            height: 30
+
+            IconButton {
+                anchors.fill: parent
+                icon: Config.dnd ? "bell-off" : "bell"
+                iconVariant: (!Config.dnd && Notifier.count > 0) ? "filled" : "regular"
+                iconSize: 18
+                buttonSize: 30
+                iconColor: Config.dnd ? Theme.gold : (Notifier.count > 0 ? Theme.textPrimary : Theme.textSecondary)
+                hoverIconColor: Theme.textPrimary
+                accessibleName: I18n.tr("notifications.title")
+                onClicked: bar.notificationsRequested()
+            }
+
+            Rectangle {
+                visible: Notifier.count > 0
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.rightMargin: 1
+                anchors.topMargin: 1
+                width: Math.max(14, notifBadgeText.implicitWidth + 7)
+                height: 14
+                radius: 7
+                color: Theme.error
+                border.width: 1
+                border.color: Theme.bgBase
+
+                Text {
+                    id: notifBadgeText
+                    anchors.centerIn: parent
+                    text: Notifier.count > 9 ? "9+" : String(Notifier.count)
+                    color: Theme.onError
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 8
+                    font.weight: Theme.weightBold
                 }
             }
         }

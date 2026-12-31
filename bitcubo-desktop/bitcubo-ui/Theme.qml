@@ -48,6 +48,7 @@ QtObject {
     readonly property color glassBorder: dark ? Qt.rgba(0.843137, 0.890196, 0.92549, 0.12) : Qt.rgba(0.105882, 0.227451, 0.341176, 0.1)
     readonly property color glassOutline: dark ? Qt.rgba(0.843137, 0.890196, 0.92549, 0.06) : Qt.rgba(0.105882, 0.227451, 0.341176, 0.05)
     readonly property color glassHighlight: dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(1, 1, 1, 0.65)
+    readonly property color onError: dark ? "#ffffff" : "#ffffff"
 
     // ── Vidro ──────────────────────────────────────────────────────────
     readonly property real blurPx: 56
