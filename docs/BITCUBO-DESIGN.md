@@ -1,6 +1,7 @@
 # Bit Cubo — identidade visual e design system
 
-> **Status:** proposta inicial (31/12/2026), ainda sem implementação.
+> **Status:** em implementação (PoC/Barra v0.2, 31/12/2026); `bitcubo-ui` já tem tokens
+> gerados e primeiros componentes. Decisões validadas no PoC estão marcadas na seção 10.
 > Documento de referência para o Bit Cubo Shell, Bit Cubo Greeter, Bit Cubo Files,
 > Bit Cubo Calendar, Bit Cubo Edit e demais apps da suíte. Complementa
 > [`BITCUBO-SHELL.md`](BITCUBO-SHELL.md).
@@ -354,11 +355,15 @@ sentido. Todos leem tokens; nenhum define RGB/duração/raio hardcoded.
 
 ## 10. Decisões em aberto (para validar no PoC)
 
-1. Fonte UI final: **Inter** (empacotar) vs Noto Sans/Cantarell (já presentes).
-2. Altura exata da barra e densidade padrão (confortável vs compacta).
+1. ~~Fonte UI final~~ — **decidido no PoC:** Inter (OFL), empacotada em
+   `system_files/usr/share/fonts/bitcubo/Inter/`, com fallback para Noto Sans.
+2. **Altura/densidade da barra:** em validação na Barra v0.2 com barra de 40 lógicos,
+   conteúdo de 30, abas de 30 e abas inativas compactas (a aba focada expande para
+   mostrar as ações). Ajustar conforme feedback de uso.
 3. Curvas contínuas (squircle) em cartões/janelas via Shape/Shader valem o custo?
-4. Preset padrão de vidro: manter exatamente os valores do Lucid atual ou ajustar
-   opacidades/contraste por modo claro/escuro.
+4. **Vidro:** preset inicial em `bitcubo.tokens.json` (barTint 0.56 dark/0.58 light,
+   popup 0.80/0.84, blur 56; blur real via layer-rule `bitcubo-shell-bar` do niri).
+   Validar contraste/opacidades em wallpapers claros e escuros.
 5. Se/quando wallpaper gera paleta derivada (matugen-like) sem descaracterizar o tema
    Bit Cubo padrão.
 6. Tipografia do greeter/lock (display maior, mesmo Inter) e presença de animação sutil

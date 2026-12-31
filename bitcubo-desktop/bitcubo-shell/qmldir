@@ -1,0 +1,4 @@
+module BitCubo.Shell
+Background 1.0 Background.qml
+Bar 1.0 Bar.qml
+Niri 1.0 Niri.qml

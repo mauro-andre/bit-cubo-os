@@ -1,0 +1,8 @@
+module BitCubo.UI
+singleton Theme 1.0 Theme.qml
+BitIcon 1.0 BitIcon.qml
+GlassSurface 1.0 GlassSurface.qml
+IconButton 1.0 IconButton.qml
+BitButton 1.0 BitButton.qml
+BitChip 1.0 BitChip.qml
+BitSwitch 1.0 BitSwitch.qml

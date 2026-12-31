@@ -1,5 +1,10 @@
 {
   "version": 1,
+  "meta": {
+    "name": "Bit Cubo",
+    "description": "Tokens do Bit Cubo Shell e apps da suíte. Fonte de verdade para Theme.qml (gerado por scripts/generate.py).",
+    "updated": "2026-12-31"
+  },
   "color": {
     "dark": {
       "bgBase": "#060c11",
@@ -9,16 +14,32 @@
       "bgHighest": "#24384c",
       "textPrimary": "#d7e3ec",
       "textSecondary": "#8fa6b8",
+      "textDisabled": "rgba(215,227,236,0.38)",
       "accent": "#1ecdbc",
       "accentOn": "#060c11",
       "accentContainer": "#12413d",
+      "accentContainerText": "#d7f7f3",
       "gold": "#e0a82e",
+      "goldContainer": "#463612",
+      "goldContainerText": "#f7e9c0",
       "error": "#d64545",
       "warning": "#e0a82e",
       "success": "#21db97",
       "info": "#1ecdbc",
       "outline": "#263646",
-      "separator": "#1b2937"
+      "separator": "#1b2937",
+      "focusRing": "#1ecdbc",
+      "scrim": "rgba(0,0,0,0.55)",
+      "hoverBg": "rgba(215,227,236,0.07)",
+      "pressBg": "rgba(215,227,236,0.13)",
+      "tabActiveBg": "rgba(18,65,61,0.88)",
+      "tabActiveBorder": "rgba(30,205,188,0.35)",
+      "barTint": "rgba(6,12,17,0.56)",
+      "barFallback": "rgba(6,12,17,0.94)",
+      "glassPopup": "rgba(20,33,46,0.80)",
+      "glassBorder": "rgba(215,227,236,0.12)",
+      "glassOutline": "rgba(215,227,236,0.06)",
+      "glassHighlight": "rgba(255,255,255,0.06)"
     },
     "light": {
       "bgBase": "#ffffff",
@@ -28,26 +49,38 @@
       "bgHighest": "#d8e3ec",
       "textPrimary": "#1b3a57",
       "textSecondary": "#5b7285",
+      "textDisabled": "rgba(27,58,87,0.38)",
       "accent": "#23bdbc",
       "accentOn": "#060c11",
       "accentContainer": "#b9f1ec",
+      "accentContainerText": "#0d4b47",
       "gold": "#8a6d1f",
+      "goldContainer": "#f3e3b8",
+      "goldContainerText": "#3d3010",
       "error": "#b91c1c",
       "warning": "#8a6d1f",
       "success": "#178055",
       "info": "#168f86",
       "outline": "#ccd6e0",
-      "separator": "#dfe7ee"
+      "separator": "#dfe7ee",
+      "focusRing": "#23bdbc",
+      "scrim": "rgba(6,12,17,0.35)",
+      "hoverBg": "rgba(27,58,87,0.06)",
+      "pressBg": "rgba(27,58,87,0.11)",
+      "tabActiveBg": "rgba(185,241,236,0.88)",
+      "tabActiveBorder": "rgba(35,189,188,0.40)",
+      "barTint": "rgba(255,255,255,0.58)",
+      "barFallback": "rgba(245,248,250,0.94)",
+      "glassPopup": "rgba(255,255,255,0.84)",
+      "glassBorder": "rgba(27,58,87,0.10)",
+      "glassOutline": "rgba(27,58,87,0.05)",
+      "glassHighlight": "rgba(255,255,255,0.65)"
     }
   },
   "glass": {
-    "barOpacity": 0.22,
-    "popupOpacity": 0.35,
-    "foregroundOpacity": 0.70,
     "blurPx": 56,
-    "borderOpacity": 0.35,
-    "outlineOpacity": 0.12,
-    "barBarOpacityFallback": 0.88
+    "noise": 0.02,
+    "borderWidth": 1
   },
   "motion": {
     "duration": {
@@ -81,27 +114,50 @@
     "lg": 16,
     "xl": 20,
     "xxl": 24,
-    "xxxl": 32
+    "xxxl": 32,
+    "huge": 40,
+    "xhuge": 48
   },
   "type": {
     "family": "Inter",
     "familyFallback": "Noto Sans",
     "mono": "JetBrains Mono",
+    "weights": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    },
     "scale": {
-      "display": { "size": 28, "lineHeight": 34, "weight": 600 },
-      "title": { "size": 20, "lineHeight": 26, "weight": 600 },
-      "subtitle": { "size": 16, "lineHeight": 22, "weight": 500 },
-      "body": { "size": 14, "lineHeight": 20, "weight": 400 },
-      "bodyStrong": { "size": 14, "lineHeight": 20, "weight": 500 },
-      "compact": { "size": 13, "lineHeight": 18, "weight": 400 },
-      "caption": { "size": 11, "lineHeight": 14, "weight": 500 }
+      "display": { "size": 28, "lineHeight": 34, "weight": "semibold" },
+      "title": { "size": 20, "lineHeight": 26, "weight": "semibold" },
+      "subtitle": { "size": 16, "lineHeight": 22, "weight": "medium" },
+      "body": { "size": 14, "lineHeight": 20, "weight": "regular" },
+      "bodyStrong": { "size": 14, "lineHeight": 20, "weight": "medium" },
+      "compact": { "size": 13, "lineHeight": 18, "weight": "regular" },
+      "compactStrong": { "size": 13, "lineHeight": 18, "weight": "medium" },
+      "caption": { "size": 11, "lineHeight": 14, "weight": "medium" },
+      "captionStrong": { "size": 11, "lineHeight": 14, "weight": "semibold" },
+      "mono": { "size": 13, "lineHeight": 20, "weight": "regular" }
     }
   },
   "layout": {
     "barHeight": 40,
+    "barContentHeight": 30,
     "rowHeight": 44,
     "rowHeightTall": 56,
+    "buttonHeight": 36,
+    "iconButtonSize": 32,
     "iconPx": 20,
-    "tabHeight": 30
+    "tabHeight": 30,
+    "tabIconPx": 16,
+    "tabRadius": 9,
+    "tabMinWidth": 136,
+    "tabMaxWidth": 224,
+    "tabTitleMaxWidth": 136,
+    "tabActionPx": 20,
+    "tabActionGap": 2,
+    "wideColumnPercent": 65,
+    "defaultColumnPercent": 50
   }
 }

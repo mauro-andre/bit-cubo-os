@@ -13,6 +13,22 @@ input {
     }
 }
 
+// Bit Cubo Shell: vidro Lucid na barra e painéis flutuantes (blur via niri).
+// Popups usam a camada overlay e blur não-xray (conteúdo atrás, não só wallpaper).
+layer-rule {
+    match namespace="^bitcubo-shell-bar$"
+    background-effect {
+        blur true
+    }
+}
+layer-rule {
+    match namespace="^bitcubo-shell-popup$"
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
 // Wallpaper do DMS no backdrop do overview/workspaces.
 layer-rule {
     match namespace="^quickshell$"

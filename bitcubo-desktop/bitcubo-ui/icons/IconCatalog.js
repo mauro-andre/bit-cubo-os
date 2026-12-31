@@ -1,0 +1,50 @@
+// GERADO por scripts/generate.py a partir de icons/icons.json.
+// NÃO EDITE À MÃO: altere os tokens e rode o gerador.
+
+.pragma library
+
+var icons = {
+    "add": { "regular": "add.svg", "filled": "add.svg" },
+    "apps": { "regular": "apps.svg", "filled": "apps-filled.svg" },
+    "battery": { "regular": "battery.svg", "filled": "battery.svg" },
+    "bell": { "regular": "bell.svg", "filled": "bell-filled.svg" },
+    "bluetooth": { "regular": "bluetooth.svg", "filled": "bluetooth.svg" },
+    "brightness": { "regular": "brightness.svg", "filled": "brightness.svg" },
+    "check": { "regular": "check.svg", "filled": "check.svg" },
+    "chevron-down": { "regular": "chevron-down.svg", "filled": "chevron-down.svg" },
+    "close": { "regular": "close.svg", "filled": "close.svg" },
+    "column": { "regular": "column.svg", "filled": "column.svg" },
+    "folder": { "regular": "folder.svg", "filled": "folder-filled.svg" },
+    "globe": { "regular": "globe.svg", "filled": "globe.svg" },
+    "lock": { "regular": "lock.svg", "filled": "lock.svg" },
+    "maximize": { "regular": "maximize.svg", "filled": "maximize.svg" },
+    "more": { "regular": "more.svg", "filled": "more.svg" },
+    "moon": { "regular": "moon.svg", "filled": "moon.svg" },
+    "pin": { "regular": "pin.svg", "filled": "pin-filled.svg" },
+    "pin-off": { "regular": "pin-off.svg", "filled": "pin-off.svg" },
+    "power": { "regular": "power.svg", "filled": "power.svg" },
+    "restore": { "regular": "restore.svg", "filled": "restore.svg" },
+    "search": { "regular": "search.svg", "filled": "search-filled.svg" },
+    "settings": { "regular": "settings.svg", "filled": "settings-filled.svg" },
+    "speaker": { "regular": "speaker.svg", "filled": "speaker.svg" },
+    "sun": { "regular": "sun.svg", "filled": "sun.svg" },
+    "sync": { "regular": "sync.svg", "filled": "sync.svg" },
+    "terminal": { "regular": "terminal.svg", "filled": "terminal.svg" },
+    "wifi": { "regular": "wifi.svg", "filled": "wifi.svg" },
+    "window-new": { "regular": "window-new.svg", "filled": "window-new.svg" },
+    "expand": { "regular": "expand.svg", "filled": "expand.svg" },
+};
+
+function resolve(name, variant, baseDir) {
+    var key = String(name || "");
+    var entry = icons[key];
+    if (!entry) {
+        // aceita nome de arquivo direto (ex.: "custom.svg") para Bit Cubo Icons
+        if (key.length === 0) return "";
+        return baseDir + (key.indexOf(".svg") >= 0 ? key : key + ".svg");
+    }
+    var file = (variant === "filled") ? entry.filled : entry.regular;
+    return baseDir + file;
+}
+
+function has(name) { return !!icons[String(name || "")]; }

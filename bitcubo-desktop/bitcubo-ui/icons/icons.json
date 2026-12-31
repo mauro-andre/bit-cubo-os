@@ -1,0 +1,159 @@
+{
+  "source": "microsoft/fluentui-system-icons",
+  "license": "MIT",
+  "style": "regular/filled 20",
+  "note": "SVGs normalizados para fill #ffffff; colorização é feita em runtime pelo BitIcon. Nomes são semânticos do Bit Cubo Shell.",
+  "icons": {
+    "add": {
+      "asset": "Add",
+      "slug": "add",
+      "regular": "add.svg"
+    },
+    "apps": {
+      "asset": "Apps",
+      "slug": "apps",
+      "regular": "apps.svg",
+      "filled": "apps-filled.svg"
+    },
+    "battery": {
+      "asset": "Battery 6",
+      "slug": "battery_6",
+      "regular": "battery.svg"
+    },
+    "bell": {
+      "asset": "Alert",
+      "slug": "alert",
+      "regular": "bell.svg",
+      "filled": "bell-filled.svg"
+    },
+    "bluetooth": {
+      "asset": "Bluetooth",
+      "slug": "bluetooth",
+      "regular": "bluetooth.svg"
+    },
+    "brightness": {
+      "asset": "Brightness High",
+      "slug": "brightness_high",
+      "regular": "brightness.svg"
+    },
+    "check": {
+      "asset": "Checkmark",
+      "slug": "checkmark",
+      "regular": "check.svg"
+    },
+    "chevron-down": {
+      "asset": "Chevron Down",
+      "slug": "chevron_down",
+      "regular": "chevron-down.svg"
+    },
+    "close": {
+      "asset": "Dismiss",
+      "slug": "dismiss",
+      "regular": "close.svg"
+    },
+    "column": {
+      "asset": "Column",
+      "slug": "column",
+      "regular": "column.svg"
+    },
+    "folder": {
+      "asset": "Folder",
+      "slug": "folder",
+      "regular": "folder.svg",
+      "filled": "folder-filled.svg"
+    },
+    "globe": {
+      "asset": "Globe",
+      "slug": "globe",
+      "regular": "globe.svg"
+    },
+    "lock": {
+      "asset": "Lock Closed",
+      "slug": "lock_closed",
+      "regular": "lock.svg"
+    },
+    "maximize": {
+      "asset": "Maximize",
+      "slug": "maximize",
+      "regular": "maximize.svg"
+    },
+    "more": {
+      "asset": "More Horizontal",
+      "slug": "more_horizontal",
+      "regular": "more.svg"
+    },
+    "moon": {
+      "asset": "Weather Moon",
+      "slug": "weather_moon",
+      "regular": "moon.svg"
+    },
+    "pin": {
+      "asset": "Pin",
+      "slug": "pin",
+      "regular": "pin.svg",
+      "filled": "pin-filled.svg"
+    },
+    "pin-off": {
+      "asset": "Pin Off",
+      "slug": "pin_off",
+      "regular": "pin-off.svg"
+    },
+    "power": {
+      "asset": "Power",
+      "slug": "power",
+      "regular": "power.svg"
+    },
+    "restore": {
+      "asset": "Square Multiple",
+      "slug": "square_multiple",
+      "regular": "restore.svg"
+    },
+    "search": {
+      "asset": "Search",
+      "slug": "search",
+      "regular": "search.svg",
+      "filled": "search-filled.svg"
+    },
+    "settings": {
+      "asset": "Settings",
+      "slug": "settings",
+      "regular": "settings.svg",
+      "filled": "settings-filled.svg"
+    },
+    "speaker": {
+      "asset": "Speaker 2",
+      "slug": "speaker_2",
+      "regular": "speaker.svg"
+    },
+    "sun": {
+      "asset": "Weather Sunny",
+      "slug": "weather_sunny",
+      "regular": "sun.svg"
+    },
+    "sync": {
+      "asset": "Arrow Sync",
+      "slug": "arrow_sync",
+      "regular": "sync.svg"
+    },
+    "terminal": {
+      "asset": "Window Console",
+      "slug": "window_console",
+      "regular": "terminal.svg"
+    },
+    "wifi": {
+      "asset": "WiFi 1",
+      "slug": "wifi_1",
+      "regular": "wifi.svg"
+    },
+    "window-new": {
+      "asset": "Window New",
+      "slug": "window_new",
+      "regular": "window-new.svg"
+    },
+    "expand": {
+      "asset": "Arrow Expand",
+      "slug": "arrow_expand",
+      "regular": "expand.svg"
+    }
+  }
+}

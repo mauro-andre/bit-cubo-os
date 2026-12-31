@@ -2,13 +2,17 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Widgets
+import "../bitcubo-ui"
 
+// Barra do Bit Cubo Shell (v0.2):
+// vidro Lucid (blur via niri layer-rule no namespace bitcubo-shell-bar),
+// launcher, workspace dots, pins, abas = colunas do workspace ativo do niri,
+// ciclo de 3 modos, ações inline, botão + e relógio/data.
 PanelWindow {
     id: bar
 
-    property var theme: null
     property var niri: null
+    property var now: new Date()
 
     WlrLayershell.namespace: "bitcubo-shell-bar"
     WlrLayershell.layer: WlrLayer.Top
@@ -16,16 +20,46 @@ PanelWindow {
 
     anchors { top: true; left: true; right: true }
     margins { top: 0; left: 0; right: 0 }
-    implicitHeight: theme ? theme.barHeight : 40
-    exclusiveZone: implicitHeight
+    implicitHeight: Theme.barHeight
+    exclusiveZone: Theme.barHeight
     color: "transparent"
     focusable: false
 
+    readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
     readonly property var pins: [
-        { "id": "dev.duxlabs.files", "icon": "system-file-manager" },
-        { "id": "kitty", "icon": "kitty" },
-        { "id": "bitcubo-web", "icon": "bitcubo-web" }
+        { "id": "dev.duxlabs.files", "icon": "system-file-manager", "name": "Files" },
+        { "id": "kitty", "icon": "kitty", "name": "Kitty" },
+        { "id": "bitcubo-web", "icon": "bitcubo-web", "name": "Bit Cubo Web" }
     ]
+
+    readonly property string dateText: {
+        var s = Qt.formatDateTime(bar.now, "ddd, dd MMM");
+        return s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+    }
+
+    readonly property bool showDots: (niri ? niri.workspaceDots.length : 0) > 1
+    readonly property var columns: niri ? niri.activeColumns : []
+
+    onColumnsChanged: Qt.callLater(bar.revealFocusedTab)
+
+    function revealFocusedTab() {
+        for (var i = 0; i < tabsView.count; i++) {
+            var item = tabsView.itemAtIndex(i);
+            if (item && item.col && item.col.focused) {
+                tabsView.positionViewAtIndex(i, ListView.Contain);
+                break;
+            }
+        }
+    }
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: bar.now = new Date()
+    }
+
+    // ── Apps / desktop entries ──────────────────────────────────────────
 
     function appEntry(appId) {
         try {
@@ -36,94 +70,177 @@ PanelWindow {
     }
 
     function appDisplayName(appId) {
-        var e = appEntry(appId);
+        var e = bar.appEntry(appId);
         var n = e && e.name ? String(e.name) : "";
-        return n.length > 0 ? n : String(appId || "?");
+        if (n.length > 0)
+            return n;
+        for (var i = 0; i < bar.pins.length; i++) {
+            if (bar.pins[i].id === appId)
+                return bar.pins[i].name || appId;
+        }
+        return String(appId || "?");
     }
 
-    function appIconSource(appId, fallbackIcon) {
+    function appIconSource(appId) {
         try {
-            var e = appEntry(appId);
-            var icon = (e && e.icon) ? String(e.icon) : String(fallbackIcon || appId || "");
+            var e = bar.appEntry(appId);
+            var icon = e && e.icon ? String(e.icon) : "";
             if (icon.length > 0) {
                 var p = Quickshell.iconPath(icon, true);
-                if (p && p.length > 0) return p;
+                if (p && p.length > 0)
+                    return p;
             }
-            if (appId) {
-                var p2 = Quickshell.iconPath(String(appId), true);
-                if (p2 && p2.length > 0) return p2;
-            }
+            var p2 = Quickshell.iconPath(String(appId || ""), true);
+            if (p2 && p2.length > 0)
+                return p2;
         } catch (e) {}
+        for (var i = 0; i < bar.pins.length; i++) {
+            if (bar.pins[i].id === appId && bar.pins[i].icon) {
+                try {
+                    var p3 = Quickshell.iconPath(String(bar.pins[i].icon), true);
+                    if (p3 && p3.length > 0)
+                        return p3;
+                } catch (e2) {}
+            }
+        }
         return "";
     }
 
     function launchApp(appId) {
-        var e = appEntry(appId);
-        if (e && e.command && e.command.length > 0) {
-            Quickshell.execDetached(e.command);
-            return;
+        var e = bar.appEntry(appId);
+        if (e) {
+            try {
+                if (typeof e.execute === "function") {
+                    e.execute();
+                    return;
+                }
+            } catch (err) {}
+            if (e.command && String(e.command).length > 0) {
+                Quickshell.execDetached(["sh", "-c", String(e.command)]);
+                return;
+            }
         }
         Quickshell.execDetached(["gtk-launch", String(appId)]);
     }
 
-    component GlyphButton: Rectangle {
-        id: btn
-        property string icon: ""
-        property color iconColor: theme ? theme.textSecondary : "#d7e3ec"
-        property color baseColor: "transparent"
-        property int iconSize: 18
-        signal activated()
-
-        width: 30
-        height: 30
-        radius: theme ? theme.radiusSm : 8
-        color: mouse.pressed ? (theme ? theme.pressBg : "#263646")
-            : (mouse.containsMouse ? (theme ? theme.hoverBg : "#1a2b3d") : baseColor)
-        Behavior on color {
-            ColorAnimation { duration: theme ? theme.durFast : 100 }
+    function appIdsFor(appId) {
+        var ids = [String(appId || "").toLowerCase()];
+        var e = bar.appEntry(appId);
+        if (e) {
+            if (e.id)
+                ids.push(String(e.id).replace(/\.desktop$/, "").toLowerCase());
+            if (e.startupClass)
+                ids.push(String(e.startupClass).toLowerCase());
         }
-
-        BitIcon {
-            anchors.centerIn: parent
-            name: btn.icon
-            size: btn.iconSize
-            color: btn.iconColor
+        if (appId === "bitcubo-web") {
+            ids.push("bit cubo web", "chromium-browser", "bitcubo-web");
         }
+        return ids;
+    }
 
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: btn.activated()
+    function windowMatches(w, ids) {
+        var appId = String(w && w.app_id ? w.app_id : "").toLowerCase();
+        if (appId.length === 0)
+            return false;
+        for (var i = 0; i < ids.length; i++) {
+            if (appId === ids[i])
+                return true;
+            if (appId.length > 8 && appId.slice(-8) === ".desktop" && appId.slice(0, -8) === ids[i])
+                return true;
         }
+        return false;
+    }
+
+    function windowForApp(appId) {
+        if (!bar.niri)
+            return null;
+        var ids = bar.appIdsFor(appId);
+        var list = bar.niri.windows || [];
+        var best = null;
+        var bestScore = -1;
+        for (var i = 0; i < list.length; i++) {
+            var w = list[i];
+            if (!bar.windowMatches(w, ids))
+                continue;
+            var ts = w.focus_timestamp;
+            var ft = ts ? (Number(ts.secs || 0) * 1e9 + Number(ts.nanos || 0)) : 0;
+            var score = (w.is_focused ? 1e30 : 0) + ft;
+            if (score > bestScore) {
+                bestScore = score;
+                best = w;
+            }
+        }
+        return best;
+    }
+
+    function activatePin(pin) {
+        var w = bar.windowForApp(pin.id);
+        if (w && bar.niri) {
+            bar.niri.focusWindow(w.id);
+            return;
+        }
+        bar.launchApp(pin.id);
+    }
+
+    function openLauncher() {
+        Quickshell.execDetached([Quickshell.env("BITCUBO_LAUNCHER_CLI") || "bitcubo-launcher"]);
+    }
+
+    function openNewTab() {
+        Quickshell.execDetached([bar.webCli, "open", "chrome://newtab/"]);
+    }
+
+    // ── Componentes ─────────────────────────────────────────────────────
+
+    component BarSeparator: Rectangle {
+        Layout.alignment: Qt.AlignVCenter
+        Layout.preferredWidth: 1
+        Layout.preferredHeight: 16
+        color: Theme.separator
+        opacity: 0.9
     }
 
     component WorkspaceDots: Row {
         spacing: 2
+        visible: bar.showDots
+
         Repeater {
             model: bar.niri ? bar.niri.workspaceDots : []
             delegate: Item {
                 width: 20
                 height: 30
+
                 Rectangle {
                     anchors.centerIn: parent
-                    width: modelData.active ? 18 : 7
+                    width: modelData.active ? 18 : 6
                     height: 6
                     radius: 3
-                    color: modelData.active ? theme.accent : theme.textSecondary
+                    color: modelData.active ? Theme.accent : Theme.textSecondary
                     opacity: modelData.active ? 1.0 : (dotMouse.containsMouse ? 0.8 : 0.38)
+
                     Behavior on width {
                         NumberAnimation {
-                            duration: theme.durBase
+                            duration: Theme.effectiveDurBase
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: theme.curveStandard
+                            easing.bezierCurve: Theme.curveStandard
                         }
                     }
                     Behavior on opacity {
-                        NumberAnimation { duration: theme.durFast }
+                        NumberAnimation { duration: Theme.effectiveDurFast }
                     }
                 }
+
+                Rectangle {
+                    visible: modelData.urgent === true
+                    anchors.centerIn: parent
+                    width: 14
+                    height: 14
+                    radius: 7
+                    color: Theme.withAlpha(Theme.gold, 0.18)
+                    border.width: 1
+                    border.color: Theme.withAlpha(Theme.gold, 0.55)
+                }
+
                 MouseArea {
                     id: dotMouse
                     anchors.fill: parent
@@ -137,20 +254,34 @@ PanelWindow {
 
     component PinStrip: Row {
         spacing: 2
+
         Repeater {
             model: bar.pins
             delegate: Item {
                 id: pin
+
+                readonly property var win: bar.windowForApp(modelData.id)
+                readonly property string label: bar.appDisplayName(modelData.id)
+                readonly property string iconSrc: bar.appIconSource(modelData.id)
+                readonly property string fallback: label.length > 0 ? label.charAt(0).toUpperCase() : "?"
+
                 width: 30
                 height: 30
-                readonly property string iconSrc: bar.appIconSource(modelData.id, modelData.icon)
-                readonly property string label: bar.appDisplayName(modelData.id)
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: theme.radiusSm
-                    color: pinMouse.containsMouse ? theme.hoverBg : "transparent"
-                    Behavior on color { ColorAnimation { duration: theme.durFast } }
+                    radius: Theme.radiusSm
+                    color: pinMouse.containsMouse
+                        ? Theme.hoverBg
+                        : (pin.win && pin.win.is_focused ? Theme.hoverBg : "transparent")
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.effectiveDurFast
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.curveStandard
+                        }
+                    }
                 }
 
                 Image {
@@ -166,14 +297,34 @@ PanelWindow {
                     visible: pin.iconSrc.length > 0 && status === Image.Ready
                 }
 
-                Text {
-                    anchors.centerIn: parent
+                Rectangle {
                     visible: !pinImg.visible
-                    text: pin.label.length > 0 ? pin.label.charAt(0).toUpperCase() : "?"
-                    color: theme.textSecondary
-                    font.family: theme.fontFamily
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
+                    anchors.centerIn: parent
+                    width: 20
+                    height: 20
+                    radius: 6
+                    color: pin.win && pin.win.is_focused ? Theme.accentContainer : Theme.bgHighest
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: pin.fallback
+                        color: pin.win && pin.win.is_focused ? Theme.accentContainerText : Theme.textSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 10
+                        font.weight: Theme.captionStrongWeight
+                    }
+                }
+
+                Rectangle {
+                    visible: pin.win !== null
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 1
+                    width: 3
+                    height: 3
+                    radius: 1.5
+                    color: pin.win && pin.win.is_focused ? Theme.accent : Theme.textSecondary
+                    opacity: pin.win && pin.win.is_focused ? 1.0 : 0.7
                 }
 
                 MouseArea {
@@ -181,311 +332,417 @@ PanelWindow {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: bar.launchApp(modelData.id)
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                    onClicked: function(event) {
+                        if (event.button === Qt.MiddleButton)
+                            bar.launchApp(modelData.id);
+                        else
+                            bar.activatePin(modelData);
+                    }
                 }
             }
         }
     }
 
+    component ClockPill: Rectangle {
+        id: clock
+
+        implicitWidth: clockRow.implicitWidth + 18
+        implicitHeight: 30
+        radius: Theme.radiusSm
+        color: clockMouse.containsMouse ? Theme.hoverBg : "transparent"
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.effectiveDurFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
+        }
+
+        Row {
+            id: clockRow
+            anchors.centerIn: parent
+            spacing: 8
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Qt.formatDateTime(bar.now, "HH:mm")
+                color: Theme.textPrimary
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.compactStrongSize
+                font.weight: Theme.compactStrongWeight
+            }
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: 12
+                color: Theme.separator
+            }
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: bar.dateText
+                color: Theme.textSecondary
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.captionSize
+                font.weight: Theme.captionWeight
+            }
+        }
+
+        MouseArea {
+            id: clockMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+        }
+    }
+
     component TabItem: Rectangle {
         id: tab
-        required property var modelData
 
-        readonly property var col: modelData
-        readonly property string iconSrc: bar.appIconSource(col.appId, "")
+        property var col: modelData
+        readonly property var colState: col.state || ({})
+        readonly property string iconSrc: bar.appIconSource(col.appId)
         readonly property string title: {
             var t = String(col.title || "");
-            if (t.length > 0) return t;
+            if (t.length > 0)
+                return t;
             return bar.appDisplayName(col.appId);
         }
         readonly property string fallback: {
             var n = bar.appDisplayName(col.appId);
             return n.length > 0 ? n.charAt(0).toUpperCase() : "?";
         }
+        readonly property real titleWidth: {
+            var w = titleMetrics.advanceWidth(title);
+            return Math.min(Theme.tabTitleMaxWidth, Math.max(12, w + 2));
+        }
+        readonly property real actionsWidth: Theme.tabActionPx * 2 + Theme.tabActionGap
+        readonly property bool showActions: col.focused
+        readonly property string cycleIcon: {
+            if (col.floating)
+                return "maximize";
+            if (col.mode === "max")
+                return "restore";
+            if (col.mode === "wide")
+                return "maximize";
+            return "expand";
+        }
+        readonly property string cycleLabel: {
+            if (col.floating)
+                return "Maximize app";
+            if (col.mode === "max")
+                return "Restore app";
+            if (col.mode === "wide")
+                return "Maximize app";
+            return "Expand column to " + String(Theme.wideColumnPercent) + "%";
+        }
 
-        width: Math.min(236, Math.max(130, contentRow.implicitWidth + 18 + 60))
-        height: theme.tabHeight
-        radius: theme.radiusSm + 1
-        color: col.focused ? theme.tabActiveBg : (tabMouse.containsMouse ? theme.hoverBg : "transparent")
+        FontMetrics {
+            id: titleMetrics
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.compactStrongSize
+            font.weight: col.focused ? Theme.compactStrongWeight : Theme.compactWeight
+        }
+
+        // Aba focada cresce para mostrar as ações; inativas ficam compactas.
+        width: Math.max(col.focused ? 104 : 58, Math.min(Theme.tabMaxWidth,
+            8 + Theme.tabIconPx + 6 + titleWidth + 8
+            + (col.focused ? 6 + actionsWidth + 4 : 0)))
+        height: Theme.tabHeight
+        radius: Theme.tabRadius
+        color: col.focused
+            ? Theme.tabActiveBg
+            : (tabMouse.containsMouse ? Theme.hoverBg : "transparent")
         border.width: col.focused ? 1 : 0
-        border.color: theme.withAlpha(theme.accent, 0.35)
-        opacity: col.focused ? 1.0 : 0.92
+        border.color: Theme.tabActiveBorder
+        opacity: col.focused ? 1.0 : 0.94
 
+        Behavior on width {
+            NumberAnimation {
+                duration: Theme.effectiveDurBase
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
+        }
         Behavior on color {
-            ColorAnimation { duration: theme.durBase }
+            ColorAnimation {
+                duration: Theme.effectiveDurBase
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
         }
         Behavior on opacity {
-            NumberAnimation { duration: theme.durFast }
+            NumberAnimation { duration: Theme.effectiveDurFast }
         }
 
-        Row {
-            id: contentRow
-            anchors.verticalCenter: parent.verticalCenter
+        // Ícone do app + contagem de janelas na coluna
+        Item {
+            id: iconBox
             anchors.left: parent.left
-            anchors.leftMargin: 7
-            spacing: 6
+            anchors.leftMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.tabIconPx
+            height: Theme.tabIconPx
 
-            Item {
-                width: 18
-                height: 18
-                anchors.verticalCenter: parent.verticalCenter
+            Image {
+                id: tabIconImg
+                anchors.fill: parent
+                source: tab.iconSrc
+                sourceSize.width: 32
+                sourceSize.height: 32
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                visible: tab.iconSrc.length > 0 && status === Image.Ready
+            }
 
-                Image {
-                    id: tabIconImg
-                    anchors.fill: parent
-                    source: tab.iconSrc
-                    sourceSize.width: 36
-                    sourceSize.height: 36
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    visible: tab.iconSrc.length > 0 && status === Image.Ready
-                }
+            Rectangle {
+                anchors.fill: parent
+                visible: !tabIconImg.visible
+                radius: 5
+                color: tab.col.focused ? Theme.accentContainer : Theme.bgHighest
 
-                Rectangle {
+                Text {
                     anchors.centerIn: parent
-                    visible: !tabIconImg.visible
-                    width: 18
-                    height: 18
-                    radius: 5
-                    color: tab.col.focused ? theme.accentContainer : theme.bgHighest
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: tab.fallback
-                        color: tab.col.focused ? theme.accent : theme.textSecondary
-                        font.family: theme.fontFamily
-                        font.pixelSize: 10
-                        font.weight: Font.DemiBold
-                    }
-                }
-
-                Rectangle {
-                    visible: tab.col.count > 1
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.rightMargin: -3
-                    anchors.bottomMargin: -3
-                    width: 13
-                    height: 13
-                    radius: 6.5
-                    color: theme.accent
-                    z: 2
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: tab.col.count > 9 ? "9+" : String(tab.col.count)
-                        color: theme.accentOn
-                        font.family: theme.fontFamily
-                        font.pixelSize: 8
-                        font.weight: Font.Bold
-                    }
+                    text: tab.fallback
+                    color: tab.col.focused ? Theme.accentContainerText : Theme.textSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 9
+                    font.weight: Theme.captionStrongWeight
                 }
             }
 
-            Text {
-                id: tabTitle
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(122, Math.max(28, implicitWidth))
-                text: tab.title
-                color: tab.col.focused ? theme.accentContainerText : theme.textPrimary
-                font.family: theme.fontFamily
-                font.pixelSize: theme.fontSizeCompact
-                font.weight: tab.col.focused ? Font.DemiBold : Font.Normal
-                elide: Text.ElideRight
-                maximumLineCount: 1
-                wrapMode: Text.NoWrap
+            Rectangle {
+                visible: tab.col.count > 1
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: -4
+                anchors.bottomMargin: -4
+                width: 13
+                height: 13
+                radius: 6.5
+                color: Theme.accent
+                border.width: 1
+                border.color: Theme.bgBase
+                z: 2
+
+                Text {
+                    anchors.centerIn: parent
+                    text: tab.col.count > 9 ? "9+" : String(tab.col.count)
+                    color: Theme.accentOn
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 7
+                    font.weight: Theme.weightBold
+                }
             }
         }
 
+        Text {
+            id: titleText
+            anchors.left: iconBox.right
+            anchors.leftMargin: 6
+            anchors.right: tab.col.focused ? tabActions.left : parent.right
+            anchors.rightMargin: tab.col.focused ? 6 : 8
+            anchors.verticalCenter: parent.verticalCenter
+            text: tab.title
+            color: tab.col.focused ? Theme.accentContainerText : Theme.textPrimary
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.compactStrongSize
+            font.weight: tab.col.focused ? Theme.compactStrongWeight : Theme.compactWeight
+            elide: Text.ElideRight
+            maximumLineCount: 1
+            wrapMode: Text.NoWrap
+        }
+
+        // Ações inline (ciclo de 3 modos + fechar), só no hover/foco
         Row {
+            id: tabActions
             anchors.right: parent.right
             anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 1
+            spacing: Theme.tabActionGap
             z: 2
-            opacity: (tabMouse.containsMouse || tab.col.focused) ? 1.0 : 0.0
-            enabled: opacity > 0.5
+            opacity: tab.showActions ? 1.0 : 0.0
+            enabled: tab.showActions
+            scale: tab.showActions ? 1.0 : 0.92
 
-            Behavior on opacity { NumberAnimation { duration: theme.durFast } }
-
-            Rectangle {
-                id: maxBtn
-                width: 18
-                height: 18
-                radius: 5
-                color: maxMouse.containsMouse ? theme.pressBg : "transparent"
-                BitIcon {
-                    anchors.centerIn: parent
-                    name: "maximize"
-                    size: 13
-                    color: tab.col.focused ? theme.accentContainerText : theme.textSecondary
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.effectiveDurFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveStandard
                 }
-                MouseArea {
-                    id: maxMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: bar.niri.windowAction(tab.col.activeWindowId, "maximize-window-to-edges")
+            }
+            Behavior on scale {
+                NumberAnimation {
+                    duration: Theme.effectiveDurFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveStandard
                 }
             }
 
-            Rectangle {
-                id: colBtn
-                width: 18
-                height: 18
-                radius: 5
-                color: colMouse.containsMouse ? theme.pressBg : "transparent"
-                BitIcon {
-                    anchors.centerIn: parent
-                    name: "column"
-                    size: 13
-                    color: tab.col.focused ? theme.accentContainerText : theme.textSecondary
-                }
-                MouseArea {
-                    id: colMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: bar.niri.setColumnWidth(tab.col.activeWindowId, theme.wideColumnPercent)
-                }
+            IconButton {
+                icon: tab.cycleIcon
+                iconSize: 13
+                buttonSize: Theme.tabActionPx
+                showBackground: true
+                iconColor: tab.col.focused ? Theme.accentContainerText : Theme.textSecondary
+                hoverIconColor: tab.col.focused ? Theme.accentContainerText : Theme.textPrimary
+                accessibleName: tab.cycleLabel
+                onClicked: bar.niri.cycleColumn(tab.col)
             }
 
-            Rectangle {
-                id: closeBtn
-                width: 18
-                height: 18
-                radius: 5
-                color: closeMouse.containsMouse ? theme.pressBg : "transparent"
-                BitIcon {
-                    anchors.centerIn: parent
-                    name: "dismiss"
-                    size: 13
-                    color: theme.error
-                }
-                MouseArea {
-                    id: closeMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: bar.niri.closeWindow(tab.col.activeWindowId)
-                }
+            IconButton {
+                icon: "close"
+                iconSize: 12
+                buttonSize: Theme.tabActionPx
+                showBackground: true
+                destructive: true
+                iconColor: tab.col.focused ? Theme.accentContainerText : Theme.textSecondary
+                hoverIconColor: Theme.error
+                accessibleName: "Close"
+                onClicked: bar.niri.closeWindow(tab.col.activeWindowId)
             }
+        }
+
+        // Indicador discreto da aba ativa
+        Rectangle {
+            visible: tab.col.focused
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 2
+            width: Math.min(26, Math.max(14, tab.width * 0.2))
+            height: 2
+            radius: 1
+            color: Theme.accent
+            opacity: 0.9
+            z: 2
         }
 
         MouseArea {
             id: tabMouse
             anchors.fill: parent
             hoverEnabled: true
-            acceptedButtons: Qt.LeftButton
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
-            preventStealing: true
-            z: -1
-            onClicked: bar.niri.focusWindow(tab.col.activeWindowId)
+            onClicked: function(event) {
+                if (event.button === Qt.MiddleButton) {
+                    bar.niri.closeWindow(tab.col.activeWindowId);
+                    return;
+                }
+                bar.niri.focusWindow(tab.col.activeWindowId);
+            }
         }
     }
 
-    property date now: new Date()
-
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: bar.now = new Date()
-    }
+    // ── Fundo de vidro full-width ───────────────────────────────────────
 
     Rectangle {
         anchors.fill: parent
-        color: theme.glassBg
+        color: Theme.barTint
+
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Theme.glassHighlight }
+                GradientStop { position: 0.5; color: "transparent" }
+            }
+        }
 
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: 1
-            color: theme.glassBorder
+            color: Theme.glassBorder
         }
     }
+
+    // ── Conteúdo ────────────────────────────────────────────────────────
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 8
-        anchors.rightMargin: 10
+        anchors.rightMargin: 8
         spacing: 6
 
-        GlyphButton {
+        IconButton {
             icon: "apps"
             iconSize: 18
-            onActivated: launchApp("bitcubo-launcher")
+            buttonSize: 30
+            iconColor: Theme.textSecondary
+            hoverIconColor: Theme.textPrimary
+            accessibleName: "Launcher"
+            onClicked: bar.openLauncher()
         }
 
         WorkspaceDots {
             Layout.alignment: Qt.AlignVCenter
         }
 
+        BarSeparator { visible: bar.showDots }
+
         PinStrip {
             Layout.alignment: Qt.AlignVCenter
         }
 
-        Rectangle {
-            Layout.preferredWidth: 1
-            Layout.preferredHeight: 20
-            Layout.alignment: Qt.AlignVCenter
-            color: theme.separator
-        }
+        BarSeparator { visible: bar.pins.length > 0 }
 
-        Row {
+        // Faixa de abas + botão +
+        Item {
+            id: tabsArea
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: 4
+            Layout.fillHeight: true
 
-            clip: true
-            height: theme.tabHeight
+            Row {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
 
-            Repeater {
-                model: bar.niri ? bar.niri.activeColumns : []
-                delegate: TabItem {
+                ListView {
+                    id: tabsView
+                    width: Math.min(contentWidth, Math.max(0, tabsArea.width - addButton.width - 4))
+                    height: Theme.tabHeight
                     anchors.verticalCenter: parent.verticalCenter
+                    orientation: ListView.Horizontal
+                    interactive: false
+                    clip: true
+                    spacing: 4
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: bar.columns
+
+                    delegate: TabItem {}
+
+                    onCountChanged: Qt.callLater(bar.revealFocusedTab)
+
+                    WheelHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.Touchpad
+                        onWheel: function(event) {
+                            var maxX = Math.max(0, tabsView.contentWidth - tabsView.width);
+                            var delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
+                            tabsView.contentX = Math.max(0, Math.min(maxX, tabsView.contentX - delta * 0.6));
+                            event.accepted = true;
+                        }
+                    }
+                }
+
+                IconButton {
+                    id: addButton
+                    icon: "add"
+                    iconSize: 17
+                    buttonSize: 30
+                    iconColor: Theme.textSecondary
+                    hoverIconColor: Theme.textPrimary
+                    accessibleName: "New tab"
+                    onClicked: bar.openNewTab()
                 }
             }
         }
 
-        GlyphButton {
-            icon: "add"
-            iconSize: 17
-            onActivated: Quickshell.execDetached(["bitcubo-web", "open", "chrome://newtab/"])
-        }
-
-        Item { Layout.fillWidth: true }
-
-        Row {
+        ClockPill {
             Layout.alignment: Qt.AlignVCenter
-            spacing: 8
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Qt.formatDateTime(bar.now, "HH:mm")
-                color: theme.textPrimary
-                font.family: theme.fontFamily
-                font.pixelSize: theme.fontSizeCompact
-                font.weight: Font.DemiBold
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Qt.formatDateTime(bar.now, "ddd, dd MMM")
-                color: theme.textSecondary
-                font.family: theme.fontFamily
-                font.pixelSize: theme.fontSizeCaption
-                font.weight: Font.Medium
-            }
-
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 8
-                height: 8
-                radius: 4
-                color: theme.accent
-            }
         }
     }
 }
