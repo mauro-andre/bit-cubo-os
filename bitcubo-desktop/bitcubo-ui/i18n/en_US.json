@@ -20,7 +20,10 @@
     "menu.open": "Open menu",
     "launcher.placeholder": "Search apps...",
     "launcher.empty": "No apps found",
-    "launcher.hint": "↑↓ Navigate · Enter Open · Esc Close"
+    "launcher.hint": "↑↓ Navigate · Enter Open · Esc Close",
+    "actions.openApp": "Open app",
+    "actions.pinToBar": "Pin to bar",
+    "actions.unpinFromBar": "Unpin from bar"
   },
   "date": {
     "daysShort": [

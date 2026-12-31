@@ -18,6 +18,14 @@ PanelWindow {
     property var allApps: []
     property var results: []
 
+    // Menu de contexto (botão direito em um app)
+    property bool menuOpen: false
+    property var menuEntry: null
+    property int menuIndex: -1
+    property real menuX: 0
+    property real menuY: 0
+    readonly property int menuWidth: 228
+
     WlrLayershell.namespace: "bitcubo-shell-launcher"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: launcher.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -66,6 +74,7 @@ PanelWindow {
         launcher.contentShown = false;
         launcher.query = "";
         searchInput.text = "";
+        launcher.closeMenu();
         launcher.loadApps();
         launcher.filter();
         Qt.callLater(function() {
@@ -79,8 +88,47 @@ PanelWindow {
     function close() {
         if (!launcher.opened)
             return;
+        launcher.closeMenu();
         launcher.contentShown = false;
         hideTimer.restart();
+    }
+
+    function pinIdFor(entry) {
+        if (!entry)
+            return "";
+        return String(entry.id || "").replace(/\.desktop$/, "");
+    }
+
+    function isPinned(entry) {
+        var pid = launcher.pinIdFor(entry);
+        return pid.length > 0 && (Config.pinIds || []).indexOf(pid) !== -1;
+    }
+
+    function togglePin(entry) {
+        var pid = launcher.pinIdFor(entry);
+        if (pid.length === 0)
+            return;
+        var pins = (Config.pinIds || []).slice();
+        var idx = pins.indexOf(pid);
+        if (idx === -1)
+            pins.push(pid);
+        else
+            pins.splice(idx, 1);
+        Config.setPins(pins);
+    }
+
+    function openEntryMenu(index, entry, px, py) {
+        launcher.menuIndex = index;
+        launcher.menuEntry = entry;
+        launcher.menuX = Math.max(8, Math.min(launcher.width - launcher.menuWidth - 8, Math.round(px)));
+        launcher.menuY = Math.max(8, Math.min(launcher.height - 130, Math.round(py)));
+        launcher.menuOpen = true;
+    }
+
+    function closeMenu() {
+        launcher.menuOpen = false;
+        launcher.menuEntry = null;
+        launcher.menuIndex = -1;
     }
 
     function toggle() {
@@ -277,6 +325,8 @@ PanelWindow {
                             clip: true
                             focus: true
                             onTextChanged: {
+                                if (launcher.menuOpen)
+                                    launcher.closeMenu();
                                 if (launcher.query !== text) {
                                     launcher.query = text;
                                     launcher.filter();
@@ -285,7 +335,10 @@ PanelWindow {
                             onAccepted: launcher.activateSelected()
                             Keys.onPressed: function(event) {
                                 if (event.key === Qt.Key_Escape) {
-                                    launcher.close();
+                                    if (launcher.menuOpen)
+                                        launcher.closeMenu();
+                                    else
+                                        launcher.close();
                                     event.accepted = true;
                                 } else if (event.key === Qt.Key_Down) {
                                     launcher.moveSelection(1);
@@ -440,7 +493,15 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: launcher.activateIndex(index)
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            onClicked: function(mouse) {
+                                if (mouse.button === Qt.RightButton) {
+                                    var p = mapToItem(null, mouse.x, mouse.y);
+                                    launcher.openEntryMenu(index, modelData, p.x + 4, p.y + 4);
+                                } else {
+                                    launcher.activateIndex(index);
+                                }
+                            }
                         }
                     }
                 }
@@ -483,4 +544,142 @@ PanelWindow {
             }
         }
     }
+    // ── Menu de contexto do app (botão direito) ─────────────────────────
+
+    Item {
+        id: entryMenuLayer
+        anchors.fill: parent
+        z: 30
+        enabled: launcher.menuOpen
+        opacity: launcher.menuOpen ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.effectiveDurFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: launcher.menuOpen
+            onClicked: launcher.closeMenu()
+        }
+
+        GlassSurface {
+            x: launcher.menuX
+            y: launcher.menuY
+            width: launcher.menuWidth
+            height: entryMenuColumn.implicitHeight + 10
+            glassRadius: Theme.radiusLg
+            tint: Theme.glassPopup
+            scale: launcher.menuOpen ? 1 : 0.96
+
+            Behavior on scale {
+                NumberAnimation {
+                    duration: Theme.effectiveDurFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveStandard
+                }
+            }
+
+            Column {
+                id: entryMenuColumn
+                x: 5
+                y: 5
+                width: parent.width - 10
+
+                // Cabeçalho com ícone + nome do app
+                Item {
+                    width: entryMenuColumn.width
+                    height: 32
+
+                    Item {
+                        id: entryMenuIconBox
+                        x: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18
+                        height: 18
+                        readonly property string iconSrc: {
+                            var e = launcher.menuEntry;
+                            if (!e)
+                                return "";
+                            var icon = e.icon && String(e.icon).length > 0 ? String(e.icon) : String(e.id || "");
+                            try {
+                                return Quickshell.iconPath(icon, true);
+                            } catch (err) {
+                                return "";
+                            }
+                        }
+
+                        Image {
+                            id: entryMenuIcon
+                            anchors.fill: parent
+                            source: entryMenuIconBox.iconSrc
+                            sourceSize.width: 36
+                            sourceSize.height: 36
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            visible: entryMenuIconBox.iconSrc.length > 0 && status === Image.Ready
+                        }
+
+                        BitIcon {
+                            anchors.centerIn: parent
+                            visible: !entryMenuIcon.visible
+                            name: "window"
+                            size: 16
+                            color: Theme.textSecondary
+                        }
+                    }
+
+                    Text {
+                        anchors.left: entryMenuIconBox.right
+                        anchors.leftMargin: 8
+                        anchors.right: parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: launcher.menuEntry ? String(launcher.menuEntry.name || "") : ""
+                        color: Theme.textPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.compactStrongSize
+                        font.weight: Theme.compactStrongWeight
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                        wrapMode: Text.NoWrap
+                    }
+                }
+
+                Rectangle {
+                    width: entryMenuColumn.width
+                    height: 1
+                    color: Theme.separator
+                    opacity: 0.9
+                }
+
+                BitMenuItem {
+                    width: entryMenuColumn.width
+                    icon: "window-new"
+                    label: I18n.tr("actions.openApp")
+                    onClicked: {
+                        var idx = launcher.menuIndex;
+                        launcher.closeMenu();
+                        launcher.activateIndex(idx);
+                    }
+                }
+
+                BitMenuItem {
+                    width: entryMenuColumn.width
+                    icon: launcher.isPinned(launcher.menuEntry) ? "pin-off" : "pin"
+                    label: launcher.isPinned(launcher.menuEntry) ? I18n.tr("actions.unpinFromBar") : I18n.tr("actions.pinToBar")
+                    onClicked: {
+                        var entry = launcher.menuEntry;
+                        launcher.closeMenu();
+                        launcher.togglePin(entry);
+                    }
+                }
+            }
+        }
+    }
+
 }

@@ -24,7 +24,10 @@ var catalogs = {
     "menu.open": "Open menu",
     "launcher.placeholder": "Search apps...",
     "launcher.empty": "No apps found",
-    "launcher.hint": "↑↓ Navigate · Enter Open · Esc Close"
+    "launcher.hint": "↑↓ Navigate · Enter Open · Esc Close",
+    "actions.openApp": "Open app",
+    "actions.pinToBar": "Pin to bar",
+    "actions.unpinFromBar": "Unpin from bar"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -46,7 +49,10 @@ var catalogs = {
     "menu.open": "Abrir menu",
     "launcher.placeholder": "Buscar apps...",
     "launcher.empty": "Nenhum app encontrado",
-    "launcher.hint": "↑↓ Navegar · Enter Abrir · Esc Fechar"
+    "launcher.hint": "↑↓ Navegar · Enter Abrir · Esc Fechar",
+    "actions.openApp": "Abrir app",
+    "actions.pinToBar": "Fixar na barra",
+    "actions.unpinFromBar": "Remover da barra"
   }
 };
 

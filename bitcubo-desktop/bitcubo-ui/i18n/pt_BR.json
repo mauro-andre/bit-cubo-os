@@ -20,7 +20,10 @@
     "menu.open": "Abrir menu",
     "launcher.placeholder": "Buscar apps...",
     "launcher.empty": "Nenhum app encontrado",
-    "launcher.hint": "↑↓ Navegar · Enter Abrir · Esc Fechar"
+    "launcher.hint": "↑↓ Navegar · Enter Abrir · Esc Fechar",
+    "actions.openApp": "Abrir app",
+    "actions.pinToBar": "Fixar na barra",
+    "actions.unpinFromBar": "Remover da barra"
   },
   "date": {
     "daysShort": [

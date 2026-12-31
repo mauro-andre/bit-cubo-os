@@ -90,6 +90,8 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   nome, com Enter/↑↓/Esc e clique.
 - Abre pelo botão de apps da barra, por `bitcubo-shell launcher toggle` ou pela tecla
   `Mod+Space` (bind do niri apontando para `bitcubo-shell launcher toggle`).
+- **Botão direito no app** abre menu de contexto em vidro: abrir app e fixar/remover da
+  barra (persistido em `bar.pins`; a barra atualiza ao vivo).
 - IPC local simples via `SocketServer` do Quickshell em
   `$XDG_RUNTIME_DIR/bitcubo-shell.sock` (linhas de texto: `launcher toggle`,
   `theme toggle`, `language pt_BR`).
