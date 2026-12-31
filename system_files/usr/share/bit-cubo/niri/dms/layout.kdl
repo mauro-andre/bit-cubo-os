@@ -22,6 +22,11 @@ window-rule {
     draw-border-with-background false
 }
 
+blur {
+    passes 3
+    offset 4
+}
+
 layer-rule {
     exclude namespace="^dms:bar$"
     exclude namespace="^dms:dankisland$"

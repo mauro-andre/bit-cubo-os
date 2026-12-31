@@ -120,7 +120,9 @@
     "updates.latest": "Você está na versão mais recente",
     "updates.available": "Nova versão disponível: %1",
     "updates.error": "Não foi possível verificar atualizações",
-    "updates.applyNote": "Aplicar atualizações e ações de reiniciar/desligar virão com o agente polkit."
+    "updates.applyNote": "Aplicar atualizações e ações de reiniciar/desligar virão com o agente polkit.",
+    "settings.blurIntensity": "Intensidade do desfoque",
+    "settings.blurIntensityDesc": "Alcance do desfoque atrás das superfícies de vidro e janelas transparentes"
   },
   "date": {
     "daysShort": [

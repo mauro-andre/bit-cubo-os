@@ -14,6 +14,9 @@ ShellRoot {
     readonly property string envLight: Quickshell.env("BITCUBO_SHELL_LIGHT") || ""
     readonly property string envReduce: Quickshell.env("BITCUBO_SHELL_REDUCE_MOTION") || ""
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/run/user/1000"
+    readonly property string shellCli: Quickshell.env("BITCUBO_SHELL_CLI") || "bitcubo-shell"
+    property bool themeSyncPending: false
+    property bool blurSyncPending: false
 
     readonly property bool darkValue: {
         if (root.envLight === "1")
@@ -46,6 +49,83 @@ ShellRoot {
     Component.onCompleted: {
         var scale = Number(Quickshell.env("BITCUBO_MOTION_SCALE"));
         Theme.motionScale = (isFinite(scale) && scale > 0) ? scale : 1.0;
+    }
+
+    function applySystemTheme() {
+        if (themeSyncProc.running) {
+            root.themeSyncPending = true;
+            return;
+        }
+        themeSyncProc.value = Config.theme;
+        themeSyncProc.running = true;
+    }
+
+    function applyBlur() {
+        if (blurSyncProc.running) {
+            root.blurSyncPending = true;
+            return;
+        }
+        blurSyncProc.value = String(Config.blurStrength);
+        blurSyncProc.running = true;
+    }
+
+    Connections {
+        target: Config
+        function onLoadedChanged() {
+            if (!Config.loaded)
+                return;
+            root.applySystemTheme();
+            root.applyBlur();
+        }
+        function onThemeChanged() {
+            if (Config.loaded)
+                root.applySystemTheme();
+        }
+        function onBlurStrengthChanged() {
+            if (Config.loaded)
+                blurSyncDebounce.restart();
+        }
+    }
+
+    Timer {
+        id: blurSyncDebounce
+        interval: 160
+        repeat: false
+        onTriggered: root.applyBlur()
+    }
+
+    Process {
+        id: themeSyncProc
+        property string value: ""
+        command: [
+            "sh", "-c",
+            "cli=\"$1\"; if [ ! -x \"$cli\" ]; then cli=$(command -v \"$cli\" 2>/dev/null || true); fi; if [ -n \"$cli\" ] && [ -x \"$cli\" ]; then \"$cli\" \"$2\" \"$3\"; fi",
+            "sh", root.shellCli, "sync-theme", value
+        ]
+        stdout: StdioCollector { onStreamFinished: {} }
+        onExited: function(exitCode) {
+            if (root.themeSyncPending) {
+                root.themeSyncPending = false;
+                root.applySystemTheme();
+            }
+        }
+    }
+
+    Process {
+        id: blurSyncProc
+        property string value: ""
+        command: [
+            "sh", "-c",
+            "cli=\"$1\"; if [ ! -x \"$cli\" ]; then cli=$(command -v \"$cli\" 2>/dev/null || true); fi; if [ -n \"$cli\" ] && [ -x \"$cli\" ]; then \"$cli\" \"$2\" \"$3\"; fi",
+            "sh", root.shellCli, "sync-blur", value
+        ]
+        stdout: StdioCollector { onStreamFinished: {} }
+        onExited: function(exitCode) {
+            if (root.blurSyncPending) {
+                root.blurSyncPending = false;
+                root.applyBlur();
+            }
+        }
     }
 
     function handleIpc(line) {

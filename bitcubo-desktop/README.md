@@ -75,6 +75,7 @@ bitcubo-shell set theme light
 bitcubo-shell theme toggle           # dark|light|toggle|get
 bitcubo-shell language pt_BR         # auto|en_US|pt_BR|get
 bitcubo-shell set bar.wideColumnPercent 70
+bitcubo-shell set appearance.blurStrength 80   # 16..160 px (padrão 56)
 bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
 bitcubo-shell launcher toggle       # abre/fecha o launcher via IPC local
 bitcubo-shell notifications toggle  # abre/fecha a central de notificações via IPC
@@ -83,8 +84,23 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 ```
 
 - O shell observa o arquivo (`watchChanges`): mudanças feitas pela CLI (tema, idioma,
-  percentual, pins) aplicam **ao vivo**, sem reiniciar; mudanças feitas na UI (drag de pins)
-  gravam no mesmo arquivo.
+  percentual, pins, blur) aplicam **ao vivo**, sem reiniciar; mudanças feitas na UI gravam
+  no mesmo arquivo.
+- **Tema do sistema nos apps:** trocar o tema (UI, IPC ou CLI) chama
+  `bitcubo-shell sync-theme`, que atualiza o modo claro/escuro real do sistema:
+  `gsettings` (`color-scheme`, `gtk-theme` `adw-gtk3`/`adw-gtk3-dark`, ícones
+  `Papirus-Light`/`Papirus-Dark`) e o portal XDG (Qt/Dux/VSCodium/Chromium/Flatpak),
+  `~/.config/gtk-{3,4}.0/dank-colors.css` com a paleta Bit Cubo, tema do kitty
+  (`~/.config/kitty/bit-cubo-theme.conf`, recarrega com `SIGUSR1`) e do Alacritty
+  (`~/.config/alacritty/bit-cubo-theme.toml` + import se não houver config do usuário),
+  `~/.config/dgop/colors.json` e `isLightMode` do estado DMS (fallback/greeter). Também
+  roda no início da sessão (`bitcubo-shell-session`) para o login já nascer coerente.
+  Tema GTK próprio do usuário é preservado (só `adw-gtk3*` é gerenciado).
+- **Intensidade do blur:** `appearance.blurStrength` (16–160 px, padrão 56 = Lucid) é
+  aplicada pelo `bitcubo-shell sync-blur` ao bloco global `blur { passes 3; offset N }`
+  do niri (mesma conversão do DMS: `offset = round(px / 14, 1)`; 56 → 4, 112 → 8). O
+  bloco é atualizado no arquivo de layout existente (`dms/layout.kdl`) sem duplicar
+  seções, recarregado ao vivo pelo niri; vale para o shell e janelas translúcidas.
 - Migrações de versão fazem backup antes (`settings.json.bak-AAAAmmdd-HHMMSS`); JSON inválido
   ou versão futura bloqueiam gravação em vez de sobrescrever escolhas do usuário.
 - i18n: `en_US` é a fonte e o fallback; `pt_BR` é o catálogo traduzido. `language: auto`
@@ -130,7 +146,8 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 
 - Overlay central em vidro (sem scrim), aberto pela engrenagem do control center,
   `bitcubo-shell settings toggle` ou IPC `settings toggle`.
-- Páginas: **Aparência** (tema, idioma, reduzir movimento), **Barra e abas**
+- Páginas: **Aparência** (tema, idioma, reduzir movimento e intensidade do desfoque
+  16–160 px com `BitSlider`), **Barra e abas**
   (largura da coluna estendida 55–90% com `BitSlider` + lista de pins com remover),
   **Notificações** (DND e limpar histórico), **Atualizações** (versão instalada e
   imagem preparada via `pkexec bootc status --json`, verificação com
@@ -274,7 +291,11 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 - Botão `+` abre nova aba do Bit Cubo Web (`BITCUBO_WEB_CLI`, padrão `bitcubo-web`).
 - Relógio/data à direita.
 - Tema dark/light gerado dos tokens (`Theme.dark`) com persistência e troca ao vivo via
-  `bitcubo-shell`; Inter como fonte de UI; componentes base do `bitcubo-ui`.
+  `bitcubo-shell`, propagado para os apps do sistema via `sync-theme` (GTK/Qt/portal,
+  terminais, Dux/VSCodium/Chromium); Inter como fonte de UI; componentes base do
+  `bitcubo-ui`.
+- Intensidade do desfoque configurável (16–160 px, padrão 56) em Configurações >
+  Aparência; aplica ao vivo o blur global do niri.
 - Config persistente: pins (ordem), percentual da coluna (55–90, padrão 65), tema, idioma e
   `reduceMotion`; i18n `en_US` + `pt_BR` na barra, menus e datas.
 - **Movimento (tokens do design system):**
@@ -302,4 +323,8 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
   Settings é overlay do shell (não janela separada ainda).
 - O frame usa `dms qs` como runtime atual (decisão runtime x fork segue em aberto); blur
   dos cartões usa `ext-background-effect-v1` via `BackgroundEffect` do runtime.
+- `sync-theme` cobre apps GTK/Qt via portal/gsettings, kitty, Alacritty, Dux, VSCodium e
+  Chromium; apps que ignoram o modo do sistema (ou têm tema próprio fixo) continuam
+  precisando de configuração no próprio app. O blur é global do niri (como no DMS), então
+  a intensidade também afeta janelas translúcidas de terceiros.
 - Ícones de app/favicon via tema XDG; fallback por letra do app.

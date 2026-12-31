@@ -20,8 +20,10 @@ import copy
 import datetime as _dt
 import json
 import os
+import re
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -30,13 +32,21 @@ SCHEMA_VERSION = 1
 WIDE_MIN = 55
 WIDE_MAX = 90
 DEFAULT_WIDE = 65
+BLUR_MIN = 16
+BLUR_MAX = 160
+DEFAULT_BLUR = 56
 SYSTEM_DEFAULTS = Path("/usr/share/bit-cubo/shell/defaults.json")
+BRAND_THEME_JSON = Path("/usr/share/bit-cubo/themes/BitCubo.json")
+KITTY_THEME_DIR = Path("/usr/share/bit-cubo/kitty")
 
 BUILTIN_DEFAULTS = {
     "configVersion": SCHEMA_VERSION,
     "theme": "dark",
     "language": "auto",
     "reduceMotion": False,
+    "appearance": {
+        "blurStrength": DEFAULT_BLUR,
+    },
     "bar": {
         "pins": ["dev.duxlabs.files", "kitty", "bitcubo-web"],
         "wideColumnPercent": DEFAULT_WIDE,
@@ -58,9 +68,9 @@ MESSAGES = {
         "saved": "Saved {key} = {value}",
         "unknown_key": "Unknown key: {key}",
         "bad_value": "Invalid value for {key}: {value}",
-        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
+        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
         "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -76,9 +86,9 @@ MESSAGES = {
         "saved": "Salvo {key} = {value}",
         "unknown_key": "Chave desconhecida: {key}",
         "bad_value": "Valor inválido para {key}: {value}",
-        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
+        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
         "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -127,6 +137,14 @@ def valid_pins(value):
     return out
 
 
+def clamp_blur(value) -> int:
+    try:
+        n = int(round(float(value)))
+    except (TypeError, ValueError):
+        n = DEFAULT_BLUR
+    return max(BLUR_MIN, min(BLUR_MAX, n))
+
+
 def normalize(raw, system=None) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     system = system if isinstance(system, dict) else {}
@@ -149,6 +167,12 @@ def normalize(raw, system=None) -> dict:
     reduce_motion = pick("reduceMotion", base["reduceMotion"])
     reduce_motion = reduce_motion is True
 
+    raw_app = raw.get("appearance") if isinstance(raw.get("appearance"), dict) else {}
+    sys_app = system.get("appearance") if isinstance(system.get("appearance"), dict) else {}
+    blur_value = raw_app.get("blurStrength",
+        sys_app.get("blurStrength", base["appearance"]["blurStrength"]))
+    blur_strength = clamp_blur(blur_value)
+
     raw_bar = raw.get("bar") if isinstance(raw.get("bar"), dict) else {}
     sys_bar = system.get("bar") if isinstance(system.get("bar"), dict) else {}
 
@@ -170,6 +194,9 @@ def normalize(raw, system=None) -> dict:
         "theme": theme,
         "language": language,
         "reduceMotion": reduce_motion,
+        "appearance": {
+            "blurStrength": blur_strength,
+        },
         "bar": {
             "pins": pins,
             "wideColumnPercent": wide,
@@ -242,6 +269,517 @@ def atomic_write(path: Path, data: dict) -> None:
         except OSError:
             pass
         raise
+
+
+def atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".bitcubo-", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _user_config_dir() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config"))
+
+
+def _runtime_env() -> dict:
+    env = os.environ.copy()
+    runtime = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    env["XDG_RUNTIME_DIR"] = runtime
+    if not env.get("DBUS_SESSION_BUS_ADDRESS"):
+        env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={runtime}/bus"
+    return env
+
+
+def _run_quiet(cmd, env=None):
+    try:
+        return subprocess.run(
+            cmd, env=env or _runtime_env(),
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, timeout=8,
+        )
+    except Exception:
+        return None
+
+
+def _gsettings_get(schema: str, key: str) -> str:
+    r = _run_quiet(["gsettings", "get", schema, key])
+    if not r or r.returncode != 0:
+        return ""
+    return r.stdout.strip().strip("'").strip('"')
+
+
+def _gsettings_set(schema: str, key: str, value: str) -> None:
+    _run_quiet(["gsettings", "set", schema, key, value])
+
+
+def _update_ini_key(path: Path, key: str, value: str, prefixes=None) -> bool:
+    """Atualiza chave em settings.ini preservando o restante; respeita tema custom."""
+    lines = []
+    if path.exists():
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return False
+    current = ""
+    found = False
+    for line in lines:
+        if line.strip().startswith(key + "="):
+            current = line.split("=", 1)[1].strip()
+            found = True
+            break
+    if found and prefixes is not None and current and not any(current.startswith(p) for p in prefixes):
+        return False
+    out = []
+    replaced = False
+    for line in lines:
+        if not replaced and line.strip().startswith(key + "="):
+            indent = key
+            out.append(f"{indent}={value}")
+            replaced = True
+        else:
+            out.append(line)
+    if not replaced:
+        if not out:
+            out = ["[Settings]", f"{key}={value}"]
+        else:
+            # insere logo após [Settings], se existir; senão ao final
+            try:
+                idx = next(i for i, l in enumerate(out) if l.strip() == "[Settings]")
+                out.insert(idx + 1, f"{key}={value}")
+            except StopIteration:
+                out.append(f"{key}={value}")
+    new_text = "\n".join(out) + "\n"
+    try:
+        old_text = path.read_text(encoding="utf-8") if path.exists() else None
+    except OSError:
+        old_text = None
+    if old_text == new_text:
+        return False
+    atomic_write_text(path, new_text)
+    return True
+
+
+def _brand_palette(theme: str):
+    try:
+        doc = json.loads(BRAND_THEME_JSON.read_text(encoding="utf-8"))
+        pal = doc.get(theme)
+        if isinstance(pal, dict):
+            return pal
+    except Exception:
+        pass
+    return None
+
+
+def _gtk_css(pal: dict, is_light: bool) -> str:
+    error = pal.get("error", "#d64545")
+    error_fg = "#ffffff" if is_light else "#601410"
+    primary = pal.get("primary", "#1ecdbc")
+    primary_fg = pal.get("primaryText", "#060c11")
+    window_bg = pal.get("surfaceVariant", "#14212e")
+    window_fg = pal.get("surfaceText", "#d7e3ec")
+    view_bg = pal.get("surfaceContainerLow", "#0d1620")
+    view_fg = pal.get("surfaceText", "#d7e3ec")
+    high = pal.get("surfaceContainerHigh", "#1a2b3d")
+    dialog_bg = pal.get("surfaceVariant", "#14212e")
+    sel_bg = pal.get("secondaryContainer", "#163a44")
+    sel_fg = pal.get("onSecondaryContainer", "#d7e3ec")
+    return f"""/* BEGIN BIT CUBO OVERRIDE */
+
+/* Cores GTK do tema Bit Cubo ({'light' if is_light else 'dark'}). */
+
+@define-color destructive_bg_color {error};
+@define-color destructive_fg_color {error_fg};
+@define-color error_bg_color {error};
+@define-color error_fg_color {error_fg};
+@define-color accent_color {primary};
+@define-color accent_fg_color {primary_fg};
+@define-color accent_bg_color {primary};
+@define-color window_bg_color {window_bg};
+@define-color window_fg_color {window_fg};
+@define-color view_bg_color {view_bg};
+@define-color view_fg_color {view_fg};
+@define-color headerbar_bg_color {window_bg};
+@define-color headerbar_fg_color {window_fg};
+@define-color sidebar_bg_color {high};
+@define-color sidebar_fg_color {window_fg};
+@define-color secondary_sidebar_bg_color {window_bg};
+@define-color secondary_sidebar_fg_color {window_fg};
+@define-color card_bg_color {high};
+@define-color card_fg_color {window_fg};
+@define-color overview_bg_color {high};
+@define-color overview_fg_color {window_fg};
+@define-color popover_bg_color {high};
+@define-color popover_fg_color {window_fg};
+@define-color dialog_bg_color {dialog_bg};
+@define-color dialog_fg_color {window_fg};
+
+/* Without these, windows flash white on unfocus */
+@define-color headerbar_backdrop_color @window_bg_color;
+@define-color sidebar_backdrop_color @sidebar_bg_color;
+@define-color theme_unfocused_fg_color @window_fg_color;
+@define-color theme_unfocused_text_color @view_fg_color;
+@define-color theme_unfocused_bg_color @window_bg_color;
+@define-color theme_unfocused_base_color @window_bg_color;
+@define-color theme_unfocused_selected_bg_color @accent_bg_color;
+@define-color theme_unfocused_selected_fg_color @accent_fg_color;
+
+/* Adwaita's selected sidebar row is a neutral grey */
+.navigation-sidebar row:selected,
+.navigation-sidebar child:selected,
+.navigation-sidebar flowboxchild:selected {{
+  background-color: {sel_bg};
+  color: {sel_fg};
+}}
+
+/* END BIT CUBO OVERRIDE */
+"""
+
+
+def _kitty_colors(theme: str):
+    path = KITTY_THEME_DIR / f"bit-cubo-{theme}.conf"
+    if not path.exists():
+        return None
+    vals = {}
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split()
+            if len(parts) >= 2:
+                vals[parts[0]] = parts[1]
+    except OSError:
+        return None
+    return vals
+
+
+def _apply_alacritty_theme(theme: str) -> None:
+    vals = _kitty_colors(theme)
+    if not vals:
+        return
+    cfg = _user_config_dir() / "alacritty"
+    cfg.mkdir(parents=True, exist_ok=True)
+    def c(k, default="#000000"):
+        return vals.get(k, default)
+    toml = f"""# Bit Cubo OS — alacritty tema {theme} (gerado; combina com o tema do sistema)
+
+[colors.primary]
+background = '{c("background")}'
+foreground = '{c("foreground")}'
+
+[colors.selection]
+text = '{c("selection_foreground")}'
+background = '{c("selection_background")}'
+
+[colors.cursor]
+text = '{c("cursor_text_color")}'
+cursor = '{c("cursor")}'
+
+[colors.normal]
+black   = '{c("color0")}'
+red     = '{c("color1")}'
+green   = '{c("color2")}'
+yellow  = '{c("color3")}'
+blue    = '{c("color4")}'
+magenta = '{c("color5")}'
+cyan    = '{c("color6")}'
+white   = '{c("color7")}'
+
+[colors.bright]
+black   = '{c("color8")}'
+red     = '{c("color9")}'
+green   = '{c("color10")}'
+yellow  = '{c("color11")}'
+blue    = '{c("color12")}'
+magenta = '{c("color13")}'
+cyan    = '{c("color14")}'
+white   = '{c("color15")}'
+
+[window]
+opacity = 0.85
+"""
+    theme_path = cfg / "bit-cubo-theme.toml"
+    try:
+        old = theme_path.read_text(encoding="utf-8") if theme_path.exists() else None
+    except OSError:
+        old = None
+    if old != toml:
+        atomic_write_text(theme_path, toml)
+    main_cfg = cfg / "alacritty.toml"
+    if not main_cfg.exists():
+        import_line = f'[general]\nimport = ["{theme_path}"]\n'
+        atomic_write_text(main_cfg, import_line)
+
+
+def _apply_dgop_theme(pal: dict) -> None:
+    if not pal:
+        return
+    def col(key, fallback="#1ecdbc"):
+        return pal.get(key, fallback)
+    doc = {
+        "ui": {
+            "border_primary": col("primary"),
+            "border_secondary": col("secondary"),
+            "header_background": col("primary"),
+            "header_text": col("primaryText", "#060c11"),
+            "footer_background": col("surface", "#060c11"),
+            "footer_text": col("surfaceVariantText", "#8fa6b8"),
+            "text_primary": col("surfaceText", "#d7e3ec"),
+            "text_secondary": col("surfaceVariantText", "#8fa6b8"),
+            "text_accent": col("primary"),
+            "selection_background": col("primary"),
+            "selection_text": col("primaryText", "#060c11"),
+        },
+        "charts": {
+            "network_download": col("primary"),
+            "network_upload": col("primaryContainer"),
+            "network_line": col("secondary"),
+            "cpu_core_low": col("primaryContainer"),
+            "cpu_core_medium": col("primary"),
+            "cpu_core_high": col("tertiary"),
+            "disk_read": col("primary"),
+            "disk_write": col("primaryContainer"),
+        },
+        "progress_bars": {
+            "memory_low": col("primaryContainer"),
+            "memory_medium": col("primary"),
+            "memory_high": col("tertiary"),
+            "disk_low": col("primaryContainer"),
+            "disk_medium": col("primary"),
+            "disk_high": col("tertiary"),
+            "cpu_low": col("primaryContainer"),
+            "cpu_medium": col("primary"),
+            "cpu_high": col("tertiary"),
+            "progress_background": col("surfaceVariant"),
+        },
+        "temperature": {
+            "cold": col("primaryContainer"),
+            "warm": col("primary"),
+            "hot": col("tertiary"),
+            "danger": col("error"),
+        },
+        "status": {
+            "success": col("success", "#21db97"),
+            "warning": col("warning", "#e0a82e"),
+            "error": col("error", "#d64545"),
+            "info": col("info", "#1ecdbc"),
+        },
+    }
+    path = _user_config_dir() / "dgop" / "colors.json"
+    try:
+        old = path.read_text(encoding="utf-8") if path.exists() else None
+        new = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+        if old != new:
+            atomic_write_text(path, new)
+    except OSError:
+        pass
+
+
+def _sync_dms_session(is_light: bool) -> None:
+    state = Path(os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state"))
+    path = state / "dms" / "session.json"
+    if not path.exists():
+        return
+    try:
+        doc = load_json(path)
+        if not isinstance(doc, dict) or doc.get("isLightMode") is is_light:
+            return
+        doc["isLightMode"] = is_light
+        atomic_write(path, doc)
+    except Exception:
+        pass
+
+
+def sync_system_theme(data: dict, quiet: bool = True) -> None:
+    """Leva o tema dark/light do shell para os apps do sistema (GTK/Qt/portal/terminais)."""
+    theme = "light" if data.get("theme") == "light" else "dark"
+    is_light = theme == "light"
+
+    # Portal/GTK/Qt/Dux/VSCodium/Chromium: modo claro/escuro + tema GTK + ícones.
+    _gsettings_set("org.gnome.desktop.interface", "color-scheme",
+                   "default" if is_light else "prefer-dark")
+    target_gtk = "adw-gtk3" if is_light else "adw-gtk3-dark"
+    themes_root = Path.home() / ".local" / "share" / "themes"
+    sys_themes = Path("/usr/share/themes")
+    if (themes_root / target_gtk).is_dir() or (sys_themes / target_gtk).is_dir():
+        cur_gtk = _gsettings_get("org.gnome.desktop.interface", "gtk-theme")
+        if cur_gtk == "" or cur_gtk.startswith("adw-gtk3"):
+            _gsettings_set("org.gnome.desktop.interface", "gtk-theme", target_gtk)
+        # se o usuário fixou um tema GTK próprio, respeita; ainda atualiza settings.ini?
+    icons_root = Path("/usr/share/icons")
+    target_icon = "Papirus-Light" if is_light else "Papirus-Dark"
+    if (icons_root / target_icon).is_dir():
+        cur_icon = _gsettings_get("org.gnome.desktop.interface", "icon-theme")
+        if cur_icon in ("", "Adwaita", "Papirus", "Papirus-Dark", "Papirus-Light"):
+            _gsettings_set("org.gnome.desktop.interface", "icon-theme", target_icon)
+        for ver in ("3.0", "4.0"):
+            _update_ini_key(_user_config_dir() / f"gtk-{ver}" / "settings.ini",
+                            "gtk-icon-theme-name", target_icon,
+                            prefixes=("Papirus",))
+
+    # CSS do tema da marca para apps GTK4 (e GTK3 quando importado pelo usuário).
+    pal = _brand_palette(theme)
+    if pal:
+        css = _gtk_css(pal, is_light)
+        for ver in ("3.0", "4.0"):
+            css_path = _user_config_dir() / f"gtk-{ver}" / "dank-colors.css"
+            try:
+                old = css_path.read_text(encoding="utf-8") if css_path.exists() else None
+            except OSError:
+                old = None
+            if old != css:
+                atomic_write_text(css_path, css)
+        gtk4_css = _user_config_dir() / "gtk-4.0" / "gtk.css"
+        try:
+            if not gtk4_css.exists() or "dank-colors.css" not in gtk4_css.read_text(encoding="utf-8"):
+                old = gtk4_css.read_text(encoding="utf-8") if gtk4_css.exists() else ""
+                atomic_write_text(gtk4_css, '@import url("dank-colors.css");\n' + old)
+        except OSError:
+            pass
+        _apply_dgop_theme(pal)
+
+    # Terminais: kitty (recarrega ao vivo via SIGUSR1) e alacritty.
+    src = KITTY_THEME_DIR / f"bit-cubo-{theme}.conf"
+    if src.exists():
+        dst = _user_config_dir() / "kitty" / "bit-cubo-theme.conf"
+        try:
+            content = src.read_text(encoding="utf-8")
+            old = dst.read_text(encoding="utf-8") if dst.exists() else None
+            if old != content:
+                atomic_write_text(dst, content)
+                _run_quiet(["pkill", "-USR1", "-x", "kitty"])
+        except OSError:
+            pass
+    _apply_alacritty_theme(theme)
+
+    # Fallback DMS/greeter: mantém o estado de tema coerente.
+    _sync_dms_session(is_light)
+
+
+def _niri_env() -> dict:
+    env = _runtime_env()
+    if not env.get("NIRI_SOCKET"):
+        r = _run_quiet(["systemctl", "--user", "show-environment"], env=env)
+        if r and r.returncode == 0:
+            for line in r.stdout.splitlines():
+                if line.startswith("NIRI_SOCKET="):
+                    env["NIRI_SOCKET"] = line.split("=", 1)[1]
+                    break
+    return env
+
+
+def _blur_block_offset(strength: int) -> str:
+    offset = round(strength / 14.0, 1)
+    text = f"{offset:.1f}".rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def _render_blur_block(body: str, passes: int, offset: str) -> str:
+    lines = body.strip("\n").splitlines() if body.strip() else []
+    out = []
+    seen_p = False
+    seen_o = False
+    for line in lines:
+        if re.fullmatch(r"\s*off\s*", line):
+            continue  # o slider do shell mantém o blur ligado (mínimo 16 px)
+        m = re.match(r"^(\s*)passes(\s+)\S+", line)
+        if m:
+            out.append(f"{m.group(1)}passes {passes}")
+            seen_p = True
+            continue
+        m = re.match(r"^(\s*)offset(\s+)\S+", line)
+        if m:
+            out.append(f"{m.group(1)}offset {offset}")
+            seen_o = True
+            continue
+        out.append(line)
+    if not seen_p:
+        out.append(f"    passes {passes}")
+    if not seen_o:
+        out.append(f"    offset {offset}")
+    return "blur {\n" + "\n".join(out) + "\n}"
+
+
+def sync_blur(data: dict, quiet: bool = True) -> None:
+    """Aplica a intensidade de blur do shell ao bloco global blur{} do niri (ao vivo)."""
+    strength = clamp_blur(data.get("appearance", {}).get("blurStrength", DEFAULT_BLUR)
+                          if isinstance(data.get("appearance"), dict) else DEFAULT_BLUR)
+    passes = 3
+    offset = _blur_block_offset(strength)
+    niri_dir = _user_config_dir() / "niri"
+    main_cfg = niri_dir / "config.kdl"
+    if not main_cfg.exists():
+        return
+    try:
+        main_text = main_cfg.read_text(encoding="utf-8")
+    except OSError:
+        return
+
+    # arquivos candidatos: config principal + includes existentes
+    candidates = [main_cfg]
+    for line in main_text.splitlines():
+        m = re.match(r'^\s*include\s+(?:optional=true\s+)?"([^"]+)"', line)
+        if not m:
+            continue
+        inc = Path(os.path.expanduser(m.group(1)))
+        if not inc.is_absolute():
+            inc = niri_dir / inc
+        if inc.exists() and inc not in candidates:
+            candidates.append(inc)
+
+    blur_re = re.compile(r"(?ms)^blur\s*\{[^}]*\}")
+    for path in candidates:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        m = blur_re.search(text)
+        if not m:
+            continue
+        old_block = m.group(0)
+        body = old_block[old_block.find("{") + 1:old_block.rfind("}")]
+        new_block = _render_blur_block(body, passes, offset)
+        if new_block == old_block:
+            return  # já está nesse valor; nada a recarregar
+        new_text = text[:m.start()] + new_block + text[m.end():]
+        try:
+            atomic_write_text(path, new_text)
+        except OSError:
+            return
+        break
+    else:
+        block = f"blur {{\n    passes {passes}\n    offset {offset}\n}}\n"
+        if re.search(r'^\s*include\s+(?:optional=true\s+)?"dms/layout\.kdl"', main_text, re.M):
+            target = niri_dir / "dms" / "layout.kdl"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            old = target.read_text(encoding="utf-8") if target.exists() else ""
+            new_text = (old.rstrip("\n") + "\n\n" + block) if old.strip() else block
+            try:
+                atomic_write_text(target, new_text)
+            except OSError:
+                return
+        else:
+            target = niri_dir / "bitcubo-shell.kdl"
+            try:
+                atomic_write_text(target, block)
+                if 'bitcubo-shell.kdl' not in main_text:
+                    new_main = main_text.rstrip("\n") + '\n\ninclude optional=true "bitcubo-shell.kdl"\n'
+                    atomic_write_text(main_cfg, new_main)
+            except OSError:
+                return
+    # recarrega a config do niri explicitamente (além do watch automático)
+    _run_quiet(["niri", "msg", "action", "load-config-file"], env=_niri_env())
 
 
 class SettingsError(Exception):
@@ -319,6 +857,17 @@ def apply_setting(data: dict, key: str, value: str, lang: str) -> str:
             raise SettingsError(msg(lang, "bad_value", key=key, value=value))
         data["reduceMotion"] = parsed
         return "true" if parsed else "false"
+    if key in ("appearance.blurStrength", "blurStrength", "blur"):
+        try:
+            n = int(round(float(value)))
+        except ValueError:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if n < BLUR_MIN or n > BLUR_MAX:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not isinstance(data.get("appearance"), dict):
+            data["appearance"] = {}
+        data["appearance"]["blurStrength"] = n
+        return str(n)
     if key in ("notifications.dnd", "dnd"):
         parsed = parse_bool(value)
         if parsed is None:
@@ -415,6 +964,10 @@ def main(argv) -> int:
             data = normalize(data, load_system_defaults())
             atomic_write(settings_path(), data)
             print(msg(lang, "saved", key=key, value=printed))
+            if key == "theme":
+                sync_system_theme(data)
+            if key in ("appearance.blurStrength", "blurStrength", "blur"):
+                sync_blur(data)
             return 0
 
         if cmd == "ipc":
@@ -428,6 +981,22 @@ def main(argv) -> int:
                 data, lang = ensure_settings(quiet=True)
                 print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
                 return 1
+            return 0
+
+        if cmd == "sync-theme":
+            if len(args) > 1 and args[1] in ("dark", "light"):
+                data = normalize({"theme": args[1]})
+            else:
+                data, _lang = ensure_settings(quiet=True)
+            sync_system_theme(data)
+            return 0
+
+        if cmd == "sync-blur":
+            if len(args) > 1:
+                data = normalize({"appearance": {"blurStrength": args[1]}})
+            else:
+                data, _lang = ensure_settings(quiet=True)
+            sync_blur(data)
             return 0
 
         if cmd == "launcher":
@@ -501,6 +1070,8 @@ def main(argv) -> int:
             data = normalize(data, load_system_defaults())
             atomic_write(settings_path(), data)
             print(msg(lang, "saved", key=cmd, value=data[cmd]))
+            if cmd == "theme":
+                sync_system_theme(data)
             return 0
 
         print(msg("en_US", "help"), file=sys.stderr)

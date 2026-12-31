@@ -3,6 +3,9 @@
   "theme": "dark",
   "language": "auto",
   "reduceMotion": false,
+  "appearance": {
+    "blurStrength": 56
+  },
   "bar": {
     "pins": [
       "dev.duxlabs.files",

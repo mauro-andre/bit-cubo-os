@@ -17,6 +17,9 @@ QtObject {
     readonly property int wideColumnPercentMin: 55
     readonly property int wideColumnPercentMax: 90
     readonly property int defaultWideColumnPercent: 65
+    readonly property int blurStrengthMin: 16
+    readonly property int blurStrengthMax: 160
+    readonly property int defaultBlurStrength: 56
 
     readonly property string homeDir: Quickshell.env("HOME") || "/home"
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (root.homeDir + "/.config")) + "/bit-cubo/shell"
@@ -44,6 +47,13 @@ QtObject {
             v = root.defaultWideColumnPercent;
         return Math.max(root.wideColumnPercentMin, Math.min(root.wideColumnPercentMax, Math.round(v)));
     }
+    readonly property int blurStrength: {
+        var a = root.data && root.data.appearance ? root.data.appearance : null;
+        var v = a ? Number(a.blurStrength) : root.defaultBlurStrength;
+        if (!isFinite(v))
+            v = root.defaultBlurStrength;
+        return Math.max(root.blurStrengthMin, Math.min(root.blurStrengthMax, Math.round(v)));
+    }
 
     Component.onCompleted: root.bootstrap()
 
@@ -57,6 +67,9 @@ QtObject {
             "theme": "dark",
             "language": "auto",
             "reduceMotion": false,
+            "appearance": {
+                "blurStrength": root.defaultBlurStrength
+            },
             "bar": {
                 "pins": ["dev.duxlabs.files", "kitty", "bitcubo-web"],
                 "wideColumnPercent": root.defaultWideColumnPercent
@@ -88,6 +101,9 @@ QtObject {
             "theme": src.theme !== undefined ? src.theme : (sys.theme !== undefined ? sys.theme : base.theme),
             "language": src.language !== undefined ? src.language : (sys.language !== undefined ? sys.language : base.language),
             "reduceMotion": src.reduceMotion !== undefined ? src.reduceMotion : (sys.reduceMotion !== undefined ? sys.reduceMotion : base.reduceMotion),
+            "appearance": {
+                "blurStrength": root.defaultBlurStrength
+            },
             "bar": {
                 "pins": null,
                 "wideColumnPercent": root.defaultWideColumnPercent
@@ -101,6 +117,15 @@ QtObject {
         if (out.language !== "auto" && out.language !== "en_US" && out.language !== "pt_BR")
             out.language = base.language;
         out.reduceMotion = out.reduceMotion === true;
+
+        var srcApp = src.appearance && typeof src.appearance === "object" ? src.appearance : {};
+        var sysApp = sys.appearance && typeof sys.appearance === "object" ? sys.appearance : {};
+        var blur = Number(srcApp.blurStrength !== undefined ? srcApp.blurStrength
+            : (sysApp.blurStrength !== undefined ? sysApp.blurStrength
+                : (base.appearance ? base.appearance.blurStrength : root.defaultBlurStrength)));
+        if (!isFinite(blur))
+            blur = root.defaultBlurStrength;
+        out.appearance.blurStrength = Math.max(root.blurStrengthMin, Math.min(root.blurStrengthMax, Math.round(blur)));
 
         var srcBar = src.bar && typeof src.bar === "object" ? src.bar : {};
         var sysBar = sys.bar && typeof sys.bar === "object" ? sys.bar : {};
@@ -199,6 +224,20 @@ QtObject {
         if (value === root.language)
             return false;
         return root.save(function(d) { d.language = value; });
+    }
+
+    function setBlurStrength(value) {
+        var v = Number(value);
+        if (!isFinite(v))
+            return false;
+        v = Math.max(root.blurStrengthMin, Math.min(root.blurStrengthMax, Math.round(v)));
+        if (v === root.blurStrength)
+            return false;
+        return root.save(function(d) {
+            if (!d.appearance)
+                d.appearance = {};
+            d.appearance.blurStrength = v;
+        });
     }
 
     function setReduceMotion(value) {

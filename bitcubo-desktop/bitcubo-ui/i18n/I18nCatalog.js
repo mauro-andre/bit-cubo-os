@@ -124,7 +124,9 @@ var catalogs = {
     "updates.latest": "You are on the latest version",
     "updates.available": "New version available: %1",
     "updates.error": "Could not check for updates",
-    "updates.applyNote": "Applying updates and reboot/power-off actions will come with the polkit agent."
+    "updates.applyNote": "Applying updates and reboot/power-off actions will come with the polkit agent.",
+    "settings.blurIntensity": "Blur intensity",
+    "settings.blurIntensityDesc": "How far the blur behind glass surfaces and transparent windows reaches"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -246,7 +248,9 @@ var catalogs = {
     "updates.latest": "Você está na versão mais recente",
     "updates.available": "Nova versão disponível: %1",
     "updates.error": "Não foi possível verificar atualizações",
-    "updates.applyNote": "Aplicar atualizações e ações de reiniciar/desligar virão com o agente polkit."
+    "updates.applyNote": "Aplicar atualizações e ações de reiniciar/desligar virão com o agente polkit.",
+    "settings.blurIntensity": "Intensidade do desfoque",
+    "settings.blurIntensityDesc": "Alcance do desfoque atrás das superfícies de vidro e janelas transparentes"
   }
 };
 

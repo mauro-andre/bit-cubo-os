@@ -28,6 +28,9 @@ fi
 # Garante settings atuais (seed/migração com backup) antes de subir o shell.
 if command -v bitcubo-shell >/dev/null 2>&1; then
   bitcubo-shell ensure >/dev/null 2>&1 || true
+  # Leva tema e intensidade de blur persistidos para apps e para o niri.
+  bitcubo-shell sync-theme >/dev/null 2>&1 || true
+  bitcubo-shell sync-blur >/dev/null 2>&1 || true
 fi
 
 exec /usr/bin/dms qs -c "${CONFIG}"

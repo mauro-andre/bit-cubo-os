@@ -576,6 +576,58 @@ PanelWindow {
                                 }
                             }
                         }
+
+                        Column {
+                            width: parent.width
+                            spacing: 8
+
+                            RowLayout {
+                                width: parent.width
+                                spacing: 8
+
+                                Column {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+
+                                    Text {
+                                        text: I18n.tr("settings.blurIntensity")
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.bodyStrongSize
+                                        font.weight: Theme.bodyStrongWeight
+                                    }
+
+                                    Text {
+                                        text: I18n.tr("settings.blurIntensityDesc")
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.captionSize
+                                        font.weight: Theme.captionWeight
+                                        wrapMode: Text.WordWrap
+                                        width: parent.width
+                                    }
+                                }
+
+                                Text {
+                                    text: String(Config.blurStrength) + " px"
+                                    color: Theme.accent
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.bodyStrongSize
+                                    font.weight: Theme.weightSemibold
+                                }
+                            }
+
+                            BitSlider {
+                                width: parent.width
+                                from: Config.blurStrengthMin
+                                to: Config.blurStrengthMax
+                                stepSize: 2
+                                value: Config.blurStrength
+                                onMoved: function(v) {
+                                    Config.setBlurStrength(Math.round(v));
+                                }
+                            }
+                        }
                     }
 
                     // ── Barra e abas ───────────────────────────────────

@@ -120,7 +120,9 @@
     "updates.latest": "You are on the latest version",
     "updates.available": "New version available: %1",
     "updates.error": "Could not check for updates",
-    "updates.applyNote": "Applying updates and reboot/power-off actions will come with the polkit agent."
+    "updates.applyNote": "Applying updates and reboot/power-off actions will come with the polkit agent.",
+    "settings.blurIntensity": "Blur intensity",
+    "settings.blurIntensityDesc": "How far the blur behind glass surfaces and transparent windows reaches"
   },
   "date": {
     "daysShort": [

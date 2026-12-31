@@ -179,7 +179,10 @@ Vidro é **profundidade**, não decoração. Só camadas flutuantes usam blur de
 | `glassStrong` | Cartão do greeter/lock | ~0.55–0.70 | sim |
 
 - Blur real via `ext-background-effect-v1` do niri (Lucid: blur ~56 px, borda ~0.35,
-  outline ~0.12); tokens próprios no shell, não valores soltos por widget.
+  outline ~0.12); tokens próprios no shell, não valores soltos por widget. A intensidade
+  é um ajuste do usuário em Configurações > Aparência (16–160 px; padrão 56 px), gravada
+  em `appearance.blurStrength` e traduzida para o bloco global `blur { passes 3; offset }`
+  do niri (mesma conversão do DMS), aplicada ao vivo.
 - Superfícies de vidro sempre têm desfoque leve correspondente à sua transparência: a
   barra e seus popups usam layer-rule do niri; painéis/cartões em overlay (control center,
   settings, launcher, central de notificações e toasts) declaram a região de blur
@@ -379,6 +382,7 @@ sentido. Todos leem tokens; nenhum define RGB/duração/raio hardcoded.
 4. **Vidro:** preset inicial em `bitcubo.tokens.json` (barTint 0.56 dark/0.58 light,
    popup 0.80/0.84, blur 56; barra/popups via layer-rule `bitcubo-shell-bar` do niri e
    cartões overlay via `BackgroundEffect.blurRegion`/`ext-background-effect-v1`).
+   Intensidade configurável no shell (16–160 px) ajusta o blur global do niri.
    Validar contraste/opacidades em wallpapers claros e escuros.
 5. Se/quando wallpaper gera paleta derivada (matugen-like) sem descaracterizar o tema
    Bit Cubo padrão.
