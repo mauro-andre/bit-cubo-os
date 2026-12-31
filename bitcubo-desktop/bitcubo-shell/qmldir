@@ -2,6 +2,7 @@ module BitCubo.Shell
 singleton Config 1.0 Config.qml
 singleton Notifier 1.0 Notifier.qml
 singleton SystemStatus 1.0 SystemStatus.qml
+singleton Updates 1.0 Updates.qml
 Background 1.0 Background.qml
 Bar 1.0 Bar.qml
 ControlCenter 1.0 ControlCenter.qml
@@ -10,3 +11,4 @@ NotificationCenter 1.0 NotificationCenter.qml
 NotificationToasts 1.0 NotificationToasts.qml
 Niri 1.0 Niri.qml
 Settings 1.0 Settings.qml
+SessionMenu 1.0 SessionMenu.qml

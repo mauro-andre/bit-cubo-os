@@ -136,12 +136,21 @@ ShellRoot {
         var verb = parts[0];
         var arg = parts.length > 1 ? parts[1] : "";
         if (verb === "launcher") {
-            if (arg === "open")
+            if (arg === "open") {
+                notificationCenter.close();
+                controlCenter.close();
+                settings.close();
+                sessionMenu.close();
                 launcher.open();
-            else if (arg === "close")
+            } else if (arg === "close") {
                 launcher.close();
-            else
+            } else {
+                notificationCenter.close();
+                controlCenter.close();
+                settings.close();
+                sessionMenu.close();
                 launcher.toggle();
+            }
         } else if (verb === "theme") {
             if (arg === "dark" || arg === "light")
                 Config.setTheme(arg);
@@ -154,24 +163,28 @@ ShellRoot {
             if (arg === "open") {
                 controlCenter.close();
                 settings.close();
+                sessionMenu.close();
                 notificationCenter.open();
             } else if (arg === "close") {
                 notificationCenter.close();
             } else {
                 controlCenter.close();
                 settings.close();
+                sessionMenu.close();
                 notificationCenter.toggle();
             }
         } else if (verb === "control-center" || verb === "controlcenter") {
             if (arg === "open") {
                 notificationCenter.close();
                 settings.close();
+                sessionMenu.close();
                 controlCenter.open();
             } else if (arg === "close") {
                 controlCenter.close();
             } else {
                 notificationCenter.close();
                 settings.close();
+                sessionMenu.close();
                 controlCenter.toggle();
             }
         } else if (verb === "settings") {
@@ -179,6 +192,7 @@ ShellRoot {
                 launcher.close();
                 notificationCenter.close();
                 controlCenter.close();
+                sessionMenu.close();
                 settings.open();
             } else if (arg === "close") {
                 settings.close();
@@ -186,7 +200,24 @@ ShellRoot {
                 launcher.close();
                 notificationCenter.close();
                 controlCenter.close();
+                sessionMenu.close();
                 settings.toggle();
+            }
+        } else if (verb === "session-menu" || verb === "powermenu") {
+            if (arg === "open") {
+                launcher.close();
+                notificationCenter.close();
+                controlCenter.close();
+                settings.close();
+                sessionMenu.open();
+            } else if (arg === "close") {
+                sessionMenu.close();
+            } else {
+                launcher.close();
+                notificationCenter.close();
+                controlCenter.close();
+                settings.close();
+                sessionMenu.toggle();
             }
         } else if (verb === "dnd") {
             if (arg === "on")
@@ -230,16 +261,19 @@ ShellRoot {
             notificationCenter.close();
             controlCenter.close();
             settings.close();
+            sessionMenu.close();
             launcher.toggle();
         }
         onNotificationsRequested: {
             controlCenter.close();
             settings.close();
+            sessionMenu.close();
             notificationCenter.toggle();
         }
         onControlCenterRequested: {
             notificationCenter.close();
             settings.close();
+            sessionMenu.close();
             controlCenter.toggle();
         }
     }
@@ -256,13 +290,29 @@ ShellRoot {
         id: controlCenter
         onSettingsRequested: {
             controlCenter.close();
+            sessionMenu.close();
             settings.open();
+        }
+        onUpdatesRequested: {
+            controlCenter.close();
+            sessionMenu.close();
+            settings.open("updates");
+        }
+        onSessionMenuRequested: {
+            launcher.close();
+            notificationCenter.close();
+            settings.close();
+            sessionMenu.open();
         }
     }
 
     Settings {
         id: settings
         niri: niri
+    }
+
+    SessionMenu {
+        id: sessionMenu
     }
 
     NotificationToasts {}

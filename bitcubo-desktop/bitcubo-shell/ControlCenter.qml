@@ -28,6 +28,39 @@ PanelWindow {
     property bool powerProfilesAvailable: false
 
     signal settingsRequested()
+    signal updatesRequested()
+    signal sessionMenuRequested()
+
+    readonly property string updateSummary: {
+        if (Updates.applying) {
+            var pct = !Updates.progressIndeterminate ? " · " + Math.round(Updates.progress) + "%" : "";
+            return (Updates.stageText.length > 0 ? Updates.stageText : I18n.tr("updates.updating")) + pct;
+        }
+        if (Updates.failed && Updates.errorText.length > 0)
+            return Updates.errorText;
+        if (Updates.readyToApply) {
+            return Updates.staged
+                ? I18n.tr("updates.stagedReady", Updates.stagedVersion)
+                : I18n.tr("updates.updateReady");
+        }
+        if (Updates.checked) {
+            if (Updates.updateAvailable)
+                return I18n.tr("updates.available", Updates.latestVersion);
+            return I18n.tr("updates.latest");
+        }
+        return I18n.tr("updates.idleShort");
+    }
+    readonly property color updateSummaryColor: {
+        if (Updates.applying)
+            return Theme.accent;
+        if (Updates.failed && Updates.errorText.length > 0)
+            return Theme.error;
+        if (Updates.readyToApply || Updates.updateAvailable)
+            return Theme.gold;
+        if (Updates.checked)
+            return Theme.success;
+        return Theme.textSecondary;
+    }
 
     WlrLayershell.namespace: "bitcubo-shell-control-center"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -187,6 +220,7 @@ PanelWindow {
         cc.wifiPromptTarget = null;
         cc.wifiPassword = "";
         cc.refreshBrightness();
+        Updates.refreshStatus();
         if (!powerProfilesDetect.running)
             powerProfilesDetect.running = true;
         SystemStatus.scanWifi(true);
@@ -295,6 +329,17 @@ PanelWindow {
                     font.pixelSize: Theme.bodyStrongSize
                     font.weight: Theme.bodyStrongWeight
                     elide: Text.ElideRight
+                }
+
+                IconButton {
+                    icon: "power"
+                    iconSize: 16
+                    buttonSize: 28
+                    accessibleName: I18n.tr("session.title")
+                    onClicked: {
+                        cc.close();
+                        cc.sessionMenuRequested();
+                    }
                 }
 
                 IconButton {
@@ -1100,6 +1145,104 @@ PanelWindow {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.bodyStrongSize
                         font.weight: Theme.bodyStrongWeight
+                    }
+                }
+            }
+
+            // Atualizações (resumo; clique abre Configurações > Atualizações)
+            Rectangle {
+                width: parent.width
+                height: updatesRow.implicitHeight + 20
+                radius: Theme.radiusMd
+                color: updatesMouse.containsMouse
+                    ? Theme.withAlpha(Theme.bgHigh, 0.62)
+                    : Theme.withAlpha(Theme.bgHigh, 0.45)
+                border.width: 1
+                border.color: Theme.withAlpha(Theme.outline, 0.5)
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Theme.effectiveDurFast
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.curveStandard
+                    }
+                }
+
+                RowLayout {
+                    id: updatesRow
+                    x: 10
+                    y: 10
+                    width: parent.width - 20
+                    spacing: 10
+
+                    BitIcon {
+                        name: "sync"
+                        size: 18
+                        color: cc.updateSummaryColor
+                    }
+
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        Text {
+                            width: parent.width
+                            text: I18n.tr("controlCenter.updates")
+                            color: Theme.textPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactStrongSize
+                            font.weight: Theme.compactStrongWeight
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: cc.updateSummary
+                            color: cc.updateSummaryColor
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.captionWeight
+                            elide: Text.ElideRight
+                            maximumLineCount: 2
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Rectangle {
+                            visible: Updates.applying
+                            width: parent.width
+                            height: 3
+                            radius: 1.5
+                            color: Theme.withAlpha(Theme.textSecondary, 0.22)
+                            clip: true
+
+                            Rectangle {
+                                height: parent.height
+                                radius: parent.radius
+                                width: Updates.progressIndeterminate
+                                    ? parent.width * 0.32
+                                    : parent.width * Math.max(0, Math.min(1, Updates.progress / 100))
+                                color: Theme.accent
+                            }
+                        }
+                    }
+
+                    BitIcon {
+                        name: "chevron-down"
+                        size: 16
+                        color: Theme.textSecondary
+                        rotation: -90
+                    }
+                }
+
+                MouseArea {
+                    id: updatesMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        cc.close();
+                        cc.updatesRequested();
                     }
                 }
             }

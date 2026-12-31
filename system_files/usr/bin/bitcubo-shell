@@ -70,12 +70,13 @@ MESSAGES = {
         "bad_value": "Invalid value for {key}: {value}",
         "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|sync-theme|sync-blur> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
         "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
         "ipc_sent": "IPC: {message}",
         "display_usage": "Usage: bitcubo-shell display set <output> <mode|scale|transform|vrr|off> <value>",
         "display_bad": "Invalid display value for {key}: {value}",
+        "session_usage": "Usage: bitcubo-shell session <lock|suspend|logout|reboot|poweroff>",
     },
     "pt_BR": {
         "seeded": "Configuração padrão criada em {path}",
@@ -90,12 +91,13 @@ MESSAGES = {
         "bad_value": "Valor inválido para {key}: {value}",
         "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|sync-theme|sync-blur> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
         "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
         "ipc_sent": "IPC: {message}",
         "display_usage": "Uso: bitcubo-shell display set <saída> <mode|scale|transform|vrr|off> <valor>",
         "display_bad": "Valor de display inválido para {key}: {value}",
+        "session_usage": "Uso: bitcubo-shell session <lock|suspend|logout|reboot|poweroff>",
     },
 }
 
@@ -1094,6 +1096,60 @@ def apply_display_setting(output: str, key: str, raw_value: str, lang: str) -> s
     return printed
 
 
+def _swaylock_args(theme: str):
+    pal = _brand_palette(theme) or {}
+    def hexc(key, fallback, alpha="ff"):
+        v = str(pal.get(key, fallback) or fallback).strip().lstrip("#")
+        if len(v) == 6:
+            v += alpha
+        return v
+    wall = Path(f"/usr/share/bit-cubo/wallpapers/{theme}/bit-cubo-{theme}-wave-center.png")
+    args = [
+        "swaylock", "-f",
+        "-c", hexc("surface", "#060c11"),
+        "-k",
+        "--font", "Inter",
+        "--font-size", "18",
+        "--indicator-radius", "76",
+        "--indicator-thickness", "6",
+        "--inside-color", hexc("surfaceContainerHigh", "#1a2b3d", "f2"),
+        "--inside-ver-color", hexc("surfaceContainerHigh", "#1a2b3d", "f2"),
+        "--ring-color", hexc("primary", "#1ecdbc", "99"),
+        "--ring-ver-color", hexc("primary", "#1ecdbc"),
+        "--ring-wrong-color", hexc("error", "#d64545"),
+        "--key-hl-color", hexc("primary", "#1ecdbc"),
+        "--text-color", hexc("surfaceText", "#d7e3ec"),
+        "--text-ver-color", hexc("surfaceText", "#d7e3ec"),
+        "--text-wrong-color", hexc("error", "#d64545"),
+        "--line-color", hexc("outline", "#263646", "cc"),
+        "--separator-color", hexc("outline", "#263646", "80"),
+    ]
+    if wall.exists():
+        args += ["-i", str(wall), "-s", "fill"]
+    return args
+
+
+def run_session_action(action: str, lang: str) -> int:
+    action = action.strip().lower()
+    if action == "lock":
+        if shutil.which("swaylock"):
+            data, _ = ensure_settings(quiet=True)
+            theme = "light" if data.get("theme") == "light" else "dark"
+            os.execvp("swaylock", _swaylock_args(theme))
+        if shutil.which("loginctl"):
+            os.execvp("loginctl", ["loginctl", "lock-session"])
+        raise SettingsError(msg(lang, "session_usage"))
+    if action == "suspend":
+        os.execvp("systemctl", ["systemctl", "suspend"])
+    if action == "logout":
+        os.execvp("niri", ["niri", "msg", "action", "quit", "--skip-confirmation"])
+    if action == "reboot":
+        os.execvp("systemctl", ["systemctl", "reboot"])
+    if action == "poweroff":
+        os.execvp("systemctl", ["systemctl", "poweroff"])
+    raise SettingsError(msg(lang, "session_usage"))
+
+
 class SettingsError(Exception):
     pass
 
@@ -1294,6 +1350,14 @@ def main(argv) -> int:
                 print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
                 return 1
             return 0
+
+        if cmd == "session":
+            env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()
+            lang = "pt_BR" if env_lang.startswith("pt") else "en_US"
+            if len(args) < 2 or args[1].strip().lower() not in ("lock", "suspend", "logout", "reboot", "poweroff"):
+                print(msg(lang, "session_usage"), file=sys.stderr)
+                return 2
+            return run_session_action(args[1], lang)
 
         if cmd == "display":
             if len(args) < 5 or args[1].strip().lower() != "set":

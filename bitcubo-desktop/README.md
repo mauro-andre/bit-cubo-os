@@ -23,6 +23,8 @@ bitcubo-desktop/
 │   ├── Notifier.qml              # NotificationServer, histórico, DND, toasts, badges
 │   ├── NotificationCenter.qml    # central de notificações (overlay à direita)
 │   ├── NotificationToasts.qml    # toasts de notificação (canto superior direito)
+│   ├── Updates.qml               # atualizações nativas (bootc/uupd, progresso, pós-update)
+│   ├── SessionMenu.qml           # menu de energia/sessão (bloquear/suspender/sair/reiniciar/desligar)
 │   ├── ControlCenter.qml         # control center (toggles, áudio, rede, brilho, bateria)
 │   ├── Settings.qml              # painel de configurações (aparência/display/barra/notificações/atalhos/atualizações/sobre)
 │   ├── Background.qml            # wallpaper da marca na camada background
@@ -79,6 +81,8 @@ bitcubo-shell set bar.wideColumnPercent 70
 bitcubo-shell set appearance.blurStrength 80   # 16..160 px (padrão 56)
 bitcubo-shell display set Virtual-1 scale 1.75 # mode|scale|transform|vrr|off (auto disponível)
 bitcubo-shell display set HDMI-A-1 mode 3840x2160@60.000
+bitcubo-shell session lock|suspend|logout|reboot|poweroff   # ações de sessão (binds/menu)
+bitcubo-shell ipc session-menu toggle                         # menu de energia/sessão
 bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
 bitcubo-shell launcher toggle       # abre/fecha o launcher via IPC local
 bitcubo-shell notifications toggle  # abre/fecha a central de notificações via IPC
@@ -143,6 +147,11 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   aparece quando o daemon responde.
 - **Brilho** via `brightnessctl` (somente quando há backlight); **Bateria** via
   `Quickshell.Services.UPower` (somente em laptop com bateria).
+- **Atualizações**: cartão de resumo (em dia / disponível / preparada / erro / progresso)
+  que abre Configurações > Atualizações.
+- **Energia e sessão**: botão de energia no cabeçalho abre o `SessionMenu` (bloquear via
+  swaylock com wallpaper/tema, suspender, sair, reiniciar, desligar com confirmação
+  inline); também em `Mod+X` ou `bitcubo-shell ipc session-menu toggle`.
 - Botão de engrenagem abre o painel de Configurações; fecha com Esc/clique fora.
 
 ## Configurações (Fase 4 inicial)
@@ -164,14 +173,19 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Barra e abas**: layout (largura da coluna estendida 55–90%) e apps fixados.
 - **Notificações**: preferências (DND) e histórico (contagem + limpar).
 - **Atualizações** (imagem do sistema): versão instalada e imagem preparada via
-  `pkexec bootc status --json`, verificação com `pkexec bootc upgrade --check`.
+  `pkexec bootc status --json`, verificação com `pkexec bootc upgrade --check`;
+  **Atualizar agora** executa `systemctl start uupd-manual.service` e acompanha o
+  progresso pelos registros JSON do uupd no journal (barra, etapa, % e erros
+  amigáveis/detalhes). Com imagem pronta, oferece **Reiniciar agora** / **Desligar**
+  com contagem regressiva de 5 s cancelável. Estado compartilhado pelo singleton
+  `Updates` (também usado no Control Center).
 - **Atalhos** (lista dos atalhos do shell) e **Sobre** (versão, runtime, compositor,
   caminho do settings).
 - Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell (display
   persiste no niri).
-- Ainda não cobre: aplicar atualizações/ações de energia (dependem do agente polkit),
-  posicionamento/arranjo dos monitores, HDR/custom modelines, web apps/terminal e
-  editor de binds do niri.
+- Ainda não cobre: posicionamento/arranjo dos monitores, HDR/custom modelines,
+  demais páginas do Settings (Wallpaper, Launcher/Web apps, Terminal, Atalhos/layouts),
+  OSD de volume/brilho, lock screen próprio (hoje usa swaylock) e editor de binds do niri.
 
 ## Tray SNI (Fase 3)
 
@@ -337,6 +351,9 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
   atualizações só consulta versão/checagem (aplicar e reiniciar/desligar dependem do
   agente polkit); ainda faltam editor de binds do niri e páginas de web apps/terminal;
   Settings é overlay do shell (não janela separada ainda).
+- Binds `Mod+X` (menu de energia/sessão) e de bloqueio já apontam para `bitcubo-shell`
+  (padrão da imagem; na VM o binds do usuário foi ajustado à mão). Ações de energia usam
+  `systemctl` no contexto da sessão ativa; bloqueio usa `swaylock` até o lock próprio.
 - O frame usa `dms qs` como runtime atual (decisão runtime x fork segue em aberto); blur
   dos cartões usa `ext-background-effect-v1` via `BackgroundEffect` do runtime.
 - `sync-theme` cobre apps GTK/Qt via portal/gsettings, kitty, Alacritty, Dux, VSCodium e

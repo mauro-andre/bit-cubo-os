@@ -350,104 +350,6 @@ PanelWindow {
         }
     }
 
-    // Atualizações (bootc/uupd via pkexec; status/check usam regra polkit)
-    property bool updatesChecking: false
-    property bool updatesChecked: false
-    property string updatesInstalled: "?"
-    property string updatesStaged: ""
-    property bool updatesStagedPresent: false
-    property bool updatesAvailable: false
-    property string updatesLatest: ""
-    property string updatesError: ""
-    property string updatesVerifyRaw: ""
-
-    function refreshBootcStatus() {
-        if (!bootcStatusProc.running)
-            bootcStatusProc.running = true;
-    }
-
-    function applyBootcStatus(raw) {
-        try {
-            var doc = JSON.parse(String(raw || "{}"));
-            var st = (doc && doc.status) || ({});
-            var booted = st.booted || ({});
-            var image = booted.image || ({});
-            settings.updatesInstalled = String(image.version || image.imageDigest || image.digest || "?");
-            var stagedImg = (st.staged && st.staged.image) ? st.staged.image : null;
-            settings.updatesStagedPresent = stagedImg !== null;
-            settings.updatesStaged = stagedImg ? String(stagedImg.version || stagedImg.imageDigest || stagedImg.digest || "?") : "";
-        } catch (e) {
-            console.warn("bitcubo-settings: bootc status inválido:", e);
-        }
-    }
-
-    function checkUpdates() {
-        if (bootcVerifyProc.running)
-            return;
-        settings.updatesChecking = true;
-        settings.updatesChecked = false;
-        settings.updatesError = "";
-        settings.updatesAvailable = false;
-        settings.updatesLatest = "";
-        settings.updatesVerifyRaw = "";
-        bootcVerifyProc.running = true;
-    }
-
-    function finishVerify(exitCode) {
-        settings.updatesChecking = false;
-        settings.updatesChecked = true;
-        var raw = String(settings.updatesVerifyRaw || "");
-        if (exitCode === 0) {
-            var mver = raw.match(/Version:\s*([^\s]+)/);
-            if (mver && mver[1].length > 0) {
-                settings.updatesLatest = mver[1];
-                settings.updatesAvailable = (settings.updatesLatest !== settings.updatesInstalled);
-            } else {
-                settings.updatesLatest = settings.updatesInstalled;
-                settings.updatesAvailable = false;
-            }
-            return;
-        }
-        var errLine = "";
-        var lines = raw.split(/\r?\n/);
-        for (var i = 0; i < lines.length; i++) {
-            var line = String(lines[i] || "").trim();
-            if (line.length === 0)
-                continue;
-            errLine = line.replace(/^error:\s*/i, "");
-            break;
-        }
-        settings.updatesError = errLine.length > 0 ? errLine : I18n.tr("updates.error");
-    }
-
-    Process {
-        id: bootcStatusProc
-        command: ["pkexec", "bootc", "status", "--json"]
-        stdout: StdioCollector {
-            onStreamFinished: settings.applyBootcStatus(text)
-        }
-    }
-
-    Process {
-        id: bootcVerifyProc
-        command: ["pkexec", "bootc", "upgrade", "--check"]
-        stdout: SplitParser {
-            onRead: function(line) {
-                settings.updatesVerifyRaw += String(line) + "\n";
-            }
-        }
-        stderr: SplitParser {
-            onRead: function(line) {
-                settings.updatesVerifyRaw += String(line) + "\n";
-            }
-        }
-        onExited: function(exitCode) {
-            settings.finishVerify(exitCode);
-        }
-    }
-
-    Component.onCompleted: settings.refreshBootcStatus()
-
     Timer {
         id: hideTimer
         interval: Math.max(60, Theme.effectiveDurFast)
@@ -474,6 +376,8 @@ PanelWindow {
         settings.contentShown = false;
         if (page && page.length > 0)
             settings.currentPage = page;
+        if (settings.currentPage === "updates")
+            Updates.refreshStatus();
         Qt.callLater(function() {
             if (settings.opened) {
                 settings.contentShown = true;
@@ -494,6 +398,11 @@ PanelWindow {
             settings.close();
         else
             settings.open();
+    }
+
+    onCurrentPageChanged: {
+        if (settings.opened && settings.currentPage === "updates")
+            Updates.refreshStatus();
     }
 
     Item {
@@ -1514,18 +1423,18 @@ PanelWindow {
 
                         Rectangle {
                             width: parent.width
-                            height: updatesCol.implicitHeight + 20
-                            radius: Theme.radiusMd
-                            color: Theme.withAlpha(Theme.bgHigh, 0.45)
+                            height: updatesCol.implicitHeight + 24
+                            radius: Theme.radiusLg
+                            color: Theme.withAlpha(Theme.bgHigh, 0.35)
                             border.width: 1
-                            border.color: Theme.withAlpha(Theme.outline, 0.5)
+                            border.color: Theme.withAlpha(Theme.outline, 0.55)
 
                             Column {
                                 id: updatesCol
-                                x: 12
-                                y: 12
-                                width: parent.width - 24
-                                spacing: 8
+                                x: 14
+                                y: 14
+                                width: parent.width - 28
+                                spacing: 10
 
                                 RowLayout {
                                     width: parent.width
@@ -1541,7 +1450,7 @@ PanelWindow {
                                     }
 
                                     Text {
-                                        text: settings.updatesInstalled
+                                        text: Updates.installedVersion
                                         color: Theme.textPrimary
                                         font.family: Theme.monoFamily
                                         font.pixelSize: Theme.captionStrongSize
@@ -1552,7 +1461,7 @@ PanelWindow {
                                 }
 
                                 RowLayout {
-                                    visible: settings.updatesStagedPresent
+                                    visible: Updates.staged
                                     width: parent.width
                                     spacing: 10
 
@@ -1566,7 +1475,7 @@ PanelWindow {
                                     }
 
                                     Text {
-                                        text: settings.updatesStaged
+                                        text: Updates.stagedVersion
                                         color: Theme.gold
                                         font.family: Theme.monoFamily
                                         font.pixelSize: Theme.captionStrongSize
@@ -1583,30 +1492,31 @@ PanelWindow {
                                     opacity: 0.8
                                 }
 
+                                // Status em repouso / verificação
                                 Text {
                                     width: parent.width
-                                    visible: text.length > 0
+                                    visible: !Updates.applying
                                     text: {
-                                        if (settings.updatesChecking)
+                                        if (Updates.checking)
                                             return I18n.tr("updates.checking");
-                                        if (settings.updatesError.length > 0)
-                                            return I18n.tr("updates.error") + ": " + settings.updatesError;
-                                        if (settings.updatesChecked) {
-                                            if (settings.updatesAvailable)
-                                                return I18n.tr("updates.available", settings.updatesLatest);
+                                        if (Updates.errorText.length > 0)
+                                            return Updates.errorText;
+                                        if (Updates.checked) {
+                                            if (Updates.updateAvailable)
+                                                return I18n.tr("updates.available", Updates.latestVersion);
                                             return I18n.tr("updates.latest");
                                         }
-                                        if (settings.updatesStagedPresent)
-                                            return I18n.tr("updates.stagedReady", settings.updatesStaged);
-                                        return "";
+                                        if (Updates.readyToApply)
+                                            return I18n.tr("updates.updateReady");
+                                        return I18n.tr("updates.idle");
                                     }
-                                    color: settings.updatesError.length > 0
+                                    color: Updates.errorText.length > 0
                                         ? Theme.error
-                                        : (settings.updatesChecking
+                                        : (Updates.checking
                                             ? Theme.textSecondary
-                                            : ((settings.updatesAvailable || settings.updatesStagedPresent)
+                                            : ((Updates.updateAvailable || Updates.readyToApply)
                                                 ? Theme.gold
-                                                : Theme.success))
+                                                : (Updates.checked ? Theme.success : Theme.textSecondary)))
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.compactStrongSize
                                     font.weight: Theme.compactStrongWeight
@@ -1615,19 +1525,186 @@ PanelWindow {
                                     elide: Text.ElideRight
                                 }
 
+                                // Progresso da aplicação (uupd via journal)
+                                Column {
+                                    visible: Updates.applying
+                                    width: parent.width
+                                    spacing: 8
+
+                                    RowLayout {
+                                        width: parent.width
+                                        spacing: 8
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: Updates.stageText.length > 0
+                                                ? Updates.stageText
+                                                : I18n.tr("updates.starting")
+                                            color: Theme.textPrimary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.compactStrongSize
+                                            font.weight: Theme.compactStrongWeight
+                                            elide: Text.ElideRight
+                                            maximumLineCount: 1
+                                        }
+
+                                        Text {
+                                            visible: !Updates.progressIndeterminate
+                                            text: String(Math.round(Updates.progress)) + "%"
+                                            color: Theme.accent
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.compactStrongSize
+                                            font.weight: Theme.compactStrongWeight
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: parent.width
+                                        height: 5
+                                        radius: 2.5
+                                        color: Theme.withAlpha(Theme.textSecondary, 0.22)
+                                        clip: true
+
+                                        Rectangle {
+                                            height: parent.height
+                                            radius: parent.radius
+                                            width: Updates.progressIndeterminate
+                                                ? parent.width * 0.32
+                                                : parent.width * Math.max(0, Math.min(1, Updates.progress / 100))
+                                            color: Theme.accent
+
+                                            Behavior on width {
+                                                NumberAnimation {
+                                                    duration: Theme.effectiveDurBase
+                                                    easing.type: Easing.BezierSpline
+                                                    easing.bezierCurve: Theme.curveStandard
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Detalhes/erro (log curto do uupd)
+                                Text {
+                                    width: parent.width
+                                    visible: Updates.logText.length > 0 && !Updates.applying
+                                    text: Updates.logText
+                                    color: Theme.textSecondary
+                                    font.family: Theme.monoFamily
+                                    font.pixelSize: Theme.captionSize
+                                    font.weight: Theme.captionWeight
+                                    wrapMode: Text.WrapAnywhere
+                                    maximumLineCount: 4
+                                    elide: Text.ElideRight
+                                }
+
                                 RowLayout {
                                     width: parent.width
                                     spacing: 8
 
                                     BitButton {
-                                        kind: "primary"
+                                        kind: "outline"
                                         icon: "sync"
-                                        label: settings.updatesChecking
+                                        label: Updates.checking
                                             ? I18n.tr("updates.checking")
                                             : I18n.tr("updates.check")
                                         buttonHeight: 32
-                                        enabled: !settings.updatesChecking
-                                        onClicked: settings.checkUpdates()
+                                        enabled: !Updates.checking && !Updates.applying
+                                        onClicked: Updates.checkForUpdates()
+                                    }
+
+                                    BitButton {
+                                        kind: "primary"
+                                        icon: "restart"
+                                        label: Updates.applying
+                                            ? I18n.tr("updates.updating")
+                                            : I18n.tr("updates.updateNow")
+                                        buttonHeight: 32
+                                        enabled: !Updates.checking && !Updates.applying
+                                        onClicked: Updates.startUpdate()
+                                    }
+                                }
+                            }
+                        }
+
+                        // Próximo passo após preparar a imagem
+                        Rectangle {
+                            visible: Updates.readyToApply && !Updates.applying
+                            width: parent.width
+                            height: postCol.implicitHeight + 24
+                            radius: Theme.radiusLg
+                            color: Theme.withAlpha(Theme.accent, 0.10)
+                            border.width: 1
+                            border.color: Theme.withAlpha(Theme.accent, 0.35)
+
+                            Column {
+                                id: postCol
+                                x: 14
+                                y: 14
+                                width: parent.width - 28
+                                spacing: 8
+
+                                RowLayout {
+                                    width: parent.width
+                                    spacing: 8
+
+                                    BitIcon {
+                                        name: "restart"
+                                        size: 18
+                                        color: Theme.accent
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: I18n.tr("updates.updateReady")
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.compactStrongSize
+                                        font.weight: Theme.compactStrongWeight
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+
+                                Text {
+                                    visible: Updates.postActionSeconds > 0
+                                    width: parent.width
+                                    text: Updates.postUpdateAction === "poweroff"
+                                        ? I18n.tr("updates.postPoweroff", Updates.postActionSeconds)
+                                        : I18n.tr("updates.postReboot", Updates.postActionSeconds)
+                                    color: Theme.gold
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.compactStrongSize
+                                    font.weight: Theme.compactStrongWeight
+                                }
+
+                                RowLayout {
+                                    width: parent.width
+                                    spacing: 8
+
+                                    BitButton {
+                                        visible: Updates.postActionSeconds <= 0
+                                        kind: "primary"
+                                        icon: "restart"
+                                        label: I18n.tr("updates.rebootNow")
+                                        buttonHeight: 32
+                                        onClicked: Updates.choosePostAction("reboot")
+                                    }
+
+                                    BitButton {
+                                        visible: Updates.postActionSeconds <= 0
+                                        kind: "outline"
+                                        icon: "power"
+                                        label: I18n.tr("updates.powerOffNow")
+                                        buttonHeight: 32
+                                        onClicked: Updates.choosePostAction("poweroff")
+                                    }
+
+                                    BitButton {
+                                        visible: Updates.postActionSeconds > 0
+                                        kind: "outline"
+                                        label: I18n.tr("controlCenter.cancel")
+                                        buttonHeight: 32
+                                        onClicked: Updates.cancelPostAction()
                                     }
                                 }
                             }

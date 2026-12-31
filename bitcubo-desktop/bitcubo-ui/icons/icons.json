@@ -229,6 +229,21 @@
       "asset": "Desktop",
       "slug": "desktop",
       "regular": "display.svg"
+    },
+    "logout": {
+      "asset": "Sign Out",
+      "slug": "sign_out",
+      "regular": "logout.svg"
+    },
+    "restart": {
+      "asset": "Arrow Clockwise",
+      "slug": "arrow_clockwise",
+      "regular": "restart.svg"
+    },
+    "sleep": {
+      "asset": "Sleep",
+      "slug": "sleep",
+      "regular": "sleep.svg"
     }
   }
 }
