@@ -230,7 +230,15 @@
     "shortcuts.brightness": "Screen brightness",
     "shortcuts.kbdBrightness": "Keyboard backlight",
     "shortcuts.kbdToggle": "Toggle keyboard backlight",
-    "notifications.clearGroup": "Clear group"
+    "notifications.clearGroup": "Clear group",
+    "controlCenter.keepAwake": "Keep awake",
+    "controlCenter.keepAwakeOn": "On · no time limit",
+    "controlCenter.keepAwakeRemaining": "On · %1 left",
+    "controlCenter.keepAwakeNoLimit": "No limit",
+    "shortcuts.keepAwake": "Keep awake (toggle)",
+    "osd.keepAwakeOn": "Keep awake on",
+    "osd.keepAwakeTimed": "Keep awake · %1",
+    "osd.keepAwakeOff": "Keep awake off"
   },
   "date": {
     "daysShort": [

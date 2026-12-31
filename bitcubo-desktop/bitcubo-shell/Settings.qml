@@ -104,6 +104,7 @@ PanelWindow {
             "label": I18n.tr("settings.sectionShortcutsSystem"),
             "items": [
                 { "label": I18n.tr("shortcuts.lock"), "keys": "Mod+Alt+L" },
+                { "label": I18n.tr("shortcuts.keepAwake"), "keys": "Mod+Alt+I" },
                 { "label": I18n.tr("shortcuts.overview"), "keys": "Mod+O" },
                 { "label": I18n.tr("shortcuts.terminal"), "keys": "Mod+T" },
                 { "label": I18n.tr("shortcuts.quit"), "keys": "Mod+Shift+E" }

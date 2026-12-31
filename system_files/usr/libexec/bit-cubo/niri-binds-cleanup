@@ -19,6 +19,11 @@ REPL = {
         '        spawn "flatpak" "run" "io.missioncenter.MissionCenter";\n'
         '    }'
     ),
+    "Mod+Alt+I": (
+        '    Mod+Alt+I hotkey-overlay-title="Keep Awake: Toggle" {\n'
+        '        spawn "bitcubo-shell" "ipc" "keep-awake" "toggle";\n'
+        '    }'
+    ),
     "Ctrl+Alt+M": (
         '    Ctrl+Alt+M hotkey-overlay-title="Task Manager" {\n'
         '        spawn "flatpak" "run" "io.missioncenter.MissionCenter";\n'

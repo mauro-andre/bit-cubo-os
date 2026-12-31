@@ -19,6 +19,9 @@ binds {
         spawn "bitcubo-shell" "settings" "toggle";
     }
     Mod+Ctrl+N hotkey-overlay-title="Notification Center" { spawn "bitcubo-shell" "notifications" "toggle"; }
+    Mod+Alt+I hotkey-overlay-title="Keep Awake: Toggle" {
+        spawn "bitcubo-shell" "ipc" "keep-awake" "toggle";
+    }
 
     // === Security ===
     Mod+Alt+L hotkey-overlay-title="Lock Screen" {

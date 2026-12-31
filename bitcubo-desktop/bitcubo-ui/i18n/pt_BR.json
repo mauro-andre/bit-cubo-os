@@ -230,7 +230,15 @@
     "shortcuts.brightness": "Brilho da tela",
     "shortcuts.kbdBrightness": "Luz do teclado",
     "shortcuts.kbdToggle": "Ligar/desligar luz do teclado",
-    "notifications.clearGroup": "Limpar grupo"
+    "notifications.clearGroup": "Limpar grupo",
+    "controlCenter.keepAwake": "Manter acordado",
+    "controlCenter.keepAwakeOn": "Ligado · sem limite",
+    "controlCenter.keepAwakeRemaining": "Ligado · termina em %1",
+    "controlCenter.keepAwakeNoLimit": "Sem limite",
+    "shortcuts.keepAwake": "Manter acordado (alternar)",
+    "osd.keepAwakeOn": "Manter acordado ligado",
+    "osd.keepAwakeTimed": "Manter acordado · %1",
+    "osd.keepAwakeOff": "Manter acordado desligado"
   },
   "date": {
     "daysShort": [

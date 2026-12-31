@@ -231,4 +231,69 @@ QtObject {
         && (root.battery.state === UPowerDeviceState.Charging || root.battery.state === UPowerDeviceState.FullyCharged)
     // 0 = normal, 1 = baixa (<=30%), 2 = crítica (<=15%)
     readonly property int batteryLevel: root.batteryPercent <= 15 ? 2 : (root.batteryPercent <= 30 ? 1 : 0)
+
+    // ── Manter acordado (idle inhibit) ──────────────────────────────────
+    // Estado de sessão (não persiste entre reinícios): inibe idle via
+    // zwp_idle_inhibitor_v1 no compositor; 0 min = sem limite.
+    property bool keepAwake: false
+    property int keepAwakeMinutes: 0
+    property double keepAwakeUntil: 0
+    property int keepAwakeRemainingSec: 0
+    signal keepAwakeFeedback(bool enabled, int minutes)
+
+    property Timer keepAwakeTicker: Timer {
+        id: keepAwakeTicker
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            if (!root.keepAwake || root.keepAwakeUntil <= 0)
+                return;
+            var left = Math.ceil((root.keepAwakeUntil - Date.now()) / 1000);
+            if (left <= 0)
+                root.setKeepAwake(false, 0);
+            else
+                root.keepAwakeRemainingSec = left;
+        }
+    }
+
+    function setKeepAwake(enabled, minutes) {
+        var on = enabled === true;
+        var mins = Number(minutes);
+        if (!isFinite(mins) || mins < 0)
+            mins = 0;
+        mins = Math.round(mins);
+        root.keepAwake = on;
+        if (!on) {
+            root.keepAwakeMinutes = 0;
+            root.keepAwakeUntil = 0;
+            root.keepAwakeRemainingSec = 0;
+            root.keepAwakeTicker.stop();
+        } else {
+            root.keepAwakeMinutes = mins;
+            if (mins > 0) {
+                root.keepAwakeUntil = Date.now() + mins * 60000;
+                root.keepAwakeRemainingSec = mins * 60;
+                root.keepAwakeTicker.restart();
+            } else {
+                root.keepAwakeUntil = 0;
+                root.keepAwakeRemainingSec = 0;
+                root.keepAwakeTicker.stop();
+            }
+        }
+        root.keepAwakeFeedback(root.keepAwake, root.keepAwakeMinutes);
+    }
+
+    function toggleKeepAwake() {
+        if (root.keepAwake)
+            root.setKeepAwake(false, 0);
+        else
+            root.setKeepAwake(true, 0);
+    }
+
+    function setKeepAwakeMinutes(minutes) {
+        var mins = Number(minutes);
+        if (!isFinite(mins) || mins < 0)
+            mins = 0;
+        root.setKeepAwake(true, mins);
+    }
 }

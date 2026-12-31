@@ -254,6 +254,12 @@
       "asset": "Mic Off",
       "slug": "mic_off",
       "regular": "mic-mute.svg"
+    },
+    "eye": {
+      "asset": "Eye",
+      "slug": "eye",
+      "regular": "eye.svg",
+      "filled": "eye-filled.svg"
     }
   }
 }

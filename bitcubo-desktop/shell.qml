@@ -2,6 +2,7 @@ import QtQuick
 import QtQml
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import "bitcubo-ui"
 import "bitcubo-shell"
 
@@ -251,6 +252,28 @@ ShellRoot {
                 Config.setDnd(false);
             else
                 Config.toggleDnd();
+        } else if (verb === "keep-awake" || verb === "keepawake" || verb === "idle-inhibit") {
+            if (arg === "off") {
+                SystemStatus.setKeepAwake(false, 0);
+            } else if (arg === "on") {
+                var mins = parts.length > 2 ? Number(parts[2]) : 0;
+                if (!isFinite(mins) || mins < 0)
+                    mins = 0;
+                SystemStatus.setKeepAwake(true, mins);
+            } else if (arg === "timer") {
+                var tmins = parts.length > 2 ? Number(parts[2]) : 0;
+                if (isFinite(tmins) && tmins > 0)
+                    SystemStatus.setKeepAwake(true, tmins);
+            } else {
+                SystemStatus.toggleKeepAwake();
+            }
+        }
+    }
+
+    Connections {
+        target: SystemStatus
+        function onKeepAwakeFeedback(enabled, minutes) {
+            osd.showKeepAwake(enabled, minutes);
         }
     }
 
@@ -301,6 +324,13 @@ ShellRoot {
             sessionMenu.close();
             controlCenter.toggle();
         }
+    }
+
+    // Mantém a sessão acordada enquanto o toggle do Control Center/atalho estiver ativo.
+    IdleInhibitor {
+        id: keepAwakeInhibitor
+        window: bar
+        enabled: SystemStatus.keepAwake
     }
 
     Launcher {

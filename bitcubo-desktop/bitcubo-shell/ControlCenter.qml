@@ -62,6 +62,23 @@ PanelWindow {
         return Theme.textSecondary;
     }
 
+    readonly property string keepAwakeSubtitle: {
+        if (!SystemStatus.keepAwake)
+            return I18n.tr("controlCenter.off");
+        if (SystemStatus.keepAwakeMinutes <= 0)
+            return I18n.tr("controlCenter.keepAwakeOn");
+        var sec = Math.max(1, SystemStatus.keepAwakeRemainingSec || SystemStatus.keepAwakeMinutes * 60);
+        var txt = "";
+        if (sec >= 3600) {
+            var h = Math.floor(sec / 3600);
+            var m = Math.ceil((sec % 3600) / 60);
+            txt = h + " h" + (m > 0 ? " " + m + " min" : "");
+        } else {
+            txt = Math.max(1, Math.ceil(sec / 60)) + " min";
+        }
+        return I18n.tr("controlCenter.keepAwakeRemaining", txt);
+    }
+
     WlrLayershell.namespace: "bitcubo-shell-control-center"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: cc.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -434,6 +451,60 @@ PanelWindow {
                     subtitle: Config.theme === "light" ? I18n.tr("controlCenter.light") : I18n.tr("controlCenter.dark")
                     active: Config.theme === "light"
                     onClicked: Config.toggleTheme()
+                }
+
+                ToggleTile {
+                    Layout.fillWidth: true
+                    Layout.columnSpan: 2
+                    Layout.preferredHeight: 64
+                    icon: "eye"
+                    iconVariant: SystemStatus.keepAwake ? "filled" : "regular"
+                    label: I18n.tr("controlCenter.keepAwake")
+                    subtitle: cc.keepAwakeSubtitle
+                    active: SystemStatus.keepAwake
+                    onClicked: SystemStatus.toggleKeepAwake()
+                }
+
+                Row {
+                    Layout.columnSpan: 2
+                    Layout.fillWidth: true
+                    visible: SystemStatus.keepAwake
+                    spacing: 6
+
+                    BitChip {
+                        label: "15 min"
+                        selected: SystemStatus.keepAwakeMinutes === 15
+                        chipHeight: 28
+                        onClicked: SystemStatus.setKeepAwakeMinutes(15)
+                    }
+
+                    BitChip {
+                        label: "30 min"
+                        selected: SystemStatus.keepAwakeMinutes === 30
+                        chipHeight: 28
+                        onClicked: SystemStatus.setKeepAwakeMinutes(30)
+                    }
+
+                    BitChip {
+                        label: "1 h"
+                        selected: SystemStatus.keepAwakeMinutes === 60
+                        chipHeight: 28
+                        onClicked: SystemStatus.setKeepAwakeMinutes(60)
+                    }
+
+                    BitChip {
+                        label: "2 h"
+                        selected: SystemStatus.keepAwakeMinutes === 120
+                        chipHeight: 28
+                        onClicked: SystemStatus.setKeepAwakeMinutes(120)
+                    }
+
+                    BitChip {
+                        label: I18n.tr("controlCenter.keepAwakeNoLimit")
+                        selected: SystemStatus.keepAwake && SystemStatus.keepAwakeMinutes === 0
+                        chipHeight: 28
+                        onClicked: SystemStatus.setKeepAwakeMinutes(0)
+                    }
                 }
             }
 
@@ -1254,6 +1325,7 @@ PanelWindow {
         id: tile
 
         property string icon: ""
+        property string iconVariant: "regular"
         property string label: ""
         property string subtitle: ""
         property bool active: false
@@ -1303,6 +1375,7 @@ PanelWindow {
                 BitIcon {
                     anchors.centerIn: parent
                     name: tile.icon
+                    variant: tile.iconVariant
                     size: 17
                     color: tile.active ? Theme.accentContainerText : Theme.textPrimary
                 }

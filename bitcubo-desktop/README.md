@@ -92,6 +92,9 @@ bitcubo-shell osd mic-mute toggle                            # microfone + OSD
 bitcubo-shell osd brightness up|down                         # brilho da tela (brightnessctl)
 bitcubo-shell osd kbd-brightness up|down|toggle              # luz de fundo do teclado (se existir)
 bitcubo-shell ipc session-menu toggle                         # menu de energia/sessão
+bitcubo-shell ipc keep-awake toggle                           # manter acordado (idle inhibit)
+bitcubo-shell ipc keep-awake on 30                            # ativa com timer (min; 0 = sem limite)
+bitcubo-shell ipc keep-awake off                              # desliga
 bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
 bitcubo-shell launcher toggle       # abre/fecha o launcher via IPC local
 bitcubo-shell notifications toggle  # abre/fecha a central de notificações via IPC
@@ -146,8 +149,14 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - Também abre por `Mod+A` (bind do niri) ou `bitcubo-shell control-center toggle`;
   painel glanceável à direita abaixo da barra (sem scrim).
 - Toggles rápidos: **Wi-Fi** (`Quickshell.Networking`), **Bluetooth**
-  (`Quickshell.Bluetooth`), **Não perturbar** e **Tema**; estados indisponíveis degradam
-  com legenda “Sem adaptador” e ficam desabilitados.
+  (`Quickshell.Bluetooth`), **Não perturbar**, **Tema** e **Manter acordado**
+  (`IdleInhibitor` do Quickshell → `zwp_idle_inhibitor_v1` no niri) em largura total;
+  estados indisponíveis degradam com legenda “Sem adaptador” e ficam desabilitados.
+  **Manter acordado** é estado de sessão (não persiste entre reinícios): clique alterna
+  ligado/desligado; quando ligado, chips escolhem o timer (15 min, 30 min, 1 h, 2 h ou
+  sem limite), com contagem restante no subtítulo e desligamento automático ao expirar.
+  Também funciona por `Mod+Alt+I` ou `bitcubo-shell ipc keep-awake <toggle|on [min]|off>`;
+  cada mudança mostra um OSD curto no centro inferior (ícone de olho).
 - **Áudio**: volume e mute do sink padrão via `Quickshell.Services.Pipewire`
   (`PwObjectTracker` + `PwNodeAudio`); sem sink mostra “Sem saída de áudio”.
 - **Rede**: resumo da conexão atual (Wi-Fi/cabeada, nome e estado) via
@@ -170,8 +179,9 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   inline); também em `Mod+X` ou `bitcubo-shell ipc session-menu toggle`.
 - **OSD de vidro** no centro inferior (pill 320×50, blur real, some em ~1,9 s, respeita
   `reduceMotion`): volume (ícone por nível, barra e %, dourado quando mudo), microfone
-  (mudo/ativo), brilho da tela (ícone `sun`) e **brilho do teclado retroiluminado**
-  (ícone `keyboard`) quando o laptop expõe um LED `*kbd*backlight*`.
+  (mudo/ativo), brilho da tela (ícone `sun`), **brilho do teclado retroiluminado**
+  (ícone `keyboard`) quando o laptop expõe um LED `*kbd*backlight*` e feedback de
+  **manter acordado** (ligado/desligado/timer).
 - Botão de engrenagem abre o painel de Configurações; fecha com Esc/clique fora.
 
 ## Configurações (Fase 4 inicial)
@@ -395,8 +405,8 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   teclado apontam para `bitcubo-shell`, mídia usa `playerctl`, Task Manager abre Mission
   Center, cheatsheet abre Settings → Atalhos e `Print`/`Ctrl+Print`/`Alt+Print` usam as
   ações nativas de screenshot do niri (UI/região, tela cheia, janela). Recursos DMS que
-  ainda não têm equivalente (clipboard manager, night mode, idle inhibit, notepad,
-  scratchpad, color picker, dash de mídia/wallpaper, rename workspace, perfis de saída)
+  ainda não têm equivalente (clipboard manager, night mode, notepad, scratchpad,
+  color picker, dash de mídia/wallpaper, rename workspace, perfis de saída)
   foram removidos dos binds até serem portados. Ações de energia usam `systemctl` no
   contexto da sessão ativa; bloqueio usa `swaylock` até o lock próprio. O OSD de teclado
   só aparece em hardware que exponha o LED de luz de fundo via

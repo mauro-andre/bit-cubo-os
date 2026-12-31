@@ -53,6 +53,7 @@ var icons = {
     "sleep": { "regular": "sleep.svg", "filled": "sleep.svg" },
     "mic": { "regular": "mic.svg", "filled": "mic.svg" },
     "mic-mute": { "regular": "mic-mute.svg", "filled": "mic-mute.svg" },
+    "eye": { "regular": "eye.svg", "filled": "eye-filled.svg" },
 };
 
 function resolve(name, variant, baseDir) {

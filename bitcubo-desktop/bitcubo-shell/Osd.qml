@@ -14,9 +14,23 @@ PanelWindow {
     property string kind: "volume" // volume | mic | brightness | kbd-brightness
     property int value: 0
     property bool muted: false
+    property bool keepAwakeEnabled: false
+    property int keepAwakeMinutes: 0
 
     readonly property bool isMic: osd.kind === "mic"
+    readonly property bool isKeepAwake: osd.kind === "keep-awake"
+    readonly property string keepAwakeText: {
+        if (!osd.keepAwakeEnabled)
+            return I18n.tr("osd.keepAwakeOff");
+        if (osd.keepAwakeMinutes <= 0)
+            return I18n.tr("osd.keepAwakeOn");
+        var m = osd.keepAwakeMinutes;
+        var label = (m >= 60 && (m % 60) === 0) ? (m / 60) + " h" : m + " min";
+        return I18n.tr("osd.keepAwakeTimed", label);
+    }
     readonly property string osdIcon: {
+        if (osd.kind === "keep-awake")
+            return "eye";
         if (osd.kind === "volume") {
             if (osd.muted)
                 return "speaker-mute";
@@ -34,9 +48,13 @@ PanelWindow {
             return osd.muted ? "mic-mute" : "mic";
         return "info";
     }
-    readonly property color osdColor: osd.muted && (osd.kind === "volume" || osd.kind === "mic")
-        ? Theme.gold
-        : Theme.accent
+    readonly property color osdColor: {
+        if (osd.kind === "keep-awake")
+            return osd.keepAwakeEnabled ? Theme.accent : Theme.textSecondary;
+        return osd.muted && (osd.kind === "volume" || osd.kind === "mic")
+            ? Theme.gold
+            : Theme.accent;
+    }
     readonly property string micText: osd.muted
         ? I18n.tr("osd.micMuted")
         : I18n.tr("osd.micActive")
@@ -82,6 +100,17 @@ PanelWindow {
 
     function showMic(muted) {
         show("mic", muted ? 0 : 100, muted === true);
+    }
+
+    function showKeepAwake(enabled, minutes) {
+        osd.kind = "keep-awake";
+        osd.keepAwakeEnabled = enabled === true;
+        var m = Number(minutes);
+        osd.keepAwakeMinutes = (isFinite(m) && m > 0) ? Math.round(m) : 0;
+        osd.muted = false;
+        osd.value = osd.keepAwakeEnabled ? 100 : 0;
+        osd.shown = true;
+        hideTimer.restart();
     }
 
     function hide() {
@@ -143,9 +172,9 @@ PanelWindow {
             }
 
             Text {
-                visible: osd.isMic
+                visible: osd.isMic || osd.isKeepAwake
                 Layout.fillWidth: true
-                text: osd.micText
+                text: osd.isKeepAwake ? osd.keepAwakeText : osd.micText
                 color: Theme.textPrimary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.compactStrongSize
@@ -155,7 +184,7 @@ PanelWindow {
             }
 
             Rectangle {
-                visible: !osd.isMic
+                visible: !osd.isMic && !osd.isKeepAwake
                 Layout.fillWidth: true
                 height: 6
                 radius: 3
@@ -182,7 +211,7 @@ PanelWindow {
             }
 
             Text {
-                visible: !osd.isMic
+                visible: !osd.isMic && !osd.isKeepAwake
                 Layout.preferredWidth: 40
                 horizontalAlignment: Text.AlignRight
                 text: String(osd.value) + "%"

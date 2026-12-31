@@ -234,7 +234,15 @@ var catalogs = {
     "shortcuts.brightness": "Screen brightness",
     "shortcuts.kbdBrightness": "Keyboard backlight",
     "shortcuts.kbdToggle": "Toggle keyboard backlight",
-    "notifications.clearGroup": "Clear group"
+    "notifications.clearGroup": "Clear group",
+    "controlCenter.keepAwake": "Keep awake",
+    "controlCenter.keepAwakeOn": "On · no time limit",
+    "controlCenter.keepAwakeRemaining": "On · %1 left",
+    "controlCenter.keepAwakeNoLimit": "No limit",
+    "shortcuts.keepAwake": "Keep awake (toggle)",
+    "osd.keepAwakeOn": "Keep awake on",
+    "osd.keepAwakeTimed": "Keep awake · %1",
+    "osd.keepAwakeOff": "Keep awake off"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -466,7 +474,15 @@ var catalogs = {
     "shortcuts.brightness": "Brilho da tela",
     "shortcuts.kbdBrightness": "Luz do teclado",
     "shortcuts.kbdToggle": "Ligar/desligar luz do teclado",
-    "notifications.clearGroup": "Limpar grupo"
+    "notifications.clearGroup": "Limpar grupo",
+    "controlCenter.keepAwake": "Manter acordado",
+    "controlCenter.keepAwakeOn": "Ligado · sem limite",
+    "controlCenter.keepAwakeRemaining": "Ligado · termina em %1",
+    "controlCenter.keepAwakeNoLimit": "Sem limite",
+    "shortcuts.keepAwake": "Manter acordado (alternar)",
+    "osd.keepAwakeOn": "Manter acordado ligado",
+    "osd.keepAwakeTimed": "Manter acordado · %1",
+    "osd.keepAwakeOff": "Manter acordado desligado"
   }
 };
 
