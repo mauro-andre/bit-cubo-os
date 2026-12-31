@@ -20,10 +20,26 @@ PanelWindow {
     property bool trayMenuVisible: false
     property bool trayMenuOpening: false
     property real trayMenuProgress: 0
+    property var trayMenuStack: [] // pilha de submenus: { opener: QsMenuOpener, title }
     readonly property int trayMenuWidth: 236
     readonly property var trayItems: SystemTray.items ? SystemTray.items.values : []
     readonly property int trayCount: trayItems ? trayItems.length : 0
-    readonly property var trayMenuEntries: trayMenuOpener.children ? trayMenuOpener.children.values : []
+    readonly property bool trayInSubmenu: (bar.trayMenuStack || []).length > 0
+    readonly property string trayMenuTitle: {
+        var stack = bar.trayMenuStack || [];
+        if (stack.length === 0)
+            return "";
+        return String(stack[stack.length - 1].title || "");
+    }
+    readonly property var trayMenuEntries: {
+        var stack = bar.trayMenuStack || [];
+        if (stack.length > 0) {
+            var sub = stack[stack.length - 1].opener.children;
+            return sub ? sub.values : [];
+        }
+        var rootChildren = trayMenuOpener.children;
+        return rootChildren ? rootChildren.values : [];
+    }
 
     signal launcherRequested()
     signal notificationsRequested()
@@ -724,6 +740,7 @@ PanelWindow {
             } catch (e) {}
         }
         trayMenuHideTimer.stop();
+        bar.clearTraySubmenus();
         bar.trayMenu = handle;
         bar.trayMenuX = Math.max(6, Math.min(Math.max(6, (bar.width || 1800) - bar.trayMenuWidth - 6), Math.round(xRight) - bar.trayMenuWidth));
         bar.trayMenuOpening = true;
@@ -750,11 +767,55 @@ PanelWindow {
         bar.trayMenuOpening = false;
         bar.trayMenuProgress = 0;
         bar.trayMenu = null;
+        bar.clearTraySubmenus();
+    }
+
+    function clearTraySubmenus() {
+        var stack = bar.trayMenuStack || [];
+        for (var i = 0; i < stack.length; i++) {
+            try {
+                stack[i].opener.destroy();
+            } catch (e) {}
+        }
+        bar.trayMenuStack = [];
+    }
+
+    function openTraySubmenu(entry) {
+        if (!entry || entry.hasChildren !== true)
+            return;
+        try {
+            if (entry.menuHandle && typeof entry.menuHandle.updateLayout === "function")
+                entry.menuHandle.updateLayout();
+        } catch (e) {}
+        var opener = traySubmenuComponent.createObject(bar, { "menu": entry });
+        if (!opener)
+            return;
+        var stack = (bar.trayMenuStack || []).slice();
+        stack.push({
+            "opener": opener,
+            "title": String(entry.text || "")
+        });
+        bar.trayMenuStack = stack;
+    }
+
+    function trayMenuBack() {
+        var stack = (bar.trayMenuStack || []).slice();
+        if (stack.length === 0)
+            return;
+        var popped = stack.pop();
+        bar.trayMenuStack = stack;
+        try {
+            popped.opener.destroy();
+        } catch (e) {}
     }
 
     function triggerTrayEntry(entry) {
-        if (!entry)
+        if (!entry || entry.isSeparator === true)
             return;
+        if (entry.hasChildren === true) {
+            bar.openTraySubmenu(entry);
+            return;
+        }
         bar.closeTrayMenu();
         try {
             entry.triggered();
@@ -1039,6 +1100,11 @@ PanelWindow {
     QsMenuOpener {
         id: trayMenuOpener
         menu: bar.trayMenu
+    }
+
+    Component {
+        id: traySubmenuComponent
+        QsMenuOpener {}
     }
 
     component TrayButton: Item {
@@ -2226,6 +2292,56 @@ PanelWindow {
                 y: 5
                 width: parent.width - 10
 
+                // Cabeçalho de submenu: voltar + título do nível pai
+                RowLayout {
+                    visible: bar.trayInSubmenu
+                    width: trayMenuColumn.width
+                    height: visible ? 30 : 0
+                    spacing: 4
+
+                    Rectangle {
+                        width: 24
+                        height: 24
+                        radius: 6
+                        color: backMouse.containsMouse ? Theme.hoverBg : "transparent"
+
+                        BitIcon {
+                            anchors.centerIn: parent
+                            name: "chevron-down"
+                            size: 14
+                            color: Theme.textSecondary
+                            rotation: 90
+                        }
+
+                        MouseArea {
+                            id: backMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: bar.trayMenuBack()
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: bar.trayMenuTitle
+                        color: Theme.textPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.compactStrongSize
+                        font.weight: Theme.compactStrongWeight
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                    }
+                }
+
+                Rectangle {
+                    visible: bar.trayInSubmenu
+                    width: trayMenuColumn.width
+                    height: 1
+                    color: Theme.separator
+                    opacity: 0.9
+                }
+
                 Repeater {
                     model: bar.trayMenuEntries
 
@@ -2245,12 +2361,24 @@ PanelWindow {
 
                         BitMenuItem {
                             visible: modelData.isSeparator !== true
-                            width: parent.width
+                            width: parent.width - (modelData.hasChildren === true ? 18 : 0)
                             height: 30
                             label: modelData.text || ""
                             enabled: modelData.enabled !== false
+                            selected: modelData.checkState === Qt.Checked
                             iconSource: modelData.icon && String(modelData.icon).length > 0 ? String(modelData.icon) : ""
                             onClicked: bar.triggerTrayEntry(modelData)
+                        }
+
+                        BitIcon {
+                            visible: modelData.isSeparator !== true && modelData.hasChildren === true
+                            anchors.right: parent.right
+                            anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "chevron-down"
+                            size: 14
+                            color: Theme.textSecondary
+                            rotation: -90
                         }
                     }
                 }

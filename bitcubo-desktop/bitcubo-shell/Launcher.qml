@@ -213,7 +213,7 @@ PanelWindow {
             "iconSource": "",
             "entry": e,
             "webApp": null,
-            "actions": []
+            "actions": (e.actions && typeof e.actions.length === "number") ? e.actions : []
         };
     }
 
@@ -368,7 +368,11 @@ PanelWindow {
                 Quickshell.execDetached([launcher.pwaOpenCli, String(app.desktop_id || app.id)]);
             return;
         }
-        var entry = item.entry;
+        launcher.executeNativeEntry(item);
+    }
+
+    function executeNativeEntry(item) {
+        var entry = item ? item.entry : null;
         if (!entry)
             return;
         try {
@@ -384,6 +388,21 @@ PanelWindow {
             }
         } catch (e2) {}
         Quickshell.execDetached(["gtk-launch", String(entry.id || "")]);
+    }
+
+    function openNewWindow(entry) {
+        if (!entry)
+            return;
+        if (entry.kind === "web" && entry.webApp) {
+            var app = entry.webApp;
+            var desk = String(app.desktop_id || app.id || "");
+            if (desk.length > 0)
+                Quickshell.execDetached([launcher.pwaOpenCli, "--new", desk]);
+            else if (app.slug)
+                Quickshell.execDetached([launcher.webCli, "app", String(app.slug)]);
+            return;
+        }
+        launcher.executeNativeEntry(entry);
     }
 
     function activateSelected() {
@@ -804,12 +823,24 @@ PanelWindow {
 
                 BitMenuItem {
                     width: entryMenuColumn.width
-                    icon: "window-new"
+                    icon: "expand"
                     label: I18n.tr("actions.openApp")
                     onClicked: {
                         var idx = launcher.menuIndex;
                         launcher.closeMenu();
                         launcher.activateIndex(idx);
+                    }
+                }
+
+                BitMenuItem {
+                    width: entryMenuColumn.width
+                    visible: launcher.menuEntry && launcher.menuEntry.kind === "web"
+                    icon: "window-new"
+                    label: I18n.tr("actions.openNewWindow")
+                    onClicked: {
+                        var entry = launcher.menuEntry;
+                        launcher.closeMenu();
+                        launcher.openNewWindow(entry);
                     }
                 }
 
@@ -821,6 +852,39 @@ PanelWindow {
                         var entry = launcher.menuEntry;
                         launcher.closeMenu();
                         launcher.togglePin(entry);
+                    }
+                }
+
+                // Ações extras declaradas pelo app (.desktop Actions=...)
+                Rectangle {
+                    visible: launcher.menuEntry && launcher.menuEntry.actions
+                        && launcher.menuEntry.actions.length > 0
+                    width: entryMenuColumn.width
+                    height: visible ? 1 : 0
+                    color: Theme.separator
+                    opacity: 0.9
+                }
+
+                Repeater {
+                    model: launcher.menuEntry && launcher.menuEntry.actions
+                        ? launcher.menuEntry.actions
+                        : []
+
+                    delegate: BitMenuItem {
+                        width: entryMenuColumn.width
+                        icon: "window"
+                        iconSource: modelData && modelData.icon
+                            ? Quickshell.iconPath(String(modelData.icon), true)
+                            : ""
+                        label: modelData ? String(modelData.name || "") : ""
+                        onClicked: {
+                            var action = modelData;
+                            launcher.closeMenu();
+                            try {
+                                if (action && typeof action.execute === "function")
+                                    action.execute();
+                            } catch (e) {}
+                        }
                     }
                 }
             }

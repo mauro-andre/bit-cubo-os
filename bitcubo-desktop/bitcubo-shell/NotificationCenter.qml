@@ -11,6 +11,7 @@ PanelWindow {
     property bool opened: false
     property bool contentShown: false
     property real slide: 16
+    property var collapsedGroups: ({})
 
     WlrLayershell.namespace: "bitcubo-shell-notifications"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -55,6 +56,84 @@ PanelWindow {
             if (center.opened)
                 focusCatcher.forceActiveFocus();
         }
+    }
+
+    function sourceNameFor(n) {
+        if (!n)
+            return "";
+        var name = String(n.appName || "").trim();
+        if (name.length > 0)
+            return name;
+        var d = String(n.desktopEntry || "").trim();
+        if (d.length > 0)
+            return d.replace(/\.desktop$/, "");
+        return I18n.tr("notifications.title");
+    }
+
+    function iconSrcFor(n) {
+        if (!n)
+            return "";
+        var icon = n.appIcon && String(n.appIcon).length > 0
+            ? String(n.appIcon)
+            : String(n.desktopEntry || "");
+        if (icon.length === 0)
+            return "";
+        try {
+            return Quickshell.iconPath(icon, true);
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function groupKeyFor(n) {
+        if (!n)
+            return "";
+        var d = String(n.desktopEntry || "").trim().replace(/\.desktop$/, "").toLowerCase();
+        if (d.length > 0)
+            return d;
+        var icon = String(n.appIcon || "").trim().toLowerCase();
+        if (icon.length > 0)
+            return icon;
+        return center.sourceNameFor(n).toLowerCase();
+    }
+
+    readonly property var groupedItems: {
+        var src = Notifier.items || [];
+        var order = [];
+        var map = ({});
+        for (var i = 0; i < src.length; i++) {
+            var n = src[i];
+            if (!n)
+                continue;
+            var key = center.groupKeyFor(n);
+            if (!map[key]) {
+                map[key] = {
+                    "key": key,
+                    "name": center.sourceNameFor(n),
+                    "iconSrc": center.iconSrcFor(n),
+                    "items": []
+                };
+                order.push(key);
+            }
+            map[key].items.push(n);
+        }
+        var out = [];
+        for (var j = 0; j < order.length; j++)
+            out.push(map[order[j]]);
+        return out;
+    }
+
+    function isGroupCollapsed(key) {
+        return !!(center.collapsedGroups && center.collapsedGroups[key]);
+    }
+
+    function toggleGroup(key) {
+        var next = ({});
+        var cur = center.collapsedGroups || ({});
+        for (var k in cur)
+            next[k] = cur[k];
+        next[key] = !next[key];
+        center.collapsedGroups = next;
     }
 
     function open() {
@@ -107,7 +186,8 @@ PanelWindow {
         height: {
             if (Notifier.items.length === 0)
                 return 190;
-            return Math.min(center.height - Theme.barHeight - 18, Math.min(540, 51 + Notifier.items.length * 104 + 8));
+            var estimated = 51 + center.groupedItems.length * 36 + Notifier.items.length * 102 + 12;
+            return Math.min(center.height - Theme.barHeight - 18, Math.min(560, estimated));
         }
         x: Math.round(center.width - width - 6 + center.slide)
         y: Theme.barHeight + 6
@@ -212,151 +292,236 @@ PanelWindow {
                     anchors.margins: 6
                     clip: true
                     spacing: 6
-                    model: Notifier.items
+                    model: center.groupedItems
                     boundsBehavior: Flickable.StopAtBounds
 
-                    delegate: Rectangle {
-                        id: cardItem
+                    delegate: Column {
+                        id: groupCol
+                        property var group: modelData
                         width: notifList.width
-                        height: cardCol.implicitHeight + 18
-                        radius: Theme.radiusMd
-                        color: Theme.withAlpha(Theme.bgHigh, Theme.dark ? 0.55 : 0.55)
-                        border.width: 1
-                        border.color: Theme.withAlpha(Theme.outline, 0.55)
+                        spacing: 6
 
-                        readonly property string iconSrc: {
-                            if (!modelData)
-                                return "";
-                            var icon = modelData.appIcon && String(modelData.appIcon).length > 0
-                                ? String(modelData.appIcon)
-                                : String(modelData.desktopEntry || "");
-                            if (icon.length === 0)
-                                return "";
-                            try {
-                                return Quickshell.iconPath(icon, true);
-                            } catch (err) {
-                                return "";
-                            }
-                        }
-
-                        readonly property string sourceName: {
-                            if (!modelData)
-                                return "";
-                            var n = String(modelData.appName || "").trim();
-                            if (n.length > 0)
-                                return n;
-                            var d = String(modelData.desktopEntry || "").trim();
-                            if (d.length > 0)
-                                return d.replace(/\.desktop$/, "");
-                            return I18n.tr("notifications.title");
-                        }
-
-                        Column {
-                            id: cardCol
-                            x: 10
-                            y: 9
-                            width: parent.width - 20
+                        // Cabeçalho do grupo de notificações do app
+                        RowLayout {
+                            width: parent.width
+                            height: 28
                             spacing: 4
 
-                            RowLayout {
-                                width: parent.width
-                                spacing: 6
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 26
+                                radius: Theme.radiusSm
+                                color: groupMouse.containsMouse ? Theme.hoverBg : "transparent"
 
-                                Item {
-                                    Layout.preferredWidth: 18
-                                    Layout.preferredHeight: 18
-
-                                    Image {
-                                        id: notifIconImg
-                                        anchors.fill: parent
-                                        source: cardItem.iconSrc
-                                        sourceSize.width: 36
-                                        sourceSize.height: 36
-                                        fillMode: Image.PreserveAspectFit
-                                        smooth: true
-                                        visible: cardItem.iconSrc.length > 0 && status === Image.Ready
-                                    }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 6
+                                    anchors.rightMargin: 6
+                                    spacing: 6
 
                                     BitIcon {
-                                        anchors.centerIn: parent
-                                        visible: !notifIconImg.visible
-                                        name: "bell"
-                                        size: 16
+                                        name: "chevron-down"
+                                        size: 14
                                         color: Theme.textSecondary
+                                        rotation: center.isGroupCollapsed(groupCol.group.key) ? -90 : 0
+                                    }
+
+                                    Item {
+                                        Layout.preferredWidth: 18
+                                        Layout.preferredHeight: 18
+
+                                        Image {
+                                            id: groupIcon
+                                            anchors.fill: parent
+                                            source: groupCol.group.iconSrc
+                                            sourceSize.width: 36
+                                            sourceSize.height: 36
+                                            fillMode: Image.PreserveAspectFit
+                                            smooth: true
+                                            visible: groupCol.group.iconSrc.length > 0 && status === Image.Ready
+                                        }
+
+                                        BitIcon {
+                                            anchors.centerIn: parent
+                                            visible: !groupIcon.visible
+                                            name: "bell"
+                                            size: 15
+                                            color: Theme.textSecondary
+                                        }
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: groupCol.group.name
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.compactStrongSize
+                                        font.weight: Theme.compactStrongWeight
+                                        elide: Text.ElideRight
+                                        maximumLineCount: 1
+                                    }
+
+                                    Rectangle {
+                                        implicitWidth: countLabel.implicitWidth + 12
+                                        implicitHeight: 18
+                                        radius: 9
+                                        color: Theme.withAlpha(Theme.bgHighest, 0.7)
+
+                                        Text {
+                                            id: countLabel
+                                            anchors.centerIn: parent
+                                            text: String(groupCol.group.items.length)
+                                            color: Theme.textSecondary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.captionSize
+                                            font.weight: Theme.captionStrongWeight
+                                        }
                                     }
                                 }
 
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: cardItem.sourceName
-                                    color: Theme.textSecondary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.captionSize
-                                    font.weight: Theme.captionWeight
-                                    elide: Text.ElideRight
-                                    maximumLineCount: 1
-                                }
-
-                                Text {
-                                    text: Notifier.timeFor(modelData)
-                                    color: Theme.textSecondary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.captionSize
-                                    font.weight: Theme.captionWeight
-                                }
-
-                                IconButton {
-                                    icon: "close"
-                                    iconSize: 11
-                                    buttonSize: 20
-                                    iconColor: Theme.textSecondary
-                                    accessibleName: I18n.tr("notifications.dismiss")
-                                    onClicked: Notifier.dismiss(modelData)
+                                MouseArea {
+                                    id: groupMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: center.toggleGroup(groupCol.group.key)
                                 }
                             }
 
-                            Text {
-                                width: parent.width
-                                visible: text.length > 0
-                                text: modelData ? String(modelData.summary || "") : ""
-                                textFormat: Text.PlainText
-                                color: Theme.textPrimary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.compactStrongSize
-                                font.weight: Theme.compactStrongWeight
-                                wrapMode: Text.WordWrap
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
+                            IconButton {
+                                icon: "delete"
+                                iconSize: 13
+                                buttonSize: 24
+                                destructive: true
+                                accessibleName: I18n.tr("notifications.clearGroup")
+                                onClicked: Notifier.dismissMany(groupCol.group.items)
                             }
+                        }
 
-                            Text {
-                                width: parent.width
-                                visible: text.length > 0
-                                text: modelData ? String(modelData.body || "") : ""
-                                textFormat: Text.PlainText
-                                color: Theme.textSecondary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.compactSize
-                                font.weight: Theme.compactWeight
-                                wrapMode: Text.WordWrap
-                                maximumLineCount: 4
-                                elide: Text.ElideRight
-                            }
+                        Repeater {
+                            model: center.isGroupCollapsed(groupCol.group.key) ? [] : groupCol.group.items
 
-                            Row {
-                                visible: modelData && modelData.actions && modelData.actions.length > 0
-                                spacing: 6
+                            delegate: Rectangle {
+                                id: cardItem
+                                readonly property var notif: modelData
+                                readonly property string iconSrc: center.iconSrcFor(notif)
+                                readonly property string sourceName: center.sourceNameFor(notif)
 
-                                Repeater {
-                                    model: modelData && modelData.actions ? modelData.actions : []
+                                width: groupCol.width
+                                height: cardCol.implicitHeight + 18
+                                radius: Theme.radiusMd
+                                color: Theme.withAlpha(Theme.bgHigh, Theme.dark ? 0.55 : 0.55)
+                                border.width: 1
+                                border.color: Theme.withAlpha(Theme.outline, 0.55)
 
-                                    delegate: BitChip {
-                                        chipHeight: 24
-                                        label: modelData.text || ""
-                                        onClicked: {
-                                            try {
-                                                modelData.invoke();
-                                            } catch (err) {}
+                                Column {
+                                    id: cardCol
+                                    x: 10
+                                    y: 9
+                                    width: parent.width - 20
+                                    spacing: 4
+
+                                    RowLayout {
+                                        width: parent.width
+                                        spacing: 6
+
+                                        Item {
+                                            Layout.preferredWidth: 18
+                                            Layout.preferredHeight: 18
+
+                                            Image {
+                                                id: notifIconImg
+                                                anchors.fill: parent
+                                                source: cardItem.iconSrc
+                                                sourceSize.width: 36
+                                                sourceSize.height: 36
+                                                fillMode: Image.PreserveAspectFit
+                                                smooth: true
+                                                visible: cardItem.iconSrc.length > 0 && status === Image.Ready
+                                            }
+
+                                            BitIcon {
+                                                anchors.centerIn: parent
+                                                visible: !notifIconImg.visible
+                                                name: "bell"
+                                                size: 16
+                                                color: Theme.textSecondary
+                                            }
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: cardItem.sourceName
+                                            color: Theme.textSecondary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.captionSize
+                                            font.weight: Theme.captionWeight
+                                            elide: Text.ElideRight
+                                            maximumLineCount: 1
+                                        }
+
+                                        Text {
+                                            text: Notifier.timeFor(cardItem.notif)
+                                            color: Theme.textSecondary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.captionSize
+                                            font.weight: Theme.captionWeight
+                                        }
+
+                                        IconButton {
+                                            icon: "close"
+                                            iconSize: 11
+                                            buttonSize: 20
+                                            iconColor: Theme.textSecondary
+                                            accessibleName: I18n.tr("notifications.dismiss")
+                                            onClicked: Notifier.dismiss(cardItem.notif)
+                                        }
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        visible: text.length > 0
+                                        text: cardItem.notif ? String(cardItem.notif.summary || "") : ""
+                                        textFormat: Text.PlainText
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.compactStrongSize
+                                        font.weight: Theme.compactStrongWeight
+                                        wrapMode: Text.WordWrap
+                                        maximumLineCount: 2
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        visible: text.length > 0
+                                        text: cardItem.notif ? String(cardItem.notif.body || "") : ""
+                                        textFormat: Text.PlainText
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.compactSize
+                                        font.weight: Theme.compactWeight
+                                        wrapMode: Text.WordWrap
+                                        maximumLineCount: 4
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Row {
+                                        visible: cardItem.notif && cardItem.notif.actions && cardItem.notif.actions.length > 0
+                                        spacing: 6
+
+                                        Repeater {
+                                            model: cardItem.notif && cardItem.notif.actions ? cardItem.notif.actions : []
+
+                                            delegate: BitChip {
+                                                chipHeight: 24
+                                                label: modelData.text || ""
+                                                onClicked: {
+                                                    try {
+                                                        modelData.invoke();
+                                                    } catch (err) {}
+                                                }
+                                            }
                                         }
                                     }
                                 }

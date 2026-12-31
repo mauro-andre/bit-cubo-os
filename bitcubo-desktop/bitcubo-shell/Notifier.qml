@@ -101,6 +101,19 @@ QtObject {
         });
     }
 
+    function dismissMany(list) {
+        if (!list || !list.length)
+            return;
+        for (var i = 0; i < list.length; i++) {
+            try {
+                list[i].dismiss();
+            } catch (e) {}
+        }
+        Qt.callLater(function() {
+            root.refreshItems();
+        });
+    }
+
     function dismissAll() {
         toastTimer.stop();
         root.currentToast = null;

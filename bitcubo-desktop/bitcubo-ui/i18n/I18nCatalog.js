@@ -233,7 +233,8 @@ var catalogs = {
     "shortcuts.mute": "Mute / unmute",
     "shortcuts.brightness": "Screen brightness",
     "shortcuts.kbdBrightness": "Keyboard backlight",
-    "shortcuts.kbdToggle": "Toggle keyboard backlight"
+    "shortcuts.kbdToggle": "Toggle keyboard backlight",
+    "notifications.clearGroup": "Clear group"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -464,7 +465,8 @@ var catalogs = {
     "shortcuts.mute": "Mudo / ativar som",
     "shortcuts.brightness": "Brilho da tela",
     "shortcuts.kbdBrightness": "Luz do teclado",
-    "shortcuts.kbdToggle": "Ligar/desligar luz do teclado"
+    "shortcuts.kbdToggle": "Ligar/desligar luz do teclado",
+    "notifications.clearGroup": "Limpar grupo"
   }
 };
 

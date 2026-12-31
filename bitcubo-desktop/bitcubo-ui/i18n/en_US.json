@@ -229,7 +229,8 @@
     "shortcuts.mute": "Mute / unmute",
     "shortcuts.brightness": "Screen brightness",
     "shortcuts.kbdBrightness": "Keyboard backlight",
-    "shortcuts.kbdToggle": "Toggle keyboard backlight"
+    "shortcuts.kbdToggle": "Toggle keyboard backlight",
+    "notifications.clearGroup": "Clear group"
   },
   "date": {
     "daysShort": [

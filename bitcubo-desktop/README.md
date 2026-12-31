@@ -217,9 +217,11 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - Clique esquerdo: `activate()` (ou abre menu quando o item é `onlyMenu`); clique do
   meio: `secondaryActivate()`; roda: `scroll()`.
 - Botão direito: menu DBusMenu do próprio app renderizado no nosso `PopupWindow` de
-  vidro via `QsMenuOpener` (ícones, separadores, itens desabilitados, `triggered()`),
-  sem escurecer o fundo; fecha com Esc ou clique fora. Submenus ainda não são
-  navegáveis (ficam para a próxima iteração).
+  vidro via `QsMenuOpener` (ícones, separadores, itens desabilitados/checados,
+  `triggered()`), sem escurecer o fundo; fecha com Esc ou clique fora.
+- **Submenus navegáveis**: itens com filhos mostram seta e abrem um nível com cabeçalho
+  de voltar + título; cada nível mantém seu próprio `QsMenuOpener` (suporta vários
+  níveis, ex.: Mais fundo → Nível 3).
 - Sem itens no tray, a faixa e o separador ficam ocultos.
 
 ## Notificações (Fase 3)
@@ -230,9 +232,11 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Toasts** de vidro no canto superior direito (5 s, pausa no hover, fechar dispensa;
   ações inline quando o app envia ações).
 - **Central de notificações** (sino na barra ou `bitcubo-shell notifications toggle`):
-  lista com ícone do app, horário, resumo, corpo, ações e dispensar individual; chip de
-  Não perturbar, limpar tudo e estado vazio; fecha com Esc ou clique fora. Não escurece
-  o fundo (scrim é reservado para modais como o launcher, como no DMS).
+  agrupada por app (cabeçalho com ícone, nome, contagem e botão de limpar grupo;
+  clique no cabeçalho recolhe/expande), notificações com horário, resumo, corpo, ações
+  inline e dispensar individual; chip de Não perturbar, limpar tudo e estado vazio;
+  fecha com Esc ou clique fora. Não escurece o fundo (scrim é reservado para modais
+  como o launcher, como no DMS).
 - **Badges**: sino com contagem no canto da barra (preenchido quando há notificações,
   `bell-off` dourado em DND) e badge vermelho nas abas de apps com notificações
   (casamento por desktop entry/app name/ícone, como no DMS).
@@ -247,6 +251,9 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - Web apps aparecem com subtítulo “App web”, deduplicadas dos desktop entries nativos;
   abrem por `bitcubo-web app <slug>` (fonte bitcubo-web) ou `/usr/libexec/bit-cubo/pwa-open.sh`.
   Overrides de dev: `BITCUBO_WEB_CLI`, `BITCUBO_PWA_LIST_CLI`, `BITCUBO_PWA_OPEN_CLI`.
+- **Ações de contexto**: Abrir app, **Abrir nova janela** (web app via `pwa-open.sh --new`,
+  sem focar a janela existente), Fixar/Remover da barra e as **ações extras declaradas
+  pelo app** (`Actions=` do `.desktop`, ex.: “Nova janela privada”).
 - Abre pelo botão de apps da barra, por `bitcubo-shell launcher toggle` ou pela tecla
   `Mod+Space` (bind do niri apontando para `bitcubo-shell launcher toggle`).
 - **Botão direito no app** abre menu de contexto em vidro: abrir app e fixar/remover da
@@ -365,9 +372,9 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 
 - Launcher cobre apps de `DesktopEntries` + web apps/PWAs; busca de arquivos, ações
   (calculadora, sistema, etc.) e desinstalar web apps ficam para depois.
-- Tray: sem submenus navegáveis e sem configuração de ordem/ocultar itens ainda.
-- Notificações: histórico em memória (não persiste entre reloads/sessões); ações e
-  inline reply básicas (inline reply ainda não); sem agrupamento por app na central.
+- Tray: sem configuração de ordem/ocultar itens ainda.
+- Notificações: histórico em memória (não persiste entre reloads/sessões); inline reply
+  ainda não; grupos não têm “silenciar app”.
 - Control center/Settings: Wi-Fi cobre redes abertas/WPA-PSK (redes enterprise/EAP ainda
   não); Bluetooth pareia/conecta sem UI de confirmação de passkey/agente; a página de
   atualizações só consulta versão/checagem (aplicar e reiniciar/desligar dependem do

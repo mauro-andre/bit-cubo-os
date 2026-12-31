@@ -229,7 +229,8 @@
     "shortcuts.mute": "Mudo / ativar som",
     "shortcuts.brightness": "Brilho da tela",
     "shortcuts.kbdBrightness": "Luz do teclado",
-    "shortcuts.kbdToggle": "Ligar/desligar luz do teclado"
+    "shortcuts.kbdToggle": "Ligar/desligar luz do teclado",
+    "notifications.clearGroup": "Limpar grupo"
   },
   "date": {
     "daysShort": [
