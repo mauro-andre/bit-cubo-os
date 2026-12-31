@@ -339,6 +339,158 @@ PluginComponent {
         return out;
     }
 
+    function notificationNormalizeKey(value) {
+        var raw = String(value || "").trim().toLowerCase();
+        if (raw.length > 8 && raw.slice(-8) === ".desktop")
+            raw = raw.slice(0, -8);
+        return raw;
+    }
+
+    function notificationCompactKey(value) {
+        var raw = root.notificationNormalizeKey(value);
+        if (!raw)
+            return "";
+        try {
+            raw = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        } catch (e) {}
+        return raw.replace(/[^a-z0-9]+/g, "");
+    }
+
+    function addNotificationKey(map, value) {
+        var raw = root.notificationNormalizeKey(value);
+        if (raw.length > 0)
+            map[raw] = true;
+        var compact = root.notificationCompactKey(value);
+        if (compact.length > 0)
+            map[compact] = true;
+    }
+
+    function addDesktopNotificationKeys(map, value) {
+        var rawValue = String(value || "").trim();
+        if (!rawValue)
+            return;
+        root.addNotificationKey(map, rawValue);
+        if (typeof DesktopEntries === "undefined" || !DesktopEntries.heuristicLookup)
+            return;
+        var entry = null;
+        try {
+            entry = DesktopEntries.heuristicLookup(rawValue);
+        } catch (e) {}
+        if (!entry)
+            return;
+        root.addNotificationKey(map, entry.id || "");
+        root.addNotificationKey(map, entry.name || "");
+        root.addNotificationKey(map, entry.startupWMClass || "");
+        root.addNotificationKey(map, entry.icon || "");
+    }
+
+    function addNotificationAppKeys(map, appId) {
+        var raw = String(appId || "").trim();
+        if (!raw)
+            return;
+        root.addNotificationKey(map, raw);
+        var effective = Paths.moddedAppId(raw);
+        root.addNotificationKey(map, effective);
+        root.addDesktopNotificationKeys(map, raw);
+        if (effective !== raw)
+            root.addDesktopNotificationKeys(map, effective);
+        if (root.isWebBrowserAppId(raw) || root.isWebSiteAppId(raw)) {
+            root.addDesktopNotificationKeys(map, "bitcubo-web");
+            root.addDesktopNotificationKeys(map, "chromium-browser");
+            root.addNotificationKey(map, "Chromium");
+            root.addNotificationKey(map, "Bit Cubo Web");
+        }
+    }
+
+    function notificationIconKey(value) {
+        var raw = String(value || "").trim();
+        if (!raw || raw.indexOf("image://") === 0)
+            return "";
+        raw = raw.replace(/^file:\/\//, "");
+        raw = raw.split("/").pop() || "";
+        var dot = raw.lastIndexOf(".");
+        if (dot > 0)
+            raw = raw.slice(0, dot);
+        return raw;
+    }
+
+    function notificationKeysForWrapper(wrapper) {
+        var keys = ({});
+        if (!wrapper)
+            return keys;
+        var desktopEntry = String(wrapper.desktopEntry || "").trim();
+        if (desktopEntry)
+            root.addDesktopNotificationKeys(keys, desktopEntry);
+        root.addNotificationKey(keys, wrapper.appName || "");
+        var iconKey = root.notificationIconKey(wrapper.appIcon || "");
+        if (iconKey)
+            root.addNotificationKey(keys, iconKey);
+        return keys;
+    }
+
+    function notificationKeysForItem(item) {
+        var keys = ({});
+        if (!item)
+            return keys;
+        root.addNotificationAppKeys(keys, item.appId || "");
+        var wins = item.windows || [];
+        for (var i = 0; i < wins.length; i++)
+            root.addNotificationAppKeys(keys, wins[i].app_id || "");
+        return keys;
+    }
+
+    readonly property var notificationSnapshot: {
+        root.desktopRevision;
+        var out = [];
+        if (typeof NotificationService === "undefined" || !NotificationService.notifications)
+            return out;
+        var list = NotificationService.notifications;
+        for (var i = 0; i < list.length; i++) {
+            var wrapper = list[i];
+            if (!wrapper)
+                continue;
+            out.push({
+                "wrapper": wrapper,
+                "keys": root.notificationKeysForWrapper(wrapper)
+            });
+        }
+        return out;
+    }
+
+    function notificationsForItem(item) {
+        var snapshot = root.notificationSnapshot || [];
+        if (snapshot.length === 0)
+            return [];
+        var appKeys = root.notificationKeysForItem(item);
+        var matched = [];
+        for (var i = 0; i < snapshot.length; i++) {
+            var entry = snapshot[i];
+            var keys = entry.keys || {};
+            var hit = false;
+            for (var key in appKeys) {
+                if (keys[key]) {
+                    hit = true;
+                    break;
+                }
+            }
+            if (hit && entry.wrapper)
+                matched.push(entry.wrapper);
+        }
+        return matched;
+    }
+
+    function notificationCountForItem(item) {
+        return root.notificationsForItem(item).length;
+    }
+
+    function dismissNotificationsForItem(item) {
+        if (typeof NotificationService === "undefined" || !NotificationService.dismissNotification)
+            return;
+        var list = root.notificationsForItem(item);
+        for (var i = 0; i < list.length; i++)
+            NotificationService.dismissNotification(list[i]);
+    }
+
     function scheduleTabsSync() {
         if (tabsSyncTimer.running)
             return;
@@ -1238,6 +1390,7 @@ PluginComponent {
         readonly property var activeWindow: !isPin && cellData ? root.activeWindowForItem(cellData) : null
         readonly property bool maximized: activeWindow ? root.windowState(activeWindow).edgeMax : false
         readonly property bool showActions: !isPin && (hovered || focused) && !root.dragging
+        readonly property int notificationCount: isPin ? 0 : root.notificationCountForItem(cellData)
 
         signal activated()
         signal middleClicked()
@@ -1349,16 +1502,18 @@ PluginComponent {
                 color: cell.pinFocused ? Theme.onSelectedContainer : Theme.surfaceText
             }
 
-            Rectangle {
-                visible: cell.pinWindow !== null
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: -5
-                width: 4
-                height: 4
-                radius: 2
-                color: cell.pinFocused ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.45)
-            }
+        }
+
+        Rectangle {
+            visible: cell.isPin && cell.pinWindow !== null
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 1
+            width: 4
+            height: 4
+            radius: 2
+            color: cell.pinFocused ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.45)
+            z: 2
         }
 
         Item {
@@ -1401,9 +1556,9 @@ PluginComponent {
                 Rectangle {
                     visible: !!cell.cellData && (cell.cellData.count || 1) > 1
                     anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.rightMargin: -3
-                    anchors.topMargin: -3
+                    anchors.bottom: parent.bottom
+                    anchors.rightMargin: -2
+                    anchors.bottomMargin: -2
                     width: 13
                     height: 13
                     radius: 6.5
@@ -1416,6 +1571,49 @@ PluginComponent {
                         font.pixelSize: 8
                         font.weight: Font.Bold
                         color: Theme.onPrimary
+                    }
+                }
+
+                Rectangle {
+                    id: notificationBadge
+                    visible: cell.notificationCount > 0
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.rightMargin: -4
+                    anchors.topMargin: -4
+                    width: Math.max(15, notificationBadgeLabel.implicitWidth + 6)
+                    height: 15
+                    radius: height / 2
+                    color: Theme.error
+                    border.width: 1
+                    border.color: Theme.surfaceContainerLowest
+                    z: 3
+                    scale: visible ? 1 : 0.7
+                    opacity: visible ? 1 : 0
+
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastSpatial
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.expressiveCurves.expressiveFastSpatial
+                        }
+                    }
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: Theme.reduceMotion ? 0 : Theme.expressiveDurations.expressiveFastEffects
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.expressiveCurves.expressiveFastEffects
+                        }
+                    }
+
+                    StyledText {
+                        id: notificationBadgeLabel
+                        anchors.centerIn: parent
+                        text: cell.notificationCount > 9 ? "9+" : String(cell.notificationCount)
+                        font.pixelSize: 9
+                        font.weight: Font.Bold
+                        color: Theme.onError
                     }
                 }
             }
@@ -1757,6 +1955,15 @@ PluginComponent {
                             root.pinApp(d.appId);
                     }
                 });
+                var notifCount = root.notificationCountForItem(d);
+                if (notifCount > 0) {
+                    items.push({
+                        "type": "item",
+                        "icon": "notifications_off",
+                        "text": root.tr("Dismiss notifications (%1)", notifCount),
+                        "action": () => root.dismissNotificationsForItem(d)
+                    });
+                }
                 items.push({
                     "type": "item",
                     "icon": "close",

@@ -229,7 +229,11 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
     (sem popup de hover; botão direito mantém o menu completo). A largura da pill é
     calculada explicitamente pelo modelo (dots/pins/abas/`+`), sem depender da largura
     implícita de `Row`s aninhados, e há refresh curto + pulso de largura na inicialização
-    para o primeiro frame do boot não ficar sem os pins. O `seed.sh` migra o
+    para o primeiro frame do boot não ficar sem os pins. A bolinha de app aberto nos pins
+    fica dentro da célula (abaixo do ícone) para não ser cortada pelo clip do viewport.
+    Abas de apps com notificações ativas no `NotificationService` mostram um badge vermelho
+    com contagem no canto do ícone (casando `desktopEntry`/`appName`/ícone com o app ou
+    desktop entry); o menu de contexto da aba ganha “Limpar notificações (N)”. O `seed.sh` migra o
     `00-bitcubo.json` uma vez com backup `.pre-bitcubotabs.bak`, preservando widgets extras;
     `bitcuboTasks` fica instalado como rollback.
 18. **DMS What's New:** modal de release aparece no primeiro login se não houver
