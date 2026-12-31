@@ -165,9 +165,20 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
    do v1 e deixa o v0 migrar de novo com o `pam_oo7` já no próximo login. O segredo do
    PAM chega ao daemon via `oo7-daemon-login`, por isso `seed.service` roda antes do
    `oo7-daemon.service`.
-9. **Keyring em VM com autologin:** sem senha no PAM o Chromium abre `gcr-prompter`
-   ("Choose password for new keyring"). Em login normal pelo greeter o `pam_oo7` (ou o
-   `pam_gnome_keyring`) destrava o keyring; no teste PWA em VM autologin matamos o prompter.
+9. **Keyring em VM com autologin:** o `[initial_session]` do greetd (autologin da VM)
+   não fornece senha ao PAM, então o `login.keyring` fica trancado e apps que usam Secret
+   Service (Bucket Drive, Chromium/PWA) abrem o `gcr-prompter` pedindo "Unlock Login
+   Keyring" — a senha do keyring é a senha de login do usuário. Em login normal pelo
+   greeter o `pam_oo7` (imagem nova) ou `pam_gnome_keyring` destrava o keyring; a imagem
+   da VM pode ser antiga e não ter `pam_oo7`/`oo7-daemon` ativos (conferir
+   `rpm -q pam_oo7`). Para destravar a VM de dev sem saber a senha antiga:
+   faça backup de `~/.local/share/keyrings/`, pare `gcr-prompter`/`gnome-keyring-daemon`,
+   remova `login.keyring` e `user.keystore` e rode
+   `printf '\n' | gnome-keyring-daemon --unlock --components=secrets` — isso cria um
+   keyring de login com senha vazia que o `bitcubo-shell-session` destrava
+   automaticamente quando detecta `[initial_session]` no `/etc/greetd/config.toml`
+   (em login normal com senha o PAM continua sendo o caminho). O backup preserva os
+   itens antigos (que só abrem com a senha original).
 10. **Sync do greeter:** o `greeter-seed.sh` liga `/var/cache/dms-greeter`
     (settings/session/colors) aos arquivos ao vivo do DMS do usuário principal e cria
     slots `users/<nome>/` por usuário, com ACL do usuário `greeter`. Assim tema claro/escuro
