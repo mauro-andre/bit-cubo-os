@@ -262,6 +262,7 @@ ShellRoot {
 
     Settings {
         id: settings
+        niri: niri
     }
 
     NotificationToasts {}

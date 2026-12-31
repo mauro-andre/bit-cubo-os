@@ -14,6 +14,7 @@ PanelWindow {
     property bool opened: false
     property bool contentShown: false
     property string currentPage: "appearance"
+    property var niri: null
 
     WlrLayershell.namespace: "bitcubo-shell-settings"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -32,14 +33,54 @@ PanelWindow {
         radius: Theme.radiusXl
     }
 
-    readonly property var pages: [
-        { "id": "appearance", "icon": "sun", "label": I18n.tr("settings.appearance") },
-        { "id": "bar", "icon": "column", "label": I18n.tr("settings.bar") },
-        { "id": "notifications", "icon": "bell", "label": I18n.tr("settings.notifications") },
-        { "id": "updates", "icon": "sync", "label": I18n.tr("settings.updates") },
-        { "id": "shortcuts", "icon": "keyboard", "label": I18n.tr("settings.shortcuts") },
-        { "id": "about", "icon": "info", "label": I18n.tr("settings.about") }
+    readonly property string shellCli: Quickshell.env("BITCUBO_SHELL_CLI") || "bitcubo-shell"
+
+    readonly property var pageGroups: [
+        {
+            "id": "personalization",
+            "label": I18n.tr("settings.groupPersonalization"),
+            "pages": [
+                { "id": "appearance", "icon": "sun", "label": I18n.tr("settings.appearance") },
+                { "id": "display", "icon": "display", "label": I18n.tr("settings.display") },
+                { "id": "bar", "icon": "column", "label": I18n.tr("settings.bar") }
+            ]
+        },
+        {
+            "id": "behavior",
+            "label": I18n.tr("settings.groupBehavior"),
+            "pages": [
+                { "id": "notifications", "icon": "bell", "label": I18n.tr("settings.notifications") },
+                { "id": "shortcuts", "icon": "keyboard", "label": I18n.tr("settings.shortcuts") }
+            ]
+        },
+        {
+            "id": "system",
+            "label": I18n.tr("settings.groupSystem"),
+            "pages": [
+                { "id": "updates", "icon": "sync", "label": I18n.tr("settings.updates") },
+                { "id": "about", "icon": "info", "label": I18n.tr("settings.about") }
+            ]
+        }
     ]
+
+    readonly property var pages: {
+        var out = [];
+        for (var g = 0; g < settings.pageGroups.length; g++) {
+            var list = settings.pageGroups[g].pages || [];
+            for (var i = 0; i < list.length; i++)
+                out.push(list[i]);
+        }
+        return out;
+    }
+
+    component SectionTitle: Text {
+        color: Theme.textSecondary
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.captionSize
+        font.weight: Theme.captionStrongWeight
+        font.letterSpacing: 0.6
+        font.capitalization: Font.AllUppercase
+    }
 
     readonly property var shortcuts: [
         { "label": I18n.tr("shortcuts.launcher"), "keys": "Mod+Space" },
@@ -85,6 +126,228 @@ PanelWindow {
     function removePin(appId) {
         var pins = (Config.pinIds || []).filter(function(p) { return p !== appId; });
         Config.setPins(pins);
+    }
+
+    // ── Display (niri outputs) ──────────────────────────────────────────
+    readonly property var displayOutputs: settings.niri ? (settings.niri.outputs || ({})) : ({})
+    readonly property var displayOutputList: {
+        var map = settings.displayOutputs || ({});
+        var names = Object.keys(map);
+        names.sort();
+        var list = [];
+        for (var i = 0; i < names.length; i++) {
+            var name = names[i];
+            var o = map[name];
+            if (!o)
+                continue;
+            var modes = settings.modesOf(o);
+            var cm = settings.currentDisplayMode(o);
+            var logical = o.logical || ({});
+            var scale = Number(logical.scale || 1);
+            list.push({
+                "name": name,
+                "make": String(o.make || ""),
+                "model": String(o.model || ""),
+                "modes": modes,
+                "currentMode": cm,
+                "resKey": cm ? (String(cm.width) + "x" + String(cm.height)) : "",
+                "resLabel": cm ? (String(cm.width) + " × " + String(cm.height)) : "—",
+                "modeValue": cm ? (String(cm.width) + "x" + String(cm.height) + "@" + (Number(cm.refresh_rate) / 1000).toFixed(3)) : "",
+                "refreshRate": cm ? Number(cm.refresh_rate) : 0,
+                "scale": scale,
+                "scalePct": Math.round(scale * 100),
+                "transform": settings.normalizeTransform(logical.transform),
+                "width": Number(logical.width || 0),
+                "height": Number(logical.height || 0),
+                "vrrSupported": o.vrr_supported === true,
+                "vrrEnabled": o.vrr_enabled === true
+            });
+        }
+        return list;
+    }
+    property string pendingScaleOutput: ""
+    property string pendingScaleValue: ""
+    property int pendingScalePct: 100
+    property bool pendingScaleApplying: false
+
+    function modesOf(out) {
+        if (!out)
+            return [];
+        var m = out.modes;
+        return (m && typeof m.length === "number") ? m : [];
+    }
+
+    function currentDisplayMode(out) {
+        if (!out)
+            return null;
+        var modes = settings.modesOf(out);
+        var cm = out.current_mode;
+        if (cm && typeof cm === "object" && cm.width)
+            return cm;
+        var idx = Number(cm);
+        if (isFinite(idx) && idx >= 0 && idx < modes.length)
+            return modes[idx];
+        return modes.length > 0 ? modes[0] : null;
+    }
+
+    function normalizeTransform(raw) {
+        var k = String(raw || "normal").toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (k === "rotate90" || k === "90" || k === "90deg")
+            return "90";
+        if (k === "rotate180" || k === "180" || k === "180deg")
+            return "180";
+        if (k === "rotate270" || k === "270" || k === "270deg")
+            return "270";
+        if (k === "flipped" || k === "flipped0")
+            return "flipped";
+        if (k === "flipped90" || k === "rotate90flipped")
+            return "flipped-90";
+        if (k === "flipped180" || k === "rotate180flipped")
+            return "flipped-180";
+        if (k === "flipped270" || k === "rotate270flipped")
+            return "flipped-270";
+        return "normal";
+    }
+
+    function outputSubtitle(out) {
+        if (!out)
+            return "";
+        var s = (String(out.make || "").trim() + " " + String(out.model || "").trim()).trim();
+        return s.length > 0 ? s : I18n.tr("settings.displayMonitor");
+    }
+
+    function resolutionOptions(out) {
+        var modes = settings.modesOf(out);
+        var seen = ({});
+        var list = [];
+        for (var i = 0; i < modes.length; i++) {
+            var m = modes[i];
+            var key = String(m.width) + "x" + String(m.height);
+            if (seen[key])
+                continue;
+            seen[key] = true;
+            list.push({
+                "label": String(m.width) + " × " + String(m.height),
+                "value": key,
+                "pixels": Number(m.width) * Number(m.height),
+                "width": Number(m.width),
+                "height": Number(m.height)
+            });
+        }
+        list.sort(function(a, b) {
+            if (b.pixels !== a.pixels)
+                return b.pixels - a.pixels;
+            if (b.width !== a.width)
+                return b.width - a.width;
+            return b.height - a.height;
+        });
+        return list;
+    }
+
+    function formatRefresh(mHz) {
+        var hz = Number(mHz) / 1000;
+        if (!isFinite(hz))
+            return "—";
+        if (Math.abs(hz - Math.round(hz)) < 0.005)
+            return String(Math.round(hz)) + " Hz";
+        return hz.toFixed(2) + " Hz";
+    }
+
+    function refreshOptions(out) {
+        if (!out || !out.resKey)
+            return [];
+        var parts = String(out.resKey).split("x");
+        var w = Number(parts[0]);
+        var h = Number(parts[1]);
+        var modes = settings.modesOf(out);
+        var seen = ({});
+        var list = [];
+        for (var i = 0; i < modes.length; i++) {
+            var m = modes[i];
+            if (Number(m.width) !== w || Number(m.height) !== h)
+                continue;
+            var rr = Number(m.refresh_rate);
+            if (seen[rr])
+                continue;
+            seen[rr] = true;
+            list.push({
+                "label": settings.formatRefresh(rr),
+                "value": String(w) + "x" + String(h) + "@" + (rr / 1000).toFixed(3),
+                "refresh": rr
+            });
+        }
+        list.sort(function(a, b) { return b.refresh - a.refresh; });
+        return list;
+    }
+
+    function runDisplaySet(output, key, value) {
+        Quickshell.execDetached([
+            settings.shellCli, "display", "set", String(output), String(key), String(value)
+        ]);
+    }
+
+    function selectResolution(out, resKey) {
+        if (!out)
+            return;
+        var opts = settings.refreshOptions({ "resKey": String(resKey), "modes": out.modes });
+        if (opts.length === 0)
+            return;
+        var pick = opts[0];
+        for (var i = 0; i < opts.length; i++) {
+            if (Number(opts[i].refresh) === Number(out.refreshRate)) {
+                pick = opts[i];
+                break;
+            }
+        }
+        settings.runDisplaySet(out.name, "mode", pick.value);
+    }
+
+    function requestDisplayScale(output, pct) {
+        settings.pendingScaleOutput = String(output);
+        settings.pendingScalePct = Math.round(Number(pct));
+        settings.pendingScaleValue = String(settings.pendingScalePct / 100);
+        settings.pendingScaleApplying = false;
+        displayScaleTimer.restart();
+    }
+
+    function onDisplayOutputsChanged() {
+        if (!settings.pendingScaleApplying)
+            return;
+        settings.pendingScaleApplying = false;
+        settings.pendingScaleOutput = "";
+        settings.pendingScaleValue = "";
+        displayScaleSafety.stop();
+    }
+
+    Connections {
+        target: settings.niri
+        function onOutputsChanged() {
+            settings.onDisplayOutputsChanged();
+        }
+    }
+
+    Timer {
+        id: displayScaleTimer
+        interval: 260
+        repeat: false
+        onTriggered: {
+            if (settings.pendingScaleOutput.length === 0)
+                return;
+            settings.runDisplaySet(settings.pendingScaleOutput, "scale", settings.pendingScaleValue);
+            settings.pendingScaleApplying = true;
+            displayScaleSafety.restart();
+        }
+    }
+
+    Timer {
+        id: displayScaleSafety
+        interval: 1800
+        repeat: false
+        onTriggered: {
+            settings.pendingScaleApplying = false;
+            settings.pendingScaleOutput = "";
+            settings.pendingScaleValue = "";
+        }
     }
 
     // Atualizações (bootc/uupd via pkexec; status/check usam regra polkit)
@@ -302,64 +565,88 @@ PanelWindow {
                 anchors.topMargin: 14
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: 4
+                spacing: 14
 
                 Repeater {
-                    model: settings.pages
+                    model: settings.pageGroups
 
-                    delegate: Rectangle {
+                    delegate: Column {
+                        id: navGroup
+                        property var group: modelData
                         width: parent.width
-                        height: 38
-                        radius: Theme.radiusMd
-                        color: settings.currentPage === modelData.id
-                            ? Theme.accentContainer
-                            : (navMouse.containsMouse ? Theme.hoverBg : "transparent")
-                        border.width: settings.currentPage === modelData.id ? 1 : 0
-                        border.color: Theme.tabActiveBorder
+                        spacing: 4
 
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: Theme.effectiveDurFast
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Theme.curveStandard
-                            }
-                        }
-
-                        Row {
-                            anchors.verticalCenter: parent.verticalCenter
+                        Text {
                             anchors.left: parent.left
-                            anchors.leftMargin: 10
-                            spacing: 10
-
-                            BitIcon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: modelData.icon
-                                size: 18
-                                color: settings.currentPage === modelData.id
-                                    ? Theme.accentContainerText
-                                    : Theme.textSecondary
-                            }
-
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.label
-                                color: settings.currentPage === modelData.id
-                                    ? Theme.accentContainerText
-                                    : Theme.textPrimary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.compactStrongSize
-                                font.weight: settings.currentPage === modelData.id
-                                    ? Theme.compactStrongWeight
-                                    : Theme.compactWeight
-                            }
+                            anchors.leftMargin: 8
+                            anchors.bottomMargin: 2
+                            text: navGroup.group.label
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.captionStrongWeight
+                            font.letterSpacing: 0.6
+                            font.capitalization: Font.AllUppercase
                         }
 
-                        MouseArea {
-                            id: navMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: settings.currentPage = modelData.id
+                        Repeater {
+                            model: navGroup.group.pages
+
+                            delegate: Rectangle {
+                                width: navGroup.width
+                                height: 36
+                                radius: Theme.radiusMd
+                                color: settings.currentPage === modelData.id
+                                    ? Theme.accentContainer
+                                    : (navMouse.containsMouse ? Theme.hoverBg : "transparent")
+                                border.width: settings.currentPage === modelData.id ? 1 : 0
+                                border.color: Theme.tabActiveBorder
+
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: Theme.effectiveDurFast
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: Theme.curveStandard
+                                    }
+                                }
+
+                                Row {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 10
+                                    spacing: 10
+
+                                    BitIcon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        name: modelData.icon
+                                        size: 18
+                                        color: settings.currentPage === modelData.id
+                                            ? Theme.accentContainerText
+                                            : Theme.textSecondary
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.label
+                                        color: settings.currentPage === modelData.id
+                                            ? Theme.accentContainerText
+                                            : Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.compactStrongSize
+                                        font.weight: settings.currentPage === modelData.id
+                                            ? Theme.compactStrongWeight
+                                            : Theme.compactWeight
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: navMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: settings.currentPage = modelData.id
+                                }
+                            }
                         }
                     }
                 }
@@ -439,7 +726,11 @@ PanelWindow {
                     Column {
                         visible: settings.currentPage === "appearance"
                         width: parent.width
-                        spacing: 18
+                        spacing: 14
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionThemeLanguage")
+                        }
 
                         RowLayout {
                             width: parent.width
@@ -542,6 +833,17 @@ PanelWindow {
                             }
                         }
 
+                        Rectangle {
+                            width: parent.width
+                            height: 1
+                            color: Theme.separator
+                            opacity: 0.7
+                        }
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionMotionGlass")
+                        }
+
                         RowLayout {
                             width: parent.width
                             spacing: 12
@@ -630,11 +932,318 @@ PanelWindow {
                         }
                     }
 
+                    // ── Display ────────────────────────────────────────
+                    Column {
+                        id: displayPage
+                        visible: settings.currentPage === "display"
+                        width: parent.width
+                        spacing: 12
+
+                        Text {
+                            text: I18n.tr("settings.displayDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactSize
+                            font.weight: Theme.compactWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        Text {
+                            visible: settings.displayOutputList.length === 0
+                            text: I18n.tr("settings.displayEmpty")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.bodySize
+                            font.weight: Theme.bodyWeight
+                        }
+
+                        Repeater {
+                            model: settings.displayOutputList
+
+                            delegate: Rectangle {
+                                id: displayCard
+                                property var outData: modelData
+                                readonly property var resOptions: settings.resolutionOptions(outData)
+                                readonly property var refreshOpts: settings.refreshOptions(outData)
+                                readonly property bool isFocused: settings.niri
+                                    && String(settings.niri.focusedOutput || "") === String(outData.name)
+
+                                width: parent.width
+                                height: displayCardCol.implicitHeight + 28
+                                radius: Theme.radiusLg
+                                color: Theme.withAlpha(Theme.bgHigh, 0.35)
+                                border.width: 1
+                                border.color: Theme.withAlpha(Theme.outline, 0.55)
+
+                                Column {
+                                    id: displayCardCol
+                                    x: 14
+                                    y: 14
+                                    width: parent.width - 28
+                                    spacing: 12
+
+                                    RowLayout {
+                                        width: parent.width
+                                        spacing: 10
+
+                                        Rectangle {
+                                            Layout.preferredWidth: 34
+                                            Layout.preferredHeight: 34
+                                            radius: Theme.radiusMd
+                                            color: Theme.withAlpha(Theme.accent, 0.14)
+
+                                            BitIcon {
+                                                anchors.centerIn: parent
+                                                name: "display"
+                                                size: 18
+                                                color: Theme.accent
+                                            }
+                                        }
+
+                                        Column {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+
+                                            Text {
+                                                text: displayCard.outData.name
+                                                color: Theme.textPrimary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.bodyStrongSize
+                                                font.weight: Theme.bodyStrongWeight
+                                                elide: Text.ElideRight
+                                                maximumLineCount: 1
+                                            }
+
+                                            Text {
+                                                text: settings.outputSubtitle(displayCard.outData)
+                                                color: Theme.textSecondary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.captionSize
+                                                font.weight: Theme.captionWeight
+                                                elide: Text.ElideRight
+                                                maximumLineCount: 1
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            visible: displayCard.isFocused
+                                            implicitWidth: activeLabel.implicitWidth + 16
+                                            implicitHeight: 22
+                                            radius: 11
+                                            color: Theme.accentContainer
+                                            border.width: 1
+                                            border.color: Theme.tabActiveBorder
+
+                                            Text {
+                                                id: activeLabel
+                                                anchors.centerIn: parent
+                                                text: I18n.tr("settings.displayActive")
+                                                color: Theme.accentContainerText
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.captionSize
+                                                font.weight: Theme.captionStrongWeight
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: parent.width
+                                        height: 1
+                                        color: Theme.separator
+                                        opacity: 0.7
+                                    }
+
+                                    Column {
+                                        width: parent.width
+                                        spacing: 6
+
+                                        SectionTitle {
+                                            text: I18n.tr("settings.displayResolution")
+                                        }
+
+                                        BitSelect {
+                                            width: parent.width
+                                            options: displayCard.resOptions
+                                            selectedValue: displayCard.outData.resKey
+                                            valueLabel: displayCard.outData.resLabel
+                                            onSelected: function(value) {
+                                                settings.selectResolution(displayCard.outData, String(value));
+                                            }
+                                        }
+                                    }
+
+                                    Column {
+                                        visible: displayCard.refreshOpts.length > 1
+                                        width: parent.width
+                                        spacing: 6
+
+                                        SectionTitle {
+                                            text: I18n.tr("settings.displayRefresh")
+                                        }
+
+                                        Flow {
+                                            width: parent.width
+                                            spacing: 6
+
+                                            Repeater {
+                                                model: displayCard.refreshOpts
+
+                                                delegate: BitChip {
+                                                    label: modelData.label
+                                                    selected: String(modelData.value) === String(displayCard.outData.modeValue)
+                                                    chipHeight: 28
+                                                    onClicked: settings.runDisplaySet(
+                                                        displayCard.outData.name, "mode", modelData.value)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: parent.width
+                                        height: 1
+                                        color: Theme.separator
+                                        opacity: 0.7
+                                    }
+
+                                    Column {
+                                        width: parent.width
+                                        spacing: 6
+
+                                        RowLayout {
+                                            width: parent.width
+                                            spacing: 8
+
+                                            SectionTitle {
+                                                Layout.fillWidth: true
+                                                text: I18n.tr("settings.displayScale")
+                                            }
+
+                                            Text {
+                                                text: String(settings.pendingScaleOutput === displayCard.outData.name
+                                                    ? settings.pendingScalePct
+                                                    : displayCard.outData.scalePct) + "%"
+                                                color: Theme.accent
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.compactStrongSize
+                                                font.weight: Theme.compactStrongWeight
+                                            }
+                                        }
+
+                                        BitSlider {
+                                            width: parent.width
+                                            from: 75
+                                            to: 300
+                                            stepSize: 5
+                                            value: settings.pendingScaleOutput === displayCard.outData.name
+                                                ? settings.pendingScalePct
+                                                : displayCard.outData.scalePct
+                                            onMoved: function(v) {
+                                                settings.requestDisplayScale(displayCard.outData.name, v);
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: parent.width
+                                        height: 1
+                                        color: Theme.separator
+                                        opacity: 0.7
+                                    }
+
+                                    Column {
+                                        width: parent.width
+                                        spacing: 6
+
+                                        SectionTitle {
+                                            text: I18n.tr("settings.displayOrientation")
+                                        }
+
+                                        Flow {
+                                            width: parent.width
+                                            spacing: 6
+
+                                            Repeater {
+                                                model: [
+                                                    { "label": "0°", "value": "normal" },
+                                                    { "label": "90°", "value": "90" },
+                                                    { "label": "180°", "value": "180" },
+                                                    { "label": "270°", "value": "270" }
+                                                ]
+
+                                                delegate: BitChip {
+                                                    label: modelData.label
+                                                    selected: displayCard.outData.transform === modelData.value
+                                                    chipHeight: 28
+                                                    onClicked: settings.runDisplaySet(
+                                                        displayCard.outData.name, "transform", modelData.value)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        visible: displayCard.outData.vrrSupported
+                                        width: parent.width
+                                        spacing: 12
+
+                                        Column {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+
+                                            Text {
+                                                text: I18n.tr("settings.displayVrr")
+                                                color: Theme.textPrimary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.bodyStrongSize
+                                                font.weight: Theme.bodyStrongWeight
+                                            }
+
+                                            Text {
+                                                text: I18n.tr("settings.displayVrrDesc")
+                                                color: Theme.textSecondary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.captionSize
+                                                font.weight: Theme.captionWeight
+                                                wrapMode: Text.WordWrap
+                                                width: parent.width
+                                            }
+                                        }
+
+                                        BitSwitch {
+                                            checked: displayCard.outData.vrrEnabled
+                                            onToggled: function(value) {
+                                                settings.runDisplaySet(
+                                                    displayCard.outData.name, "vrr", value ? "on" : "off");
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: settings.displayOutputList.length > 0
+                            text: I18n.tr("settings.displayHint")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.captionWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+                    }
+
                     // ── Barra e abas ───────────────────────────────────
                     Column {
                         visible: settings.currentPage === "bar"
                         width: parent.width
-                        spacing: 16
+                        spacing: 14
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionBarLayout")
+                        }
 
                         Column {
                             width: parent.width
@@ -686,6 +1295,17 @@ PanelWindow {
                                     Config.setWideColumnPercent(Math.round(v));
                                 }
                             }
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: 1
+                            color: Theme.separator
+                            opacity: 0.7
+                        }
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionPinnedApps")
                         }
 
                         Column {
@@ -796,7 +1416,11 @@ PanelWindow {
                     Column {
                         visible: settings.currentPage === "notifications"
                         width: parent.width
-                        spacing: 16
+                        spacing: 14
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionNotificationPrefs")
+                        }
 
                         RowLayout {
                             width: parent.width
@@ -833,6 +1457,17 @@ PanelWindow {
                             }
                         }
 
+                        Rectangle {
+                            width: parent.width
+                            height: 1
+                            color: Theme.separator
+                            opacity: 0.7
+                        }
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionNotificationHistory")
+                        }
+
                         RowLayout {
                             width: parent.width
                             spacing: 12
@@ -862,6 +1497,10 @@ PanelWindow {
                         visible: settings.currentPage === "updates"
                         width: parent.width
                         spacing: 12
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionSystemImage")
+                        }
 
                         Text {
                             text: I18n.tr("settings.updatesDesc")
@@ -1065,7 +1704,11 @@ PanelWindow {
                     Column {
                         visible: settings.currentPage === "about"
                         width: parent.width
-                        spacing: 10
+                        spacing: 12
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionAbout")
+                        }
 
                         Text {
                             text: I18n.tr("settings.aboutTagline")

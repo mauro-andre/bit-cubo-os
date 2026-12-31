@@ -49,9 +49,10 @@ dia a dia com **rollback simples** para o DMS enquanto a migração não estiver
 - **Control center**: painel compacto com Wi-Fi/rede, Bluetooth, áudio/PipeWire,
   brilho, bateria/UPower, perfil de energia, tema dark/light, DND e atualizações.
 - **Painel de configurações** (duas colunas, cartões/linhas):
-  - Aparência (tema, wallpaper, vidro, motion/reduce motion), Barra/abas (pins,
-    percentual da coluna), Launcher, Notificações, Atalhos, Web apps/PWA,
-    Atualizações, Terminal e configurações dos nossos módulos;
+  - Aparência (tema, wallpaper, vidro, motion/reduce motion), Tela e monitores
+    (resolução, escala, orientação, VRR), Barra/abas (pins, percentual da coluna),
+    Launcher, Notificações, Atalhos, Web apps/PWA, Atualizações, Terminal e
+    configurações dos nossos módulos;
   - Rede/Wi-Fi, Bluetooth, Áudio, Tela/brilho, Energia/bateria, Data/hora/idioma
     (com detalhes sob demanda; subpágina na mesma janela).
 - **Atalhos de teclado**:
@@ -114,7 +115,7 @@ dia a dia com **rollback simples** para o DMS enquanto a migração não estiver
 | 1 | **Barra v0.2 + `bitcubo-ui` real**: tokens gerados, componentes base, blur real, tipografia/motion, event-stream niri, ciclo 3 modos, drag/menu | concluído (`8ade3b7`, motion em `da3eb50`) |
 | 2 | Núcleo do shell: settings/config/i18n/CLI, sessão de preview, integração de tema | concluído (`08664d4`, `19aa28d`; sessão preview testada na VM) |
 | 3 | Launcher + tray/notificações + badges | em andamento (launcher com apps + web apps/PWA + IPC + notificações/toasts/central/DND/badges + tray SNI com menu; falta submenus do tray, agrupamento e ações extras do launcher) |
-| 4 | Control center + painel de configurações + atalhos de teclado | em andamento (control center com Wi-Fi+senha, Bluetooth/pareamento e perfis de energia + Settings Aparência/Barra/Notificações/Atualizações/Atalhos/Sobre com tema do sistema nos apps e intensidade de blur 16–160 px; falta aplicar updates, atalhos editáveis e enterprise/EAP) |
+| 4 | Control center + painel de configurações + atalhos de teclado | em andamento (control center com Wi-Fi+senha, Bluetooth/pareamento e perfis de energia + Settings agrupado com Aparência/Display (resolução, escala, orientação, VRR)/Barra/Notificações/Atualizações/Atalhos/Sobre, tema do sistema nos apps e blur 16–160 px; falta energia/sessão, aplicar updates, demais páginas, atalhos editáveis e enterprise/EAP) |
 | 5 | Polimento: motion, multi-monitor/escala, acessibilidade, testes, dogfooding na VM e na máquina real | planejado |
 | 6 | Troca do padrão para o Bit Cubo Shell com rollback documentado para DMS | planejado |
 

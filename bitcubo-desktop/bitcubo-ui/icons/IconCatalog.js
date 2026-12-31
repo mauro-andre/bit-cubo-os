@@ -47,6 +47,7 @@ var icons = {
     "speaker-0": { "regular": "speaker-0.svg", "filled": "speaker-0.svg" },
     "speaker-1": { "regular": "speaker-1.svg", "filled": "speaker-1.svg" },
     "cable": { "regular": "cable.svg", "filled": "cable.svg" },
+    "display": { "regular": "display.svg", "filled": "display.svg" },
 };
 
 function resolve(name, variant, baseDir) {

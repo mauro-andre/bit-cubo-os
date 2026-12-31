@@ -24,7 +24,7 @@ bitcubo-desktop/
 │   ├── NotificationCenter.qml    # central de notificações (overlay à direita)
 │   ├── NotificationToasts.qml    # toasts de notificação (canto superior direito)
 │   ├── ControlCenter.qml         # control center (toggles, áudio, rede, brilho, bateria)
-│   ├── Settings.qml              # painel de configurações (aparência/barra/notificações/atualizações/atalhos/sobre)
+│   ├── Settings.qml              # painel de configurações (aparência/display/barra/notificações/atalhos/atualizações/sobre)
 │   ├── Background.qml            # wallpaper da marca na camada background
 │   └── qmldir
 └── bitcubo-ui/                   # design system (módulo BitCubo.UI)
@@ -41,7 +41,8 @@ bitcubo-desktop/
     ├── BitChip.qml                 # chip selecionável (pílula)
     ├── BitSwitch.qml               # interruptor on/off
     ├── BitMenuItem.qml             # item de menu/context menu
-    ├── BitSlider.qml               # slider (volume, brilho, largura da coluna)
+    ├── BitSlider.qml               # slider (volume, brilho, largura da coluna, escala)
+    ├── BitSelect.qml               # seletor suspenso inline (resolução, etc.)
     └── icons/                      # SVGs + icons.json + IconCatalog.js (gerado) + licença MIT
 ```
 
@@ -76,6 +77,8 @@ bitcubo-shell theme toggle           # dark|light|toggle|get
 bitcubo-shell language pt_BR         # auto|en_US|pt_BR|get
 bitcubo-shell set bar.wideColumnPercent 70
 bitcubo-shell set appearance.blurStrength 80   # 16..160 px (padrão 56)
+bitcubo-shell display set Virtual-1 scale 1.75 # mode|scale|transform|vrr|off (auto disponível)
+bitcubo-shell display set HDMI-A-1 mode 3840x2160@60.000
 bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
 bitcubo-shell launcher toggle       # abre/fecha o launcher via IPC local
 bitcubo-shell notifications toggle  # abre/fecha a central de notificações via IPC
@@ -146,16 +149,29 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 
 - Overlay central em vidro (sem scrim), aberto pela engrenagem do control center,
   `bitcubo-shell settings toggle` ou IPC `settings toggle`.
-- Páginas: **Aparência** (tema, idioma, reduzir movimento e intensidade do desfoque
-  16–160 px com `BitSlider`), **Barra e abas**
-  (largura da coluna estendida 55–90% com `BitSlider` + lista de pins com remover),
-  **Notificações** (DND e limpar histórico), **Atualizações** (versão instalada e
-  imagem preparada via `pkexec bootc status --json`, verificação com
-  `pkexec bootc upgrade --check`), **Atalhos** (lista dos atalhos do shell) e
-  **Sobre** (versão, runtime, compositor, caminho do settings).
-- Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell.
+- Sidebar agrupada por contexto: **Personalização** (Aparência, Tela e monitores,
+  Barra e abas), **Comportamento** (Notificações, Atalhos) e **Sistema**
+  (Atualizações, Sobre), com títulos de seção dentro das páginas.
+- **Aparência**: grupos “Tema e idioma” (tema, idioma) e “Movimento e vidro”
+  (reduzir movimento, intensidade do desfoque 16–160 px com `BitSlider`).
+- **Tela e monitores** (niri outputs ao vivo via event-stream): um cartão por monitor
+  com resolução (seletor suspenso `BitSelect` com todas as resoluções do monitor),
+  taxa de atualização (chips quando há mais de uma), escala 75–300% em passos de 5%
+  (`BitSlider`, com preview local sem saltar até o niri aplicar), orientação
+  0°/90°/180°/270° e VRR quando o monitor suporta. Aplica ao vivo e persiste no bloco
+  `output` correspondente da configuração do niri (edita o primeiro bloco que casa com
+  a saída ou cria `bitcubo-display.kdl` incluído no config; recarrega o niri).
+- **Barra e abas**: layout (largura da coluna estendida 55–90%) e apps fixados.
+- **Notificações**: preferências (DND) e histórico (contagem + limpar).
+- **Atualizações** (imagem do sistema): versão instalada e imagem preparada via
+  `pkexec bootc status --json`, verificação com `pkexec bootc upgrade --check`.
+- **Atalhos** (lista dos atalhos do shell) e **Sobre** (versão, runtime, compositor,
+  caminho do settings).
+- Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell (display
+  persiste no niri).
 - Ainda não cobre: aplicar atualizações/ações de energia (dependem do agente polkit),
-  web apps/terminal e editor de binds do niri.
+  posicionamento/arranjo dos monitores, HDR/custom modelines, web apps/terminal e
+  editor de binds do niri.
 
 ## Tray SNI (Fase 3)
 

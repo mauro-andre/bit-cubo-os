@@ -224,6 +224,11 @@
       "asset": "Plug Connected",
       "slug": "plug_connected",
       "regular": "cable.svg"
+    },
+    "display": {
+      "asset": "Desktop",
+      "slug": "desktop",
+      "regular": "display.svg"
     }
   }
 }

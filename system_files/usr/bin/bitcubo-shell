@@ -70,10 +70,12 @@ MESSAGES = {
         "bad_value": "Invalid value for {key}: {value}",
         "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|sync-theme|sync-blur> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
         "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
         "ipc_sent": "IPC: {message}",
+        "display_usage": "Usage: bitcubo-shell display set <output> <mode|scale|transform|vrr|off> <value>",
+        "display_bad": "Invalid display value for {key}: {value}",
     },
     "pt_BR": {
         "seeded": "Configuração padrão criada em {path}",
@@ -88,10 +90,12 @@ MESSAGES = {
         "bad_value": "Valor inválido para {key}: {value}",
         "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|sync-theme|sync-blur> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
         "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
         "ipc_sent": "IPC: {message}",
+        "display_usage": "Uso: bitcubo-shell display set <saída> <mode|scale|transform|vrr|off> <valor>",
+        "display_bad": "Valor de display inválido para {key}: {value}",
     },
 }
 
@@ -782,6 +786,314 @@ def sync_blur(data: dict, quiet: bool = True) -> None:
     _run_quiet(["niri", "msg", "action", "load-config-file"], env=_niri_env())
 
 
+NIRI_TRANSFORMS = (
+    "normal", "90", "180", "270",
+    "flipped", "flipped-90", "flipped-180", "flipped-270",
+)
+
+DISPLAY_FIELD_PATTERNS = {
+    "mode": re.compile(r"^\s*mode(\s|$)"),
+    "scale": re.compile(r"^\s*scale\s+"),
+    "transform": re.compile(r"^\s*transform\s+"),
+    "vrr": re.compile(r"^\s*variable-refresh-rate(\s|$)"),
+    "off": re.compile(r"^\s*off\s*$"),
+}
+
+
+def _niri_outputs_json():
+    r = _run_quiet(["niri", "msg", "--json", "outputs"], env=_niri_env())
+    if not r or r.returncode != 0:
+        return {}
+    try:
+        doc = json.loads(r.stdout)
+        return doc if isinstance(doc, dict) else {}
+    except Exception:
+        return {}
+
+
+def _niri_config_dir() -> Path:
+    return _user_config_dir() / "niri"
+
+
+def _niri_include_re(line: str):
+    return re.match(r'^\s*include\s+(?:optional=true\s+)?"([^"]+)"', line)
+
+
+def _flatten_niri_config(path: Path, seen: set, out: list) -> None:
+    try:
+        key = str(path.resolve())
+    except OSError:
+        key = str(path)
+    if key in seen:
+        return
+    seen.add(key)
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for idx, line in enumerate(lines):
+        m = _niri_include_re(line)
+        if m:
+            inc = Path(os.path.expanduser(m.group(1)))
+            if not inc.is_absolute():
+                inc = path.parent / inc
+            if inc.exists():
+                _flatten_niri_config(inc, seen, out)
+            continue
+        out.append((path, idx, line))
+
+
+def _niri_output_aliases(name: str):
+    aliases = {name.strip().lower()}
+    try:
+        doc = _niri_outputs_json()
+        o = doc.get(name) if isinstance(doc, dict) else None
+        if isinstance(o, dict):
+            make = str(o.get("make") or "").strip()
+            model = str(o.get("model") or "").strip()
+            serial = o.get("serial")
+            if make and model:
+                aliases.add(f"{make} {model}".lower())
+                if serial is not None and str(serial).strip():
+                    aliases.add(f"{make} {model} {str(serial).strip()}".lower())
+    except Exception:
+        pass
+    return aliases
+
+
+def _find_output_blocks(flat_lines):
+    """Lista blocos output top-level em ordem efetiva: (path, start, end, header_name, lines)."""
+    blocks = []
+    i = 0
+    n = len(flat_lines)
+    while i < n:
+        path, idx, line = flat_lines[i]
+        m = re.match(r'^\s*output\s+"([^"]+)"\s*\{', line)
+        if not m:
+            i += 1
+            continue
+        depth = 0
+        start_i = i
+        lines_by_file = []
+        start_path = path
+        start_line = idx
+        end_path = path
+        end_line = idx
+        j = i
+        started = False
+        while j < n:
+            p2, idx2, l2 = flat_lines[j]
+            # bloco output não atravessa include; se mudar de arquivo, encerra
+            if p2 != start_path and started and depth > 0:
+                break
+            opened = l2.count("{")
+            closed = l2.count("}")
+            if opened > 0:
+                started = True
+            depth += opened - closed
+            end_path = p2
+            end_line = idx2
+            j += 1
+            if started and depth <= 0:
+                break
+        # pega linhas originais do arquivo do bloco
+        try:
+            src_lines = start_path.read_text(encoding="utf-8").splitlines()
+            block_lines = src_lines[start_line:end_line + 1]
+        except OSError:
+            block_lines = []
+        if block_lines:
+            blocks.append({
+                "path": start_path,
+                "start": start_line,
+                "end": end_line,
+                "name": m.group(1),
+                "lines": block_lines,
+            })
+        i = max(j, i + 1)
+    return blocks
+
+
+def _update_output_block_lines(block_lines, updates):
+    header = block_lines[0]
+    closing = block_lines[-1]
+    body = block_lines[1:-1] if len(block_lines) >= 2 else []
+    indent = "    "
+    for line in body:
+        if line.strip():
+            m = re.match(r"^(\s+)", line)
+            if m and m.group(1):
+                indent = m.group(1)
+                break
+    kept = []
+    depth = 0
+    for line in body:
+        stripped = line.strip()
+        skip = False
+        if depth == 0:
+            for field, pattern in DISPLAY_FIELD_PATTERNS.items():
+                if field in updates and pattern.match(line):
+                    skip = True
+                    break
+        if not skip:
+            kept.append(line)
+        depth += line.count("{") - line.count("}")
+    additions = []
+    for field in ("off", "mode", "scale", "transform", "vrr"):
+        if field not in updates:
+            continue
+        payload = updates[field]
+        if payload is None or payload == "":
+            continue
+        if field == "mode":
+            additions.append(f'{indent}mode "{payload}"')
+        elif field == "scale":
+            additions.append(f"{indent}scale {payload}")
+        elif field == "transform":
+            additions.append(f'{indent}transform "{payload}"')
+        elif field == "vrr":
+            if payload == "on-demand":
+                additions.append(f"{indent}variable-refresh-rate on-demand=true")
+            else:
+                additions.append(f"{indent}variable-refresh-rate")
+        elif field == "off":
+            additions.append(f"{indent}off")
+    # remove linhas em branco no fim antes de anexar
+    while kept and not kept[-1].strip():
+        kept.pop()
+    new_lines = [header] + kept + additions + [closing]
+    return new_lines
+
+
+def _format_number(value: float) -> str:
+    text = f"{value:.3f}".rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def apply_display_setting(output: str, key: str, raw_value: str, lang: str) -> str:
+    key = key.strip().lower()
+    value = raw_value.strip()
+    updates = {}
+    if key in ("mode", "resolution"):
+        field = "mode"
+        if value.lower() == "auto":
+            updates[field] = None
+            printed = "auto"
+        else:
+            if not re.match(r"^\d+x\d+(?:@\d+(?:\.\d+)?)?$", value):
+                raise SettingsError(msg(lang, "display_bad", key=key, value=value))
+            updates[field] = value
+            printed = value
+    elif key == "scale":
+        field = "scale"
+        if value.lower() == "auto":
+            updates[field] = None
+            printed = "auto"
+        else:
+            try:
+                num = float(value)
+            except ValueError:
+                raise SettingsError(msg(lang, "display_bad", key=key, value=value))
+            if not (0 < num <= 10):
+                raise SettingsError(msg(lang, "display_bad", key=key, value=value))
+            updates[field] = _format_number(num)
+            printed = updates[field]
+    elif key in ("transform", "rotation", "rotate"):
+        field = "transform"
+        norm = value.lower().replace(" ", "-")
+        if norm in ("0", "0deg", "0°"):
+            norm = "normal"
+        elif norm in ("flip", "mirror"):
+            norm = "flipped"
+        if norm not in NIRI_TRANSFORMS:
+            raise SettingsError(msg(lang, "display_bad", key=key, value=value))
+        updates[field] = norm
+        printed = norm
+    elif key == "vrr":
+        field = "vrr"
+        norm = value.lower()
+        if norm in ("off", "false", "0", "no"):
+            updates[field] = None
+            printed = "off"
+        elif norm in ("on", "true", "1", "yes", "on-demand"):
+            updates[field] = "on-demand" if norm == "on-demand" else "on"
+            printed = updates[field]
+        else:
+            raise SettingsError(msg(lang, "display_bad", key=key, value=value))
+    elif key in ("off", "enabled", "on"):
+        field = "off"
+        parsed = parse_bool(value)
+        if key == "enabled" and parsed is not None:
+            off = not parsed
+        elif key == "on" and parsed is not None:
+            off = parsed
+        else:
+            off = parsed
+        if off is None:
+            raise SettingsError(msg(lang, "display_bad", key=key, value=value))
+        updates[field] = "off" if off else None
+        printed = "off" if off else "on"
+    else:
+        raise SettingsError(msg(lang, "display_usage"))
+
+    niri_dir = _niri_config_dir()
+    main_cfg = niri_dir / "config.kdl"
+    if not main_cfg.exists():
+        raise SettingsError(f"niri config not found: {main_cfg}")
+    flat = []
+    _flatten_niri_config(main_cfg, set(), flat)
+    aliases = _niri_output_aliases(output)
+    target = None
+    for block in _find_output_blocks(flat):
+        if block["name"].strip().lower() in aliases:
+            target = block
+            break
+    if target is not None:
+        path = target["path"]
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError as exc:
+            raise SettingsError(str(exc))
+        new_block = _update_output_block_lines(target["lines"], updates)
+        new_lines = lines[:target["start"]] + new_block + lines[target["end"] + 1:]
+        atomic_write_text(path, "\n".join(new_lines) + "\n")
+    else:
+        frag_path = niri_dir / "bitcubo-display.kdl"
+        try:
+            frag_lines = frag_path.read_text(encoding="utf-8").splitlines() if frag_path.exists() else []
+        except OSError:
+            frag_lines = []
+        # procura bloco já existente no fragmento
+        frag_flat = [(frag_path, i, l) for i, l in enumerate(frag_lines)]
+        existing = None
+        for block in _find_output_blocks(frag_flat):
+            if block["name"].strip().lower() == output.strip().lower():
+                existing = block
+                break
+        if existing is not None:
+            new_block = _update_output_block_lines(existing["lines"], updates)
+            new_lines = frag_lines[:existing["start"]] + new_block + frag_lines[existing["end"] + 1:]
+        else:
+            block_lines = [f'output "{output}" {{']
+            block_lines += _update_output_block_lines(
+                [f'output "{output}" {{', "}"], updates
+            )[1:-1]
+            block_lines.append("}")
+            if frag_lines and frag_lines[-1].strip():
+                frag_lines.append("")
+            new_lines = frag_lines + block_lines
+        atomic_write_text(frag_path, "\n".join(new_lines).rstrip("\n") + "\n")
+        try:
+            main_text = main_cfg.read_text(encoding="utf-8")
+        except OSError:
+            main_text = ""
+        if "bitcubo-display.kdl" not in main_text:
+            new_main = main_text.rstrip("\n") + '\n\ninclude optional=true "bitcubo-display.kdl"\n'
+            atomic_write_text(main_cfg, new_main)
+    _run_quiet(["niri", "msg", "action", "load-config-file"], env=_niri_env())
+    return printed
+
+
 class SettingsError(Exception):
     pass
 
@@ -981,6 +1293,20 @@ def main(argv) -> int:
                 data, lang = ensure_settings(quiet=True)
                 print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
                 return 1
+            return 0
+
+        if cmd == "display":
+            if len(args) < 5 or args[1].strip().lower() != "set":
+                env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()
+                lang = "pt_BR" if env_lang.startswith("pt") else "en_US"
+                print(msg(lang, "display_usage"), file=sys.stderr)
+                return 2
+            _data, lang = ensure_settings(quiet=True)
+            output = args[2]
+            key = args[3]
+            value = " ".join(args[4:])
+            printed = apply_display_setting(output, key, value, lang)
+            print(msg(lang, "saved", key=f"display.{output}.{key}", value=printed))
             return 0
 
         if cmd == "sync-theme":
