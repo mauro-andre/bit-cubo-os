@@ -4,19 +4,20 @@
 set -euo pipefail
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 state="${XDG_STATE_HOME:-$HOME/.local/state}"
-share="/usr/share/bit-cubo"
+share="${BITCUBO_SHARE:-/usr/share/bit-cubo}"
+libexec="${BITCUBO_LIBEXEC:-/usr/libexec/bit-cubo}"
 
 # oo7/keyring: repara placeholder vazio de migração antiga (feita sem pam_oo7)
 # antes do oo7-daemon subir; com pam_oo7 o v0 é migrado de verdade no login.
-keyring_repair="/usr/libexec/bit-cubo/oo7-keyring-repair"
+keyring_repair="$libexec/oo7-keyring-repair"
 if [ -x "$keyring_repair" ]; then
   "$keyring_repair" || true
 fi
 
-# niri + fragmentos do DMS: se existir config antiga (sem os includes dms/ da marca),
+# niri + fragmentos: se existir config antiga (sem os includes da marca),
 # guarda backup e instala a árvore da marca; config já migrada não é sobrescrita.
 niri_cfg="$cfg/niri/config.kdl"
-if [ -e "$niri_cfg" ] && ! grep -qs 'dms/colors.kdl' "$niri_cfg"; then
+if [ -e "$niri_cfg" ] && ! grep -qsE 'include.*"(dms|bitcubo)/colors\.kdl"' "$niri_cfg"; then
   backup="$cfg/niri.pre-bitcubo"
   rm -rf "$backup"
   mv "$cfg/niri" "$backup"
@@ -25,6 +26,27 @@ fi
 if [ ! -e "$niri_cfg" ]; then
   mkdir -p "$cfg/niri"
   cp -a "$share/niri/." "$cfg/niri/"
+fi
+# Migração única dos fragmentos dms/ -> bitcubo/ (preserva edições do usuário,
+# limpa binds que chamam o binário dms e guarda backup datado).
+if grep -qsE 'include.*"dms/' "$niri_cfg"; then
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  backup="$cfg/niri.pre-bitcubo-migracao-$stamp"
+  cp -a "$cfg/niri" "$backup"
+  mkdir -p "$cfg/niri/bitcubo"
+  if [ -d "$cfg/niri/dms" ]; then
+    cp -a "$cfg/niri/dms/." "$cfg/niri/bitcubo/"
+  fi
+  for f in "$share/niri/bitcubo/"*.kdl; do
+    [ -e "$f" ] || continue
+    bn="$(basename "$f")"
+    [ -e "$cfg/niri/bitcubo/$bn" ] || cp "$f" "$cfg/niri/bitcubo/$bn"
+  done
+  sed -i -E 's#(include[^"]*)"dms/#\1"bitcubo/#' "$niri_cfg"
+  if [ -x "$libexec/niri-binds-cleanup" ]; then
+    "$libexec/niri-binds-cleanup" "$cfg/niri/bitcubo/binds.kdl" || true
+  fi
+  echo "bit-cubo seed: niri migrado dms/ -> bitcubo/ (backup em $backup)"
 fi
 # Regras do Bit Cubo Web em configs niri existentes (aditivo, não sobrescreve).
 if [ ! -e "$cfg/niri/bitcubo-web.kdl" ]; then
@@ -132,7 +154,7 @@ if [ -f "$mime" ] && grep -qE 'org\.chromium\.Chromium\.desktop|fedora-chromium-
 fi
 # Ícones de web apps do Bit Cubo Web: atualiza em background ícones antigos
 # de baixa resolução a partir dos ícones em alta resolução publicados pelo site.
-web_icons="/usr/libexec/bit-cubo/web-icons-refresh"
+web_icons="$libexec/web-icons-refresh"
 if [ -x "$web_icons" ] && command -v bitcubo-web >/dev/null 2>&1; then
   if apps="$(bitcubo-web apps --json 2>/dev/null)" && [ -n "$apps" ] && [ "$apps" != "[]" ]; then
     if command -v systemd-run >/dev/null 2>&1; then
@@ -157,10 +179,15 @@ if [ ! -e "$web_marker" ]; then
   : > "$web_marker"
 fi
 
-# Estado da sessão DMS (wallpaper por modo, terminal): só cria se ausente.
+# Estado da sessão DMS legado (greeter/rollback): wallpaper por modo, tema e cores.
 mkdir -p "$state/dms"
 if [ ! -e "$state/dms/session.json" ]; then
   cp "$share/dms/session.json" "$state/dms/session.json"
+fi
+cache="${XDG_CACHE_HOME:-$HOME/.cache}"
+if [ ! -e "$cache/dms/dms-colors.json" ] && [ -f "$share/shell/dms-colors.json" ]; then
+  mkdir -p "$cache/dms"
+  cp "$share/shell/dms-colors.json" "$cache/dms/dms-colors.json"
 fi
 
 # Locales de todos os Flatpaks do usuário: en + pt ("pt" cobre pt_BR no

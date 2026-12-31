@@ -38,7 +38,7 @@ COPY --from=bitcubo-web-builder /out/bin/bitcubo-web /usr/bin/bitcubo-web
 COPY --from=bitcubo-web-builder /out/bin/bitcubo-webd /usr/bin/bitcubo-webd
 COPY --from=bitcubo-web-builder /out/host /usr/libexec/bitcubo-web
 
-# Bit Cubo Shell + bitcubo-ui (config Quickshell própria; preview/rollback)
+# Bit Cubo Shell + bitcubo-ui (shell padrão da imagem; DMS fica como rollback)
 # Os defaults do sistema ficam em /usr/share/bit-cubo/shell/defaults.json (system_files).
 COPY bitcubo-desktop/ /usr/share/bit-cubo/shell/
 

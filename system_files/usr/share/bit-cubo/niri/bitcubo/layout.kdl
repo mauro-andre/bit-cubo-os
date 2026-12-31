@@ -1,0 +1,33 @@
+// Bit Cubo Shell — fragmento inicial (migrado do DMS; edite conforme necessário).
+
+layout {
+    gaps 8
+
+    border {
+        width 2
+    }
+
+    focus-ring {
+        width 2
+    }
+}
+
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+    tiled-state true
+    draw-border-with-background false
+}
+
+blur {
+    passes 3
+    offset 4
+}
+
+layer-rule {
+    exclude namespace="^dms:bar$"
+    exclude namespace="^dms:dankisland$"
+    background-effect {
+        xray false
+    }
+}

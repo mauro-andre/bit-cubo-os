@@ -1,0 +1,7 @@
+// Bit Cubo Shell — fragmento inicial (migrado do DMS; edite conforme necessário).
+
+recent-windows {
+    highlight {
+        corner-radius 12
+    }
+}

@@ -12,6 +12,7 @@ Comandos:
   bitcubo-shell set <chave> <valor>
   bitcubo-shell theme [dark|light|toggle|get]
   bitcubo-shell language [auto|en_US|pt_BR|get]
+  bitcubo-shell session-mode [status|bitcubo|dms]
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ TERMINAL_OPACITY_MAX = 100
 DEFAULT_TERMINAL_OPACITY = 85
 SYSTEM_DEFAULTS = Path("/usr/share/bit-cubo/shell/defaults.json")
 BRAND_THEME_JSON = Path("/usr/share/bit-cubo/themes/BitCubo.json")
+DMS_COLORS_TEMPLATE = Path(os.environ.get("BITCUBO_DMS_COLORS_TEMPLATE", "/usr/share/bit-cubo/shell/dms-colors.json"))
 KITTY_THEME_DIR = Path("/usr/share/bit-cubo/kitty")
 
 BUILTIN_DEFAULTS = {
@@ -79,7 +81,7 @@ MESSAGES = {
         "bad_value": "Invalid value for {key}: {value}",
         "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|osd|sync-theme|sync-blur> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|session-mode|osd|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
         "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -87,6 +89,10 @@ MESSAGES = {
         "display_bad": "Invalid display value for {key}: {value}",
         "session_usage": "Usage: bitcubo-shell session <lock|suspend|logout|reboot|poweroff>",
         "osd_usage": "Usage: bitcubo-shell osd <volume|mic-mute|brightness|kbd-brightness> <up|down|mute|toggle>",
+        "session_mode_usage": "Usage: bitcubo-shell session-mode <status|bitcubo|dms>",
+        "session_mode_status": "Shell session: bitcubo-shell enabled={bitcubo_enabled}, active={bitcubo_active}; dms enabled={dms_enabled}, active={dms_active}",
+        "session_mode_done": "Default shell session switched to {mode} (rollback: bitcubo-shell session-mode {other})",
+        "session_mode_failed": "Failed to run 'systemctl --user {step}': {error}",
     },
     "pt_BR": {
         "seeded": "Configuração padrão criada em {path}",
@@ -101,7 +107,7 @@ MESSAGES = {
         "bad_value": "Valor inválido para {key}: {value}",
         "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|osd|sync-theme|sync-blur> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|session-mode|osd|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
         "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -109,6 +115,10 @@ MESSAGES = {
         "display_bad": "Valor de display inválido para {key}: {value}",
         "session_usage": "Uso: bitcubo-shell session <lock|suspend|logout|reboot|poweroff>",
         "osd_usage": "Uso: bitcubo-shell osd <volume|mic-mute|brightness|kbd-brightness> <up|down|mute|toggle>",
+        "session_mode_usage": "Uso: bitcubo-shell session-mode <status|bitcubo|dms>",
+        "session_mode_status": "Sessão do shell: bitcubo-shell enabled={bitcubo_enabled}, active={bitcubo_active}; dms enabled={dms_enabled}, active={dms_active}",
+        "session_mode_done": "Sessão padrão do shell trocada para {mode} (rollback: bitcubo-shell session-mode {other})",
+        "session_mode_failed": "Falha ao executar 'systemctl --user {step}': {error}",
     },
 }
 
@@ -699,6 +709,114 @@ def _sync_dms_session(is_light: bool) -> None:
         pass
 
 
+def _sync_niri_colors(theme: str, pal: dict) -> None:
+    """Atualiza as cores do niri (foco/bordas) conforme o tema, sem depender do DMS."""
+    if not pal:
+        return
+    niri_dir = _user_config_dir() / "niri"
+    main_cfg = niri_dir / "config.kdl"
+    if not main_cfg.exists():
+        return
+    try:
+        main_text = main_cfg.read_text(encoding="utf-8")
+    except OSError:
+        return
+    m = re.search(r'^\s*include\s+(?:optional=true\s+)?"((?:bitcubo|dms)/colors\.kdl)"', main_text, re.M)
+    if not m:
+        return
+    target = niri_dir / m.group(1)
+    try:
+        old = target.read_text(encoding="utf-8") if target.exists() else ""
+    except OSError:
+        return
+    head = old[:400]
+    managed_tags = ("Auto-generated", "Bit Cubo OS — cores iniciais", "Bit Cubo Shell — cores")
+    if old and not any(tag in head for tag in managed_tags):
+        return  # arquivo personalizado pelo usuário: respeita
+    primary = pal.get("primary", "#1ecdbc")
+    outline = pal.get("outline", "#263646")
+    error = pal.get("error", "#d64545")
+    text = f"""// Bit Cubo Shell — cores do niri geradas do tema Bit Cubo ({theme}) (não edite)
+layout {{
+    background-color "transparent"
+
+    focus-ring {{
+        active-color   "{primary}"
+        inactive-color "{outline}"
+        urgent-color   "{error}"
+    }}
+
+    border {{
+        active-color   "{primary}"
+        inactive-color "{outline}"
+        urgent-color   "{error}"
+    }}
+
+    shadow {{
+        color "#00000070"
+    }}
+
+    tab-indicator {{
+        active-color   "{primary}"
+        inactive-color "{outline}"
+        urgent-color   "{error}"
+    }}
+
+    insert-hint {{
+        color "{primary}80"
+    }}
+}}
+
+recent-windows {{
+    highlight {{
+        active-color   "#12413d"
+        urgent-color   "{error}"
+    }}
+}}
+"""
+    if old == text:
+        return
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(target, text)
+    except OSError:
+        return
+    _run_quiet(["niri", "msg", "action", "load-config-file"], env=_niri_env())
+
+
+def _sync_dms_colors(theme: str) -> None:
+    """Mantém o cache de cores legado (greeter/rollback DMS) coerente com o tema."""
+    settings = _user_config_dir() / "dms" / "settings.json"
+    try:
+        if settings.exists():
+            sdoc = load_json(settings)
+            custom = sdoc.get("customThemeFile") if isinstance(sdoc, dict) else None
+            if custom and str(custom) != str(BRAND_THEME_JSON):
+                return  # tema custom do usuário no DMS legado: não sobrescreve
+    except Exception:
+        pass
+    try:
+        doc = json.loads(DMS_COLORS_TEMPLATE.read_text(encoding="utf-8"))
+    except Exception:
+        return
+    if not isinstance(doc, dict) or not isinstance(doc.get("colors"), dict):
+        return
+    doc["mode"] = theme
+    for item in (doc.get("dank16") or {}).values():
+        if isinstance(item, dict) and theme in item:
+            item["default"] = item[theme]
+    cache_base = Path(os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache"))
+    path = cache_base / "dms" / "dms-colors.json"
+    new_text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+    try:
+        old = path.read_text(encoding="utf-8") if path.exists() else None
+        if old != new_text:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write_text(path, new_text)
+    except OSError:
+        pass
+
+
 def sync_system_theme(data: dict, quiet: bool = True) -> None:
     """Leva o tema dark/light do shell para os apps do sistema (GTK/Qt/portal/terminais)."""
     theme = "light" if data.get("theme") == "light" else "dark"
@@ -753,8 +871,10 @@ def sync_system_theme(data: dict, quiet: bool = True) -> None:
     _apply_kitty_theme(theme, opacity)
     _apply_alacritty_theme(theme, opacity)
 
-    # Fallback DMS/greeter: mantém o estado de tema coerente.
+    # niri e fallback legado do greeter/rollback: mantém o tema coerente sem DMS rodando.
+    _sync_niri_colors(theme, pal or {})
     _sync_dms_session(is_light)
+    _sync_dms_colors(theme)
 
 
 def _niri_env() -> dict:
@@ -850,8 +970,10 @@ def sync_blur(data: dict, quiet: bool = True) -> None:
         break
     else:
         block = f"blur {{\n    passes {passes}\n    offset {offset}\n}}\n"
-        if re.search(r'^\s*include\s+(?:optional=true\s+)?"dms/layout\.kdl"', main_text, re.M):
-            target = niri_dir / "dms" / "layout.kdl"
+        m_layout = re.search(
+            r'^\s*include\s+(?:optional=true\s+)?"((?:dms|bitcubo)/layout\.kdl)"', main_text, re.M)
+        if m_layout:
+            target = niri_dir / m_layout.group(1)
             target.parent.mkdir(parents=True, exist_ok=True)
             old = target.read_text(encoding="utf-8") if target.exists() else ""
             new_text = (old.rstrip("\n") + "\n\n" + block) if old.strip() else block
@@ -1211,6 +1333,78 @@ def _swaylock_args(theme: str):
     if wall.exists():
         args += ["-i", str(wall), "-s", "fill"]
     return args
+
+
+def _systemctl_user(*args):
+    return _run_quiet(["systemctl", "--user", *args])
+
+
+def _unit_flag(unit: str, verb: str) -> str:
+    r = _systemctl_user(verb, unit)
+    if not r:
+        return "unknown"
+    return (r.stdout or "").strip() or ("yes" if r.returncode == 0 else "no")
+
+
+def _switch_niri_includes(prefix: str) -> None:
+    """Troca os includes dos fragmentos gerenciados (dms/ <-> bitcubo/)."""
+    niri_dir = _user_config_dir() / "niri"
+    cfg = niri_dir / "config.kdl"
+    try:
+        text = cfg.read_text(encoding="utf-8")
+    except OSError:
+        return
+    names = r"(?:colors|layout|alttab|animations|binds|outputs|cursor|input|windowrules)"
+    pattern = re.compile(
+        r'^(\s*include\s+(?:optional=true\s+)?")(?:dms|bitcubo)/(' + names + r'\.kdl")',
+        re.M,
+    )
+    new_text = pattern.sub(lambda m: m.group(1) + prefix + "/" + m.group(2), text)
+    if new_text != text:
+        try:
+            atomic_write_text(cfg, new_text)
+        except OSError:
+            return
+        _run_quiet(["niri", "msg", "action", "load-config-file"], env=_niri_env())
+
+
+def run_session_mode(action: str, lang: str) -> int:
+    action = action.strip().lower()
+    if action == "status":
+        print(msg(
+            lang, "session_mode_status",
+            bitcubo_enabled=_unit_flag("bitcubo-shell.service", "is-enabled"),
+            bitcubo_active=_unit_flag("bitcubo-shell.service", "is-active"),
+            dms_enabled=_unit_flag("dms.service", "is-enabled"),
+            dms_active=_unit_flag("dms.service", "is-active"),
+        ))
+        return 0
+    if action not in ("bitcubo", "dms"):
+        raise SettingsError(msg(lang, "session_mode_usage"))
+    if action == "dms":
+        steps = [
+            (["disable", "--now", "bitcubo-shell.service"], False),
+            (["mask", "bitcubo-shell.service"], False),
+            (["unmask", "dms.service"], False),
+            (["enable", "--now", "dms.service"], True),
+        ]
+        other = "bitcubo"
+    else:
+        steps = [
+            (["disable", "--now", "dms.service"], False),
+            (["mask", "dms.service"], False),
+            (["unmask", "bitcubo-shell.service"], False),
+            (["enable", "--now", "bitcubo-shell.service"], True),
+        ]
+        other = "dms"
+    _switch_niri_includes(action)
+    for step, required in steps:
+        r = _systemctl_user(*step)
+        if r is None or (required and r.returncode != 0):
+            err = ((r.stderr or r.stdout or "") if r else "systemctl").strip()
+            raise SettingsError(msg(lang, "session_mode_failed", step=" ".join(step), error=err))
+    print(msg(lang, "session_mode_done", mode=action, other=other))
+    return 0
 
 
 def run_session_action(action: str, lang: str) -> int:
@@ -1601,6 +1795,15 @@ def main(argv) -> int:
                 return 2
             return run_session_action(args[1], lang)
 
+        if cmd == "session-mode":
+            env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()
+            lang = "pt_BR" if env_lang.startswith("pt") else "en_US"
+            action = args[1] if len(args) > 1 else "status"
+            if action.strip().lower() not in ("status", "bitcubo", "dms"):
+                print(msg(lang, "session_mode_usage"), file=sys.stderr)
+                return 2
+            return run_session_mode(action, lang)
+
         if cmd == "display":
             if len(args) < 5 or args[1].strip().lower() != "set":
                 env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()
@@ -1668,8 +1871,14 @@ def main(argv) -> int:
                 data, lang = ensure_settings(quiet=True)
                 print(msg(lang, "bad_value", key="settings", value=action), file=sys.stderr)
                 return 2
+            page = args[2] if action == "open" and len(args) > 2 else ""
+            if page and not re.match(r"^[a-z-]+$", page):
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "bad_value", key="settings", value=page), file=sys.stderr)
+                return 2
+            message = "settings " + action + ((" " + page) if page else "")
             try:
-                send_ipc("settings " + action)
+                send_ipc(message)
             except OSError:
                 data, lang = ensure_settings(quiet=True)
                 print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)

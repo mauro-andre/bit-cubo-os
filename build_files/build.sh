@@ -60,11 +60,14 @@ if [ -f /usr/libexec/bitcubo-web/chrome-sandbox ]; then
   chmod 4755 /usr/libexec/bitcubo-web/chrome-sandbox
 fi
 
-### Sessão: niri como compositor + DMS como serviço de usuário
-# Equivale a `systemctl --user add-wants niri.service dms`: vale pra TODOS os usuários
-# (inclusive usuários existentes no rebase), sem tocar em ~/.config.
+### Sessão: niri como compositor + Bit Cubo Shell como serviço de usuário
+# Equivale a `systemctl --user add-wants niri.service bitcubo-shell`: vale pra TODOS
+# os usuários (inclusive existentes no rebase), sem tocar em ~/.config.
+# O DMS continua instalado como rollback (`bitcubo-shell session-mode dms`), mas
+# não é mais iniciado por padrão.
 mkdir -p /usr/lib/systemd/user/niri.service.wants
-ln -sf ../dms.service /usr/lib/systemd/user/niri.service.wants/dms.service
+rm -f /usr/lib/systemd/user/niri.service.wants/dms.service
+ln -sf ../bitcubo-shell.service /usr/lib/systemd/user/niri.service.wants/bitcubo-shell.service
 
 # Serviços da suíte Dux habilitados pra todos os usuários:
 #   dsearch  -> default.target (busca indexada pro launcher)

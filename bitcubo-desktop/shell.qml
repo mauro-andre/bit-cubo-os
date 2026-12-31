@@ -201,12 +201,13 @@ ShellRoot {
                 controlCenter.toggle();
             }
         } else if (verb === "settings") {
+            var page = parts.length > 2 ? String(parts[2] || "") : "";
             if (arg === "open") {
                 launcher.close();
                 notificationCenter.close();
                 controlCenter.close();
                 sessionMenu.close();
-                settings.open();
+                settings.open(page);
             } else if (arg === "close") {
                 settings.close();
             } else {

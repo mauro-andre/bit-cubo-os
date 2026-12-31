@@ -1,16 +1,15 @@
-# Bit Cubo Shell (preview/rollback) — unidade de usuário.
-# Não habilitada por padrão na imagem: o DMS continua sendo o shell padrão até
-# o Bit Cubo Shell passar pelos critérios de aceitação (docs/BITCUBO-MVP.md).
+# Bit Cubo Shell — unidade de usuário (padrão da imagem).
+# A sessão inicia o shell próprio via /usr/bin/bitcubo-shell-session; o DMS
+# permanece instalado como fallback/rollback (não é iniciado por padrão).
 #
-# Ativar preview (por usuário):
-#   systemctl --user mask dms.service
-#   systemctl --user enable --now bitcubo-shell.service
-# Rollback para DMS:
-#   systemctl --user disable --now bitcubo-shell.service
-#   systemctl --user unmask dms.service
-#   systemctl --user start dms.service
+# Rollback para DMS (por usuário):
+#   bitcubo-shell session-mode dms
+# Voltar para o Bit Cubo Shell:
+#   bitcubo-shell session-mode bitcubo
+# Status:
+#   bitcubo-shell session-mode status
 [Unit]
-Description=Bit Cubo Shell (preview)
+Description=Bit Cubo Shell
 Documentation=https://github.com/mauro-andre/bit-cubo-os
 BindsTo=graphical-session.target
 After=niri.service

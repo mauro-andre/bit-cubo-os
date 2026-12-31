@@ -1,7 +1,8 @@
 // Bit Cubo OS — niri (compositor Wayland, scrollable-tiling)
 // Defaults da marca; ~/.config/niri é semeado só se ausente (seed.sh).
-// O DMS gerencia os fragmentos em ~/.config/niri/dms/*.kdl (cores, layout,
-// binds, animações, inputs, outputs, cursor e window rules).
+// Fragmentos do Bit Cubo Shell em ~/.config/niri/bitcubo/*.kdl (cores, layout,
+// binds, animações, inputs, outputs, cursor e window rules). A árvore dms/*.kdl
+// fica apenas como fallback legado do DMS.
 
 config-notification {
     disable-failed
@@ -167,13 +168,13 @@ recent-windows {
 include optional=true "bitcubo-web.kdl"
 include optional=true "bitcubo-display.kdl"
 
-// Fragmentos gerenciados pelo DMS.
-include optional=true "dms/colors.kdl"
-include optional=true "dms/layout.kdl"
-include optional=true "dms/alttab.kdl"
-include optional=true "dms/animations.kdl"
-include optional=true "dms/binds.kdl"
-include optional=true "dms/outputs.kdl"
-include optional=true "dms/cursor.kdl"
-include optional=true "dms/input.kdl"
-include optional=true "dms/windowrules.kdl"
+// Fragmentos do Bit Cubo Shell (migrados de dms/ preservando edições do usuário).
+include optional=true "bitcubo/colors.kdl"
+include optional=true "bitcubo/layout.kdl"
+include optional=true "bitcubo/alttab.kdl"
+include optional=true "bitcubo/animations.kdl"
+include optional=true "bitcubo/binds.kdl"
+include optional=true "bitcubo/outputs.kdl"
+include optional=true "bitcubo/cursor.kdl"
+include optional=true "bitcubo/input.kdl"
+include optional=true "bitcubo/windowrules.kdl"

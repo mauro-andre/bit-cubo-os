@@ -32,8 +32,11 @@ fi
 if [ -r /etc/greetd/config.toml ] && grep -qs '^\[initial_session\]' /etc/greetd/config.toml \
    && command -v gnome-keyring-daemon >/dev/null 2>&1; then
   kr="${XDG_DATA_HOME:-$HOME/.local/share}/keyrings/login.keyring"
-  if [ -f "$kr" ]; then
-    printf '\n' | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1 || true
+  kr_marker="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bitcubo-keyring-unlocked"
+  if [ -f "$kr" ] && [ ! -e "$kr_marker" ]; then
+    if printf '\n' | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1; then
+      : > "$kr_marker" 2>/dev/null || true
+    fi
   fi
 fi
 
@@ -45,4 +48,13 @@ if command -v bitcubo-shell >/dev/null 2>&1; then
   bitcubo-shell sync-blur >/dev/null 2>&1 || true
 fi
 
-exec /usr/bin/dms qs -c "${CONFIG}"
+# Runtime próprio: chama o Quickshell/dux-qt-runtime direto, sem o binário dms.
+RUNNER="${BITCUBO_QT_RUNTIME:-/usr/bin/bitcubo-qt-runtime}"
+if [ ! -x "$RUNNER" ]; then
+  RUNNER="$(command -v bitcubo-qt-runtime 2>/dev/null || true)"
+fi
+if [ -z "$RUNNER" ] || [ ! -x "$RUNNER" ]; then
+  echo "bitcubo-shell-session: bitcubo-qt-runtime não encontrado" >&2
+  exit 1
+fi
+exec "$RUNNER" -p "${CONFIG}"

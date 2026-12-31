@@ -1,0 +1,12 @@
+// Bit Cubo Shell — fragmento inicial (migrado do DMS; edite conforme necessário).
+
+input {
+    mouse {
+        accel-speed 0.0
+    }
+    touchpad {
+        tap
+        accel-speed 0.0
+        natural-scroll
+    }
+}

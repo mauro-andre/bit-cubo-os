@@ -1,6 +1,6 @@
 [Unit]
-Description=Bit Cubo OS — seed do usuário (niri, DMS, plugins, GTK)
-Before=graphical-session-pre.target niri.service dms.service oo7-daemon.service
+Description=Bit Cubo OS — seed do usuário (niri/bitcubo, plugins, GTK, DMS legado)
+Before=graphical-session-pre.target niri.service bitcubo-shell.service dms.service oo7-daemon.service
 
 [Service]
 Type=oneshot
