@@ -1814,10 +1814,20 @@ PluginComponent {
                 return count * root.pinCellW + (count - 1) * 2;
             }
             readonly property real tabsSeparatorWidth: (root.pinModel.length > 0 && tabsModel.count > 0) ? 10 : 0
+            readonly property real contentSpacingWidth: {
+                var visibleChildren = 0;
+                if (root.pinModel.length > 0)
+                    visibleChildren++;
+                if (root.pinModel.length > 0 && tabsModel.count > 0)
+                    visibleChildren++;
+                if (tabsModel.count > 0)
+                    visibleChildren++;
+                return Math.max(0, visibleChildren - 1) * 2;
+            }
             readonly property real runsWidth: tabsModel.count > 0 ? runsRow.implicitWidth : 0
             readonly property real contentWidth: {
                 root.layoutRevision;
-                return pinsWidth + tabsSeparatorWidth + runsWidth;
+                return pinsWidth + tabsSeparatorWidth + contentSpacingWidth + runsWidth;
             }
             readonly property real viewportWidth: {
                 root.layoutRevision;
