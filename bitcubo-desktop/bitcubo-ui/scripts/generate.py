@@ -21,6 +21,8 @@ TOKENS_PATH = ROOT / "tokens" / "bitcubo.tokens.json"
 ICONS_PATH = ROOT / "icons" / "icons.json"
 THEME_PATH = ROOT / "Theme.qml"
 ICON_JS_PATH = ROOT / "icons" / "IconCatalog.js"
+I18N_DIR = ROOT / "i18n"
+I18N_CATALOG_PATH = I18N_DIR / "I18nCatalog.js"
 
 HEADER = (
     "// GERADO por scripts/generate.py a partir de {src}.\n"
@@ -174,13 +176,43 @@ def generate_icon_catalog(manifest: dict) -> str:
     return "\n".join(lines)
 
 
+def generate_i18n_catalog() -> str:
+    catalogs = {}
+    dates = {}
+    for locale in ("en_US", "pt_BR"):
+        path = I18N_DIR / f"{locale}.json"
+        data = json.loads(path.read_text())
+        catalogs[locale] = data.get("strings", {})
+        dates[locale] = data.get("date", {})
+    en_keys = set(catalogs.get("en_US", {}).keys())
+    pt_keys = set(catalogs.get("pt_BR", {}).keys())
+    missing_pt = sorted(en_keys - pt_keys)
+    missing_en = sorted(pt_keys - en_keys)
+    if missing_pt:
+        print("AVISO: chaves sem pt_BR (fallback en_US):", ", ".join(missing_pt), file=sys.stderr)
+    if missing_en:
+        print("AVISO: chaves sem en_US (fonte):", ", ".join(missing_en), file=sys.stderr)
+    body = [
+        HEADER.format(src="i18n/en_US.json e i18n/pt_BR.json"),
+        ".pragma library",
+        "",
+        "var catalogs = " + json.dumps(catalogs, indent=2, ensure_ascii=False) + ";",
+        "",
+        "var date = " + json.dumps(dates, indent=2, ensure_ascii=False) + ";",
+        "",
+    ]
+    return "\n".join(body)
+
+
 def main() -> int:
     tokens = json.loads(TOKENS_PATH.read_text())
     manifest = json.loads(ICONS_PATH.read_text())
     theme = generate_theme(tokens)
     catalog = generate_icon_catalog(manifest)
+    i18n_catalog = generate_i18n_catalog()
     THEME_PATH.write_text(theme)
     ICON_JS_PATH.write_text(catalog)
+    I18N_CATALOG_PATH.write_text(i18n_catalog)
 
     missing = []
     for name, info in manifest["icons"].items():
@@ -190,6 +222,7 @@ def main() -> int:
                 missing.append(f"{name}.{key} -> {fname}")
     print(f"gerado {THEME_PATH.relative_to(ROOT)} ({len(theme.splitlines())} linhas)")
     print(f"gerado {ICON_JS_PATH.relative_to(ROOT)} ({len(manifest['icons'])} ícones)")
+    print(f"gerado {I18N_CATALOG_PATH.relative_to(ROOT)} (en_US + pt_BR)")
     if missing:
         print("AVISO: ícones ausentes no manifesto:", ", ".join(missing), file=sys.stderr)
     return 0

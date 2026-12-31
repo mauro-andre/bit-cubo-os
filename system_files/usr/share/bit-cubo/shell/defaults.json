@@ -1,0 +1,10 @@
+{
+  "configVersion": 1,
+  "theme": "dark",
+  "language": "auto",
+  "reduceMotion": false,
+  "bar": {
+    "pins": ["dev.duxlabs.files", "kitty", "bitcubo-web"],
+    "wideColumnPercent": 65
+  }
+}

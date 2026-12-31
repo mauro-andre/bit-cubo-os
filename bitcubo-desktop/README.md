@@ -17,12 +17,16 @@ bitcubo-desktop/
 ├── bitcubo-shell/                # componentes do shell (módulo BitCubo.Shell)
 │   ├── Bar.qml                   # barra de vidro, dots, pins, abas/colunas, relógio
 │   ├── Niri.qml                  # adaptador niri via event-stream (tempo real)
+│   ├── Config.qml                # settings persistente (schema v1) + watchChanges
 │   ├── Background.qml            # wallpaper da marca na camada background
 │   └── qmldir
 └── bitcubo-ui/                   # design system (módulo BitCubo.UI)
     ├── tokens/bitcubo.tokens.json  # fonte de verdade dos tokens
-    ├── scripts/generate.py         # gera Theme.qml e icons/IconCatalog.js
+    ├── i18n/en_US.json             # catálogo fonte (inglês)
+    ├── i18n/pt_BR.json             # catálogo pt_BR (fallback en_US)
+    ├── scripts/generate.py         # gera Theme.qml, IconCatalog.js e I18nCatalog.js
     ├── Theme.qml                   # GERADO (não editar à mão)
+    ├── I18n.qml                    # singleton de tradução/formatação de data
     ├── GlassSurface.qml            # superfície de vidro Lucid
     ├── BitIcon.qml                 # ícone semântico (Fluent Regular/Filled, MIT)
     ├── IconButton.qml              # botão de ícone
@@ -45,8 +49,36 @@ cd bitcubo-desktop/bitcubo-ui
 python3 scripts/generate.py
 ```
 
-O gerador reescreve `Theme.qml` e `icons/IconCatalog.js` e avisa se algum SVG do manifesto
-estiver ausente. `Theme.qml` e `IconCatalog.js` são versionados junto com as fontes.
+O gerador reescreve `Theme.qml`, `icons/IconCatalog.js` e `i18n/I18nCatalog.js`, e avisa
+se algum SVG do manifesto ou chave de tradução estiver ausente. Os arquivos gerados são
+versionados junto com as fontes.
+
+## Configuração e CLI (Fase 2)
+
+- Settings do usuário: `~/.config/bit-cubo/shell/settings.json` (schema `configVersion: 1`).
+- Defaults do sistema: `/usr/share/bit-cubo/shell/defaults.json` (fallback embutido).
+- CLI: `bitcubo-shell` (em `system_files/usr/bin/bitcubo-shell`):
+
+```bash
+bitcubo-shell ensure                 # seed idempotente / migração com backup
+bitcubo-shell status                 # configuração efetiva
+bitcubo-shell get bar.wideColumnPercent
+bitcubo-shell set theme light
+bitcubo-shell theme toggle           # dark|light|toggle|get
+bitcubo-shell language pt_BR         # auto|en_US|pt_BR|get
+bitcubo-shell set bar.wideColumnPercent 70
+bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
+```
+
+- O shell observa o arquivo (`watchChanges`): mudanças feitas pela CLI (tema, idioma,
+  percentual, pins) aplicam **ao vivo**, sem reiniciar; mudanças feitas na UI (drag de pins)
+  gravam no mesmo arquivo.
+- Migrações de versão fazem backup antes (`settings.json.bak-AAAAmmdd-HHMMSS`); JSON inválido
+  ou versão futura bloqueiam gravação em vez de sobrescrever escolhas do usuário.
+- i18n: `en_US` é a fonte e o fallback; `pt_BR` é o catálogo traduzido. `language: auto`
+  resolve pelo locale do ambiente (`LC_ALL`/`LC_MESSAGES`/`LANG`), sem gravar escolha por
+  cima; escolha explícita `en_US`/`pt_BR` sempre prevalece. Datas da barra e menus seguem o
+  idioma.
 
 ## Rodar na VM de desenvolvimento
 
@@ -102,8 +134,10 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
   - abre com fade/scale a partir do ponteiro, fecha ao clicar fora (ou Escape).
 - Botão `+` abre nova aba do Bit Cubo Web (`BITCUBO_WEB_CLI`, padrão `bitcubo-web`).
 - Relógio/data à direita.
-- Tema dark/light gerado dos tokens (`Theme.dark`), Inter como fonte de UI; componentes
-  base do `bitcubo-ui` já usados pela barra.
+- Tema dark/light gerado dos tokens (`Theme.dark`) com persistência e troca ao vivo via
+  `bitcubo-shell`; Inter como fonte de UI; componentes base do `bitcubo-ui`.
+- Config persistente: pins (ordem), percentual da coluna (55–90, padrão 65), tema, idioma e
+  `reduceMotion`; i18n `en_US` + `pt_BR` na barra, menus e datas.
 - **Movimento (tokens do design system):**
   - abas com modelo estável (`ListModel` atualizado in-place): a aba focada
     expande/contrai, ações entram com fade/scale, indicador inferior anima e abas
@@ -117,10 +151,9 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 
 ## Limitações conscientes desta fase
 
-- Ordem dos pins fica em memória nesta fase; persistência entra no settings da Fase 2.
 - Launcher button chama `bitcubo-launcher` (CLI padrão); o launcher próprio entra na Fase 3.
-- Percentual da coluna (65%) ainda vem dos tokens, sem settings persistente (Fase 2).
-- Sem i18n/catálogos ainda (textos em inglês; Fase 2).
+- Painel visual de configurações ainda não existe (por enquanto settings via CLI/arquivo).
+- Sessão de preview dedicada no greetd/niri e IPC de ações ainda pendentes na Fase 2.
 - Sem blur via `ext-background-effect` no runtime ainda; usando layer-rule do niri.
 - Sem lock/greeter/notificações/tray/control center/settings (fases seguintes do MVP).
 - Ícones de app/favicon via tema XDG; fallback por letra do app.

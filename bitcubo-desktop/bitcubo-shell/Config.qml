@@ -1,0 +1,293 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Configuração persistente do Bit Cubo Shell (schema v1).
+// Fonte de verdade: ~/.config/bit-cubo/shell/settings.json
+// Defaults do sistema: /usr/share/bit-cubo/shell/defaults.json
+// `bitcubo-shell ensure` faz seed/migração com backup; o shell só lê e grava
+// alterações feitas na UI (drag de pins, etc.). Mudanças externas no arquivo
+// (ex.: `bitcubo-shell theme light`) são recarregadas ao vivo via watchChanges.
+QtObject {
+    id: root
+
+    readonly property int schemaVersion: 1
+    readonly property int wideColumnPercentMin: 55
+    readonly property int wideColumnPercentMax: 90
+    readonly property int defaultWideColumnPercent: 65
+
+    readonly property string homeDir: Quickshell.env("HOME") || "/home"
+    readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (root.homeDir + "/.config")) + "/bit-cubo/shell"
+    readonly property string configPath: root.configDir + "/settings.json"
+    readonly property string systemDefaultsPath: "/usr/share/bit-cubo/shell/defaults.json"
+
+    property var systemDefaults: ({})
+    property var data: root.normalize(root.builtinDefaults())
+    property bool loaded: false
+    property bool writeBlocked: false
+    property string errorText: ""
+    property bool _saving: false
+
+    readonly property string theme: root.data.theme === "light" ? "light" : "dark"
+    readonly property string language: {
+        var v = root.data.language;
+        return (v === "en_US" || v === "pt_BR" || v === "auto") ? v : "auto";
+    }
+    readonly property bool reduceMotion: root.data.reduceMotion === true
+    readonly property var pinIds: (root.data && root.data.bar && Array.isArray(root.data.bar.pins)) ? root.data.bar.pins : []
+    readonly property int wideColumnPercent: {
+        var v = root.data && root.data.bar ? Number(root.data.bar.wideColumnPercent) : root.defaultWideColumnPercent;
+        if (!isFinite(v))
+            v = root.defaultWideColumnPercent;
+        return Math.max(root.wideColumnPercentMin, Math.min(root.wideColumnPercentMax, Math.round(v)));
+    }
+
+    Component.onCompleted: root.bootstrap()
+
+    function clone(value) {
+        return JSON.parse(JSON.stringify(value));
+    }
+
+    function builtinDefaults() {
+        return {
+            "configVersion": root.schemaVersion,
+            "theme": "dark",
+            "language": "auto",
+            "reduceMotion": false,
+            "bar": {
+                "pins": ["dev.duxlabs.files", "kitty", "bitcubo-web"],
+                "wideColumnPercent": root.defaultWideColumnPercent
+            }
+        };
+    }
+
+    function validPins(value) {
+        if (!Array.isArray(value))
+            return null;
+        var out = [];
+        for (var i = 0; i < value.length; i++) {
+            var id = String(value[i] || "").trim();
+            if (id.length > 0 && out.indexOf(id) === -1)
+                out.push(id);
+        }
+        return out;
+    }
+
+    function normalize(raw) {
+        var base = root.builtinDefaults();
+        var sys = root.systemDefaults && typeof root.systemDefaults === "object" ? root.systemDefaults : {};
+        var src = raw && typeof raw === "object" ? raw : {};
+        var out = {
+            "configVersion": root.schemaVersion,
+            "theme": src.theme !== undefined ? src.theme : (sys.theme !== undefined ? sys.theme : base.theme),
+            "language": src.language !== undefined ? src.language : (sys.language !== undefined ? sys.language : base.language),
+            "reduceMotion": src.reduceMotion !== undefined ? src.reduceMotion : (sys.reduceMotion !== undefined ? sys.reduceMotion : base.reduceMotion),
+            "bar": {
+                "pins": null,
+                "wideColumnPercent": root.defaultWideColumnPercent
+            }
+        };
+        if (out.theme !== "dark" && out.theme !== "light")
+            out.theme = base.theme;
+        if (out.language !== "auto" && out.language !== "en_US" && out.language !== "pt_BR")
+            out.language = base.language;
+        out.reduceMotion = out.reduceMotion === true;
+
+        var srcBar = src.bar && typeof src.bar === "object" ? src.bar : {};
+        var sysBar = sys.bar && typeof sys.bar === "object" ? sys.bar : {};
+        var pins = root.validPins(srcBar.pins);
+        if (pins === null)
+            pins = root.validPins(sysBar.pins);
+        if (pins === null)
+            pins = root.validPins(base.bar.pins);
+        out.bar.pins = pins;
+        var wp = Number(srcBar.wideColumnPercent !== undefined ? srcBar.wideColumnPercent
+            : (sysBar.wideColumnPercent !== undefined ? sysBar.wideColumnPercent : base.bar.wideColumnPercent));
+        if (!isFinite(wp))
+            wp = root.defaultWideColumnPercent;
+        out.bar.wideColumnPercent = Math.max(root.wideColumnPercentMin, Math.min(root.wideColumnPercentMax, Math.round(wp)));
+        return out;
+    }
+
+    function serialize() {
+        return JSON.stringify(root.data, null, 2) + "\n";
+    }
+
+    function bootstrap() {
+        bootstrapProc.running = true;
+    }
+
+    function startWatching() {
+        if (settingsFile.path !== root.configPath)
+            settingsFile.path = root.configPath;
+        else
+            settingsFile.reload();
+    }
+
+    function applyText(txt) {
+        var parsed;
+        try {
+            parsed = JSON.parse(String(txt || ""));
+        } catch (e) {
+            root.errorText = "settings.json inválido: " + String(e);
+            root.writeBlocked = true;
+            root.loaded = true;
+            return;
+        }
+        if (!parsed || typeof parsed !== "object") {
+            root.errorText = "settings.json inválido: objeto esperado";
+            root.writeBlocked = true;
+            root.loaded = true;
+            return;
+        }
+        var version = Number(parsed.configVersion || 0);
+        if (version > root.schemaVersion) {
+            root.errorText = "settings.json de versão futura (" + String(version) + ")";
+            root.writeBlocked = true;
+        } else if (version < root.schemaVersion) {
+            // O CLI (`bitcubo-shell ensure`) migra com backup; o shell não
+            // sobrescreve arquivo antigo por conta própria.
+            root.errorText = "settings.json precisa de migração (versão " + String(version) + ")";
+            root.writeBlocked = true;
+        } else {
+            root.writeBlocked = false;
+            root.errorText = "";
+        }
+        root.data = root.normalize(parsed);
+        root.loaded = true;
+    }
+
+    function save(mutate) {
+        if (root.writeBlocked) {
+            console.warn("bitcubo-shell: gravação bloqueada: " + root.errorText);
+            return false;
+        }
+        var next = root.clone(root.data);
+        mutate(next);
+        root.data = root.normalize(next);
+        root._saving = true;
+        settingsFile.setText(root.serialize());
+        return true;
+    }
+
+    function setTheme(value) {
+        var v = value === "light" ? "light" : (value === "dark" ? "dark" : "");
+        if (v.length === 0 || v === root.theme)
+            return false;
+        return root.save(function(d) { d.theme = v; });
+    }
+
+    function toggleTheme() {
+        return root.setTheme(root.theme === "dark" ? "light" : "dark");
+    }
+
+    function setLanguage(value) {
+        if (value !== "auto" && value !== "en_US" && value !== "pt_BR")
+            return false;
+        if (value === root.language)
+            return false;
+        return root.save(function(d) { d.language = value; });
+    }
+
+    function setReduceMotion(value) {
+        var v = value === true;
+        if (v === root.reduceMotion)
+            return false;
+        return root.save(function(d) { d.reduceMotion = v; });
+    }
+
+    function setWideColumnPercent(value) {
+        var v = Number(value);
+        if (!isFinite(v))
+            return false;
+        v = Math.max(root.wideColumnPercentMin, Math.min(root.wideColumnPercentMax, Math.round(v)));
+        if (v === root.wideColumnPercent)
+            return false;
+        return root.save(function(d) {
+            if (!d.bar)
+                d.bar = {};
+            d.bar.wideColumnPercent = v;
+        });
+    }
+
+    function setPins(ids) {
+        var normalized = root.validPins(ids);
+        if (normalized === null)
+            return false;
+        var current = root.pinIds;
+        if (normalized.length === current.length) {
+            var same = true;
+            for (var i = 0; i < normalized.length; i++) {
+                if (normalized[i] !== current[i]) {
+                    same = false;
+                    break;
+                }
+            }
+            if (same)
+                return false;
+        }
+        return root.save(function(d) {
+            if (!d.bar)
+                d.bar = {};
+            d.bar.pins = normalized;
+        });
+    }
+
+    property Process bootstrapProc: Process {
+        id: bootstrapProc
+        running: false
+        command: [
+            "sh", "-c",
+            "if command -v bitcubo-shell >/dev/null 2>&1; then bitcubo-shell ensure >/dev/null 2>&1; else mkdir -p \"$1\"; fi",
+            "sh", root.configDir
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {}
+        }
+        onExited: root.startWatching()
+    }
+
+    property FileView settingsFile: FileView {
+        id: settingsFile
+        path: ""
+        watchChanges: true
+        printErrors: false
+        onLoaded: root.applyText(settingsFile.text())
+        onLoadFailed: function(error) {
+            if (error === FileViewError.FileNotFound) {
+                root.data = root.normalize(root.builtinDefaults());
+                root.loaded = true;
+                root.writeBlocked = false;
+                root._saving = true;
+                settingsFile.setText(root.serialize());
+            } else {
+                root.errorText = "falha ao ler settings.json";
+                root.writeBlocked = true;
+                root.loaded = true;
+            }
+        }
+        onFileChanged: settingsFile.reload()
+        onSaved: root._saving = false
+        onSaveFailed: function(error) {
+            root._saving = false;
+            root.errorText = "falha ao salvar settings.json";
+        }
+    }
+
+    property FileView systemDefaultsFile: FileView {
+        id: systemDefaultsFile
+        path: root.systemDefaultsPath
+        printErrors: false
+        onLoaded: {
+            try {
+                var parsed = JSON.parse(systemDefaultsFile.text());
+                if (parsed && typeof parsed === "object") {
+                    root.systemDefaults = parsed;
+                    root.data = root.normalize(root.data);
+                }
+            } catch (e) {}
+        }
+    }
+}

@@ -111,8 +111,8 @@ dia a dia com **rollback simples** para o DMS enquanto a migração não estiver
 | Fase | Entrega | Estado |
 |---|---|---|
 | 0 | PoC da barra em Quickshell/niri + tokens/ícones iniciais | concluído (`e22ec91`) |
-| 1 | **Barra v0.2 + `bitcubo-ui` real**: tokens gerados, componentes base, blur real, tipografia/motion, event-stream niri, ciclo 3 modos, drag/menu | em andamento |
-| 2 | Núcleo do shell: settings/config/i18n/CLI, sessão de preview, integração de tema | planejado |
+| 1 | **Barra v0.2 + `bitcubo-ui` real**: tokens gerados, componentes base, blur real, tipografia/motion, event-stream niri, ciclo 3 modos, drag/menu | concluído (`8ade3b7`, motion em `da3eb50`) |
+| 2 | Núcleo do shell: settings/config/i18n/CLI, sessão de preview, integração de tema | em andamento (config/CLI/i18n/tema ao vivo feitos; falta sessão de preview/IPC) |
 | 3 | Launcher + tray/notificações + badges | planejado |
 | 4 | Control center + painel de configurações + atalhos de teclado | planejado |
 | 5 | Polimento: motion, multi-monitor/escala, acessibilidade, testes, dogfooding na VM e na máquina real | planejado |

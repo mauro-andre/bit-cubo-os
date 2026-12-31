@@ -1,0 +1,26 @@
+{
+  "locale": "en_US",
+  "strings": {
+    "actions.expandColumn": "Expand column to %1%",
+    "actions.normalWidth": "Normal width (%1%)",
+    "actions.maximize": "Maximize app",
+    "actions.restore": "Restore app",
+    "actions.fullscreen": "Fullscreen",
+    "actions.exitFullscreen": "Exit fullscreen",
+    "actions.floatWindow": "Float window",
+    "actions.tileWindow": "Tile window",
+    "actions.moveToWorkspace": "Move to workspace %1",
+    "actions.closeTab": "Close tab",
+    "actions.focusWindow": "Focus window",
+    "actions.openNewWindow": "Open new window",
+    "bar.launcher": "Launcher",
+    "bar.newTab": "New tab",
+    "bar.close": "Close",
+    "bar.workspace": "Workspace %1",
+    "menu.open": "Open menu"
+  },
+  "date": {
+    "daysShort": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    "monthsShort": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  }
+}

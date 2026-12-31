@@ -49,10 +49,8 @@ PanelWindow {
 
     readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
 
-    readonly property string dateText: {
-        var s = Qt.formatDateTime(bar.now, "ddd, dd MMM");
-        return s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-    }
+    readonly property string dateText: I18n.formatCompactDate(bar.now)
+    readonly property var configuredPins: Config.pinIds
 
     readonly property var columns: niri ? niri.activeColumns : []
     readonly property int dotCount: niri ? niri.workspaceDots.length : 0
@@ -106,10 +104,11 @@ PanelWindow {
 
     ListModel {
         id: pinsModel
-        ListElement { appId: "dev.duxlabs.files"; icon: "system-file-manager"; title: "Files" }
-        ListElement { appId: "kitty"; icon: "kitty"; title: "Kitty" }
-        ListElement { appId: "bitcubo-web"; icon: "bitcubo-web"; title: "Bit Cubo Web" }
     }
+
+    onConfiguredPinsChanged: bar.syncPinsModel()
+
+    Component.onCompleted: bar.syncPinsModel()
 
     onColumnsChanged: {
         bar.syncTabsModel();
@@ -178,6 +177,58 @@ PanelWindow {
 
     // ── Abas: modelo ────────────────────────────────────────────────────
 
+    function pinDefaultIcon(appId) {
+        var e = bar.appEntry(appId);
+        if (e && e.icon && String(e.icon).length > 0)
+            return String(e.icon);
+        var icons = {
+            "dev.duxlabs.files": "system-file-manager",
+            "kitty": "kitty",
+            "bitcubo-web": "bitcubo-web"
+        };
+        return icons[appId] || appId;
+    }
+
+    function pinDefaultTitle(appId) {
+        var e = bar.appEntry(appId);
+        if (e && e.name && String(e.name).length > 0)
+            return String(e.name);
+        var names = { "bitcubo-web": "Bit Cubo Web" };
+        return names[appId] || appId;
+    }
+
+    function syncPinsModel() {
+        var ids = Config.pinIds || [];
+        for (var i = pinsModel.count - 1; i >= 0; i--) {
+            if (ids.indexOf(String(pinsModel.get(i).appId)) === -1)
+                pinsModel.remove(i);
+        }
+        for (var pos = 0; pos < ids.length; pos++) {
+            var appId = String(ids[pos]);
+            var found = -1;
+            for (var j = pos; j < pinsModel.count; j++) {
+                if (String(pinsModel.get(j).appId) === appId) {
+                    found = j;
+                    break;
+                }
+            }
+            var next = {
+                "appId": appId,
+                "icon": bar.pinDefaultIcon(appId),
+                "title": bar.pinDefaultTitle(appId)
+            };
+            if (found === -1) {
+                pinsModel.insert(pos, next);
+            } else {
+                if (found !== pos)
+                    pinsModel.move(found, pos, 1);
+                var row = pinsModel.get(pos);
+                if (row.icon !== next.icon || row.title !== next.title)
+                    pinsModel.set(pos, next);
+            }
+        }
+    }
+
     function cycleIconFor(col) {
         if (col.floating)
             return "maximize";
@@ -190,12 +241,12 @@ PanelWindow {
 
     function cycleLabelFor(col) {
         if (col.floating)
-            return "Maximize app";
+            return I18n.tr("actions.maximize");
         if (col.mode === "max")
-            return "Restore app";
+            return I18n.tr("actions.restore");
         if (col.mode === "wide")
-            return "Maximize app";
-        return "Expand column to " + String(Theme.wideColumnPercent) + "%";
+            return I18n.tr("actions.maximize");
+        return I18n.tr("actions.expandColumn", Config.wideColumnPercent);
     }
 
     function buildTabRow(col) {
@@ -318,10 +369,11 @@ PanelWindow {
         });
     }
 
-    function cycleTabAt(index) {
-        if (index < 0 || index >= tabsModel.count)
+    function cycleTabKey(key) {
+        var idx = bar.modelIndexByKey("tab", key);
+        if (idx < 0 || idx >= tabsModel.count)
             return;
-        bar.cycleTarget(tabsModel.get(index));
+        bar.cycleTarget(tabsModel.get(idx));
     }
 
     // ── Drag reorder ────────────────────────────────────────────────────
@@ -408,6 +460,11 @@ PanelWindow {
             var row = idx >= 0 ? tabsModel.get(idx) : null;
             if (row && row.floating !== true && bar.niri && row.activeWindowId !== undefined && row.activeWindowId !== null)
                 bar.niri.moveColumn(row.activeWindowId, idx);
+        } else if (wasActive && kind === "pin") {
+            var ids = [];
+            for (var pi = 0; pi < pinsModel.count; pi++)
+                ids.push(String(pinsModel.get(pi).appId));
+            Config.setPins(ids);
         }
         bar.dragKind = "";
         bar.dragKey = "";
@@ -506,6 +563,8 @@ PanelWindow {
             if (row.appId === appId)
                 return row.title || appId;
         }
+        if (appId === "bitcubo-web")
+            return "Bit Cubo Web";
         return String(appId || "?");
     }
 
@@ -647,6 +706,7 @@ PanelWindow {
                 delegate: Item {
                     width: 20
                     height: 30
+                    Accessible.name: I18n.tr("bar.workspace", modelData.idx)
 
                     Rectangle {
                         anchors.centerIn: parent
@@ -1141,7 +1201,7 @@ PanelWindow {
                 iconColor: tab.focused ? Theme.accentContainerText : Theme.textSecondary
                 hoverIconColor: tab.focused ? Theme.accentContainerText : Theme.textPrimary
                 accessibleName: tab.cycleLabel
-                onClicked: bar.cycleTabAt(index)
+                onClicked: bar.cycleTabKey(tab.key)
             }
 
             IconButton {
@@ -1152,7 +1212,7 @@ PanelWindow {
                 destructive: true
                 iconColor: tab.focused ? Theme.accentContainerText : Theme.textSecondary
                 hoverIconColor: Theme.error
-                accessibleName: "Close"
+                accessibleName: I18n.tr("bar.close")
                 onClicked: bar.niri.closeWindow(tab.activeWindowId)
             }
         }
@@ -1273,7 +1333,7 @@ PanelWindow {
             buttonSize: 30
             iconColor: Theme.textSecondary
             hoverIconColor: Theme.textPrimary
-            accessibleName: "Launcher"
+            accessibleName: I18n.tr("bar.launcher")
             onClicked: bar.openLauncher()
         }
 
@@ -1359,7 +1419,7 @@ PanelWindow {
                     buttonSize: 30
                     iconColor: Theme.textSecondary
                     hoverIconColor: Theme.textPrimary
-                    accessibleName: "New tab"
+                    accessibleName: I18n.tr("bar.newTab")
                     onClicked: bar.openNewTab()
                 }
             }
@@ -1479,12 +1539,12 @@ PanelWindow {
                     visible: bar.menuKind === "tab"
                     enabled: bar.menuTarget ? !bar.menuTarget.floating : false
                     icon: "expand"
-                    label: "Expand column to " + String(Theme.wideColumnPercent) + "%"
+                    label: I18n.tr("actions.expandColumn", Config.wideColumnPercent)
                     selected: bar.menuTarget ? (bar.menuTarget.floating !== true && bar.menuTarget.mode === "wide") : false
                     onClicked: {
                         var t = bar.menuTarget;
                         bar.closeMenu();
-                        bar.niri.setColumnPercent(t, Theme.wideColumnPercent);
+                        bar.niri.setColumnPercent(t, Config.wideColumnPercent);
                     }
                 }
 
@@ -1493,7 +1553,7 @@ PanelWindow {
                     visible: bar.menuKind === "tab"
                     enabled: bar.menuTarget ? !bar.menuTarget.floating : false
                     icon: "column"
-                    label: "Normal width (" + String(Theme.defaultColumnPercent) + "%)"
+                    label: I18n.tr("actions.normalWidth", Theme.defaultColumnPercent)
                     selected: bar.menuTarget ? (bar.menuTarget.floating !== true && bar.menuTarget.mode === "normal" && bar.menuTarget.wide !== true) : false
                     onClicked: {
                         var t = bar.menuTarget;
@@ -1506,7 +1566,7 @@ PanelWindow {
                     width: menuColumn.width
                     visible: bar.menuKind === "tab"
                     icon: bar.menuIsMax ? "restore" : "maximize"
-                    label: bar.menuIsMax ? "Restore app" : "Maximize app"
+                    label: bar.menuIsMax ? I18n.tr("actions.restore") : I18n.tr("actions.maximize")
                     onClicked: {
                         var t = bar.menuTarget;
                         bar.closeMenu();
@@ -1518,7 +1578,7 @@ PanelWindow {
                     width: menuColumn.width
                     visible: bar.menuKind === "tab"
                     icon: "fullscreen"
-                    label: bar.menuTarget && bar.menuTarget.fullscreen === true ? "Exit fullscreen" : "Fullscreen"
+                    label: bar.menuTarget && bar.menuTarget.fullscreen === true ? I18n.tr("actions.exitFullscreen") : I18n.tr("actions.fullscreen")
                     onClicked: {
                         var t = bar.menuTarget;
                         bar.closeMenu();
@@ -1530,7 +1590,7 @@ PanelWindow {
                     width: menuColumn.width
                     visible: bar.menuKind === "tab"
                     icon: "window"
-                    label: bar.menuTarget && bar.menuTarget.floating === true ? "Tile window" : "Float window"
+                    label: bar.menuTarget && bar.menuTarget.floating === true ? I18n.tr("actions.tileWindow") : I18n.tr("actions.floatWindow")
                     onClicked: {
                         var t = bar.menuTarget;
                         bar.closeMenu();
@@ -1551,7 +1611,7 @@ PanelWindow {
 
                     delegate: BitMenuItem {
                         width: menuColumn.width
-                        label: "Move to workspace " + (modelData.name && String(modelData.name).length > 0 ? String(modelData.name) : String(modelData.idx))
+                        label: I18n.tr("actions.moveToWorkspace", modelData.name && String(modelData.name).length > 0 ? String(modelData.name) : String(modelData.idx))
                         onClicked: {
                             var t = bar.menuTarget;
                             var ws = modelData;
@@ -1566,7 +1626,7 @@ PanelWindow {
                     width: menuColumn.width
                     visible: bar.menuKind === "pin" && bar.menuTarget !== null && bar.windowForApp(bar.menuTarget.appId) !== null
                     icon: "window"
-                    label: "Focus window"
+                    label: I18n.tr("actions.focusWindow")
                     onClicked: {
                         var appId = bar.menuTarget.appId;
                         bar.closeMenu();
@@ -1580,7 +1640,7 @@ PanelWindow {
                     width: menuColumn.width
                     visible: bar.menuKind === "pin"
                     icon: "window-new"
-                    label: "Open new window"
+                    label: I18n.tr("actions.openNewWindow")
                     onClicked: {
                         var appId = bar.menuTarget.appId;
                         bar.closeMenu();
@@ -1600,7 +1660,7 @@ PanelWindow {
                     width: menuColumn.width
                     visible: bar.menuKind === "tab"
                     icon: "close"
-                    label: "Close tab"
+                    label: I18n.tr("actions.closeTab")
                     destructive: true
                     onClicked: {
                         var t = bar.menuTarget;

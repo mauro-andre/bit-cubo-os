@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""CLI de configuração do Bit Cubo Shell (schema v1).
+
+Gerencia ~/.config/bit-cubo/shell/settings.json com defaults do sistema
+(/usr/share/bit-cubo/shell/defaults.json), seed idempotente e migração com
+backup antes de sobrescrever. O shell recarrega mudanças ao vivo.
+
+Comandos:
+  bitcubo-shell ensure
+  bitcubo-shell status
+  bitcubo-shell get [chave]
+  bitcubo-shell set <chave> <valor>
+  bitcubo-shell theme [dark|light|toggle|get]
+  bitcubo-shell language [auto|en_US|pt_BR|get]
+"""
+
+from __future__ import annotations
+
+import copy
+import datetime as _dt
+import json
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+SCHEMA_VERSION = 1
+WIDE_MIN = 55
+WIDE_MAX = 90
+DEFAULT_WIDE = 65
+SYSTEM_DEFAULTS = Path("/usr/share/bit-cubo/shell/defaults.json")
+
+BUILTIN_DEFAULTS = {
+    "configVersion": SCHEMA_VERSION,
+    "theme": "dark",
+    "language": "auto",
+    "reduceMotion": False,
+    "bar": {
+        "pins": ["dev.duxlabs.files", "kitty", "bitcubo-web"],
+        "wideColumnPercent": DEFAULT_WIDE,
+    },
+}
+
+MESSAGES = {
+    "en_US": {
+        "seeded": "Created default settings at {path}",
+        "migrated": "Migrated settings v{old} -> v{new}; backup at {backup}",
+        "up_to_date": "Settings are up to date at {path}",
+        "invalid_json": "{path}: invalid JSON: {error}",
+        "future_version": "{path}: configVersion {version} is newer than supported ({supported})",
+        "not_object": "{path}: JSON object expected",
+        "backup": "Backup created at {backup}",
+        "saved": "Saved {key} = {value}",
+        "unknown_key": "Unknown key: {key}",
+        "bad_value": "Invalid value for {key}: {value}",
+        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
+        "current": "Current settings",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language> [args]",
+        "not_found": "Key not found: {key}",
+    },
+    "pt_BR": {
+        "seeded": "Configuração padrão criada em {path}",
+        "migrated": "Configuração migrada v{old} -> v{new}; backup em {backup}",
+        "up_to_date": "Configuração atualizada em {path}",
+        "invalid_json": "{path}: JSON inválido: {error}",
+        "future_version": "{path}: configVersion {version} é mais novo que o suportado ({supported})",
+        "not_object": "{path}: esperado um objeto JSON",
+        "backup": "Backup criado em {backup}",
+        "saved": "Salvo {key} = {value}",
+        "unknown_key": "Chave desconhecida: {key}",
+        "bad_value": "Valor inválido para {key}: {value}",
+        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
+        "current": "Configuração atual",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language> [args]",
+        "not_found": "Chave não encontrada: {key}",
+    },
+}
+
+
+def config_home() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "bit-cubo" / "shell"
+
+
+def settings_path() -> Path:
+    return config_home() / "settings.json"
+
+
+def load_json(path: Path):
+    with path.open("r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def valid_pins(value):
+    if not isinstance(value, list):
+        return None
+    out = []
+    for item in value:
+        app = str(item or "").strip()
+        if app and app not in out:
+            out.append(app)
+    return out
+
+
+def normalize(raw, system=None) -> dict:
+    raw = raw if isinstance(raw, dict) else {}
+    system = system if isinstance(system, dict) else {}
+    base = BUILTIN_DEFAULTS
+
+    def pick(key, fallback, system_key=None):
+        if key in raw:
+            return raw[key]
+        sk = system_key or key
+        if sk in system:
+            return system[sk]
+        return copy.deepcopy(fallback)
+
+    theme = pick("theme", base["theme"])
+    if theme not in ("dark", "light"):
+        theme = base["theme"]
+    language = pick("language", base["language"])
+    if language not in ("auto", "en_US", "pt_BR"):
+        language = base["language"]
+    reduce_motion = pick("reduceMotion", base["reduceMotion"])
+    reduce_motion = reduce_motion is True
+
+    raw_bar = raw.get("bar") if isinstance(raw.get("bar"), dict) else {}
+    sys_bar = system.get("bar") if isinstance(system.get("bar"), dict) else {}
+
+    pins = valid_pins(raw_bar.get("pins"))
+    if pins is None:
+        pins = valid_pins(sys_bar.get("pins"))
+    if pins is None:
+        pins = valid_pins(base["bar"]["pins"])
+
+    wide = raw_bar.get("wideColumnPercent", sys_bar.get("wideColumnPercent", base["bar"]["wideColumnPercent"]))
+    try:
+        wide = int(round(float(wide)))
+    except (TypeError, ValueError):
+        wide = DEFAULT_WIDE
+    wide = max(WIDE_MIN, min(WIDE_MAX, wide))
+
+    return {
+        "configVersion": SCHEMA_VERSION,
+        "theme": theme,
+        "language": language,
+        "reduceMotion": reduce_motion,
+        "bar": {
+            "pins": pins,
+            "wideColumnPercent": wide,
+        },
+    }
+
+
+def detect_language(settings) -> str:
+    lang = settings.get("language", "auto") if isinstance(settings, dict) else "auto"
+    if lang == "pt_BR":
+        return "pt_BR"
+    if lang == "en_US":
+        return "en_US"
+    env_lang = (
+        os.environ.get("BITCUBO_LANG")
+        or os.environ.get("LC_ALL")
+        or os.environ.get("LC_MESSAGES")
+        or os.environ.get("LANG")
+        or ""
+    )
+    return "pt_BR" if env_lang.lower().startswith("pt") else "en_US"
+
+
+def msg(lang: str, msg_key: str, **kv) -> str:
+    table = MESSAGES.get(lang, MESSAGES["en_US"])
+    text = table.get(msg_key, MESSAGES["en_US"].get(msg_key, msg_key))
+    return text.format(**kv)
+
+
+def load_system_defaults():
+    if SYSTEM_DEFAULTS.exists():
+        try:
+            data = load_json(SYSTEM_DEFAULTS)
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
+def backup_file(path: Path) -> Path:
+    stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup = path.with_name(f"{path.name}.bak-{stamp}")
+    if backup.exists():
+        backup = path.with_name(f"{path.name}.bak-{stamp}-{os.getpid()}")
+    shutil.copy2(path, backup)
+    return backup
+
+
+def atomic_write(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+class SettingsError(Exception):
+    pass
+
+
+def ensure_settings(quiet=False):
+    """Garante dir/arquivo com schema atual; seed/migração com backup."""
+    lang = detect_language({})
+    path = settings_path()
+    sys_defaults = load_system_defaults()
+    if not path.exists():
+        data = normalize({}, sys_defaults)
+        atomic_write(path, data)
+        if not quiet:
+            print(msg(detect_language(data), "seeded", path=path))
+        return data, detect_language(data)
+    try:
+        raw = load_json(path)
+    except json.JSONDecodeError as exc:
+        raise SettingsError(msg(lang, "invalid_json", path=path, error=str(exc)))
+    except OSError as exc:
+        raise SettingsError(str(exc))
+    if not isinstance(raw, dict):
+        raise SettingsError(msg(lang, "not_object", path=path))
+    version = raw.get("configVersion", 0)
+    try:
+        version_num = int(version)
+    except (TypeError, ValueError):
+        version_num = 0
+    if version_num > SCHEMA_VERSION:
+        raise SettingsError(msg(lang, "future_version", path=path, version=version_num, supported=SCHEMA_VERSION))
+    if version_num < SCHEMA_VERSION:
+        backup = backup_file(path)
+        migrated = normalize(raw, sys_defaults)
+        atomic_write(path, migrated)
+        lang = detect_language(migrated)
+        if not quiet:
+            print(msg(lang, "migrated", old=version_num, new=SCHEMA_VERSION, backup=backup))
+        return migrated, lang
+    normalized = normalize(raw, sys_defaults)
+    lang = detect_language(normalized)
+    if normalized != raw:
+        # preenche defaults de sistema/campos ausentes sem criar backup (sem migração de versão)
+        atomic_write(path, normalized)
+    if not quiet:
+        print(msg(lang, "up_to_date", path=path))
+    return normalized, lang
+
+
+def parse_bool(text: str):
+    v = text.strip().lower()
+    if v in ("true", "1", "yes", "on"):
+        return True
+    if v in ("false", "0", "no", "off"):
+        return False
+    return None
+
+
+def apply_setting(data: dict, key: str, value: str, lang: str) -> str:
+    key = key.strip()
+    if key == "theme":
+        if value not in ("dark", "light"):
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        data["theme"] = value
+        return value
+    if key == "language":
+        if value not in ("auto", "en_US", "pt_BR"):
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        data["language"] = value
+        return value
+    if key == "reduceMotion":
+        parsed = parse_bool(value)
+        if parsed is None:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        data["reduceMotion"] = parsed
+        return "true" if parsed else "false"
+    if key in ("bar.wideColumnPercent", "wideColumnPercent"):
+        try:
+            wide = int(value)
+        except ValueError:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if wide < WIDE_MIN or wide > WIDE_MAX:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        data["bar"]["wideColumnPercent"] = wide
+        return str(wide)
+    if key in ("bar.pins", "pins"):
+        if value.strip() == "":
+            pins = []
+        else:
+            pins = [p.strip() for p in value.split(",") if p.strip()]
+        deduped = []
+        for p in pins:
+            if p not in deduped:
+                deduped.append(p)
+        data["bar"]["pins"] = deduped
+        return ",".join(deduped)
+    raise SettingsError(msg(lang, "unknown_key", key=key) + "\n" + msg(lang, "keys"))
+
+
+def get_key(data: dict, key: str):
+    if not key:
+        return data
+    cur = data
+    for part in key.split("."):
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        else:
+            return None
+    return cur
+
+
+def print_value(value) -> None:
+    if isinstance(value, (dict, list)):
+        print(json.dumps(value, indent=2, ensure_ascii=False))
+    elif isinstance(value, bool):
+        print("true" if value else "false")
+    else:
+        print(value)
+
+
+def main(argv) -> int:
+    args = list(argv[1:])
+    if not args:
+        args = ["help"]
+    cmd = args[0]
+    if cmd in ("help", "--help", "-h"):
+        env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()
+        lang = "pt_BR" if env_lang.startswith("pt") else "en_US"
+        print(msg(lang, "help"))
+        print(msg(lang, "keys"))
+        return 0
+
+    try:
+        if cmd == "ensure":
+            quiet = "--quiet" in args or "-q" in args
+            ensure_settings(quiet=quiet)
+            return 0
+
+        if cmd == "status":
+            data, lang = ensure_settings(quiet=True)
+            print(msg(lang, "current") + f" ({settings_path()})")
+            print_value(data)
+            return 0
+
+        if cmd == "get":
+            data, lang = ensure_settings(quiet=True)
+            key = args[1] if len(args) > 1 else ""
+            value = get_key(data, key)
+            if value is None:
+                print(msg(lang, "not_found", key=key), file=sys.stderr)
+                return 2
+            print_value(value)
+            return 0
+
+        if cmd == "set":
+            if len(args) < 3:
+                print(msg(lang, "keys"), file=sys.stderr)
+                return 2
+            data, lang = ensure_settings(quiet=True)
+            key, value = args[1], " ".join(args[2:])
+            printed = apply_setting(data, key, value, lang)
+            data = normalize(data, load_system_defaults())
+            atomic_write(settings_path(), data)
+            print(msg(lang, "saved", key=key, value=printed))
+            return 0
+
+        if cmd in ("theme", "language"):
+            data, lang = ensure_settings(quiet=True)
+            action = args[1] if len(args) > 1 else "get"
+            if action == "get":
+                print_value(data[cmd])
+                return 0
+            if cmd == "theme" and action == "toggle":
+                new_value = "light" if data["theme"] == "dark" else "dark"
+                data["theme"] = new_value
+            else:
+                new_value = apply_setting(data, cmd, action, lang)
+                data[cmd] = new_value
+            data = normalize(data, load_system_defaults())
+            atomic_write(settings_path(), data)
+            print(msg(lang, "saved", key=cmd, value=data[cmd]))
+            return 0
+
+        print(msg("en_US", "help"), file=sys.stderr)
+        return 2
+    except SettingsError as exc:
+        print(f"bitcubo-shell: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
