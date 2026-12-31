@@ -142,7 +142,9 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   teal quando ligado), volume (ícone por nível/mudo; neutro ou dourado quando mudo; roda
   do mouse ajusta direto) e bateria em laptop (ícone + percentual sempre juntos; teal
   quando carregando, dourado ≤30%, vermelho ≤15% com pulso suave respeitando
-  `reduceMotion`, e ícone `battery-charge` quando carregando).
+  `reduceMotion`, e ícone `battery-charge` quando carregando). Quando **Manter acordado**
+  está ativo, um ícone de olho (`eye` filled, cor ativa) aparece no fim da pílula de
+  status como indicador do modo; ele some ao desligar e clicar nele abre o Control Center.
   O cluster é **um único alvo de hover**: passar o mouse em qualquer ícone destaca a
   pílula inteira (como um grupo do DMS); clicar em qualquer ponto do grupo abre o Control
   Center. Não há mais botão de engrenagem dedicado na barra.

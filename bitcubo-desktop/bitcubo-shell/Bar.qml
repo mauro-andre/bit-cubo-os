@@ -1228,6 +1228,7 @@ PanelWindow {
         id: si
 
         property string icon: ""
+        property string iconVariant: "regular"
         property color iconColor: Theme.textPrimary
         property string accessibleName: ""
 
@@ -1250,6 +1251,7 @@ PanelWindow {
         BitIcon {
             anchors.centerIn: parent
             name: si.icon
+            variant: si.iconVariant
             size: 17
             color: si.iconColor
         }
@@ -1431,6 +1433,17 @@ PanelWindow {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: bar.controlCenterRequested()
                 }
+            }
+
+            // Manter acordado ativo: indicador na pílula de status (abre o Control Center).
+            StatusIcon {
+                visible: SystemStatus.keepAwake
+                icon: "eye"
+                iconVariant: "filled"
+                iconColor: bar.barIconActive
+                accessibleName: I18n.tr("controlCenter.keepAwake")
+                    + (SystemStatus.keepAwakeMinutes > 0 ? " · " + SystemStatus.keepAwakeMinutes + " min" : "")
+                onClicked: bar.controlCenterRequested()
             }
         }
     }
