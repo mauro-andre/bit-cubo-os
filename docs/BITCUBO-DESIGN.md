@@ -202,6 +202,13 @@ Vidro é **profundidade**, não decoração. Só camadas flutuantes usam blur de
   Bucket Drive/sync/offline, tipos de arquivo/pasta, badges do Files) em `bitcubo-ui/icons/`,
   versionados e themeáveis pelos mesmos tokens. Pode substituir/complementar Fluent onde
   houver identidade nossa; não precisa reimplementar todo o catálogo de sistema.
+- **Continuidade com o DMS:** onde o DMS usa um símbolo consagrado, escolher o glifo
+  Fluent de **silhueta mais próxima** (sem misturar bibliotecas) para o usuário reconhecer
+  a ação. Mapeamentos iniciais: `apps` (grade 3×3 de pontos) → Fluent **Grid Dots**;
+  `view_column`/`width_normal` (janela com 3 colunas) → **Layout Column Three** /
+  **Column Triple**; `open_in_full` (seta diagonal com cantos) → **Arrow Maximize**;
+  `fullscreen` → **Full Screen Maximize**; `close` → **Dismiss**; `push_pin` → **Pin**.
+  Novos ícones devem seguir essa régua (comparar com o equivalente do DMS antes de adotar).
 - Licença/atribuição: incluir o texto MIT do Fluent no pacote de ícones; manter catálogo
   de nomes/procedência e permitir gerar apenas o subconjunto usado.
 

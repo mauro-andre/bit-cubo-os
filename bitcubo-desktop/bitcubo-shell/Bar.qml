@@ -232,13 +232,15 @@ PanelWindow {
     }
 
     function cycleIconFor(col) {
+        // Glifos próximos dos usados no DMS (Material): view_column -> coluna,
+        // open_in_full -> seta diagonal, width_normal -> colunas (restaurar).
         if (col.floating)
-            return "maximize";
+            return "expand";
         if (col.mode === "max")
             return "restore";
         if (col.mode === "wide")
-            return "maximize";
-        return "expand";
+            return "expand";
+        return "column";
     }
 
     function cycleLabelFor(col) {
@@ -1540,7 +1542,7 @@ PanelWindow {
                     width: menuColumn.width
                     visible: bar.menuKind === "tab"
                     enabled: bar.menuTarget ? !bar.menuTarget.floating : false
-                    icon: "expand"
+                    icon: "column"
                     label: I18n.tr("actions.expandColumn", Config.wideColumnPercent)
                     selected: bar.menuTarget ? (bar.menuTarget.floating !== true && bar.menuTarget.mode === "wide") : false
                     onClicked: {
@@ -1567,7 +1569,7 @@ PanelWindow {
                 BitMenuItem {
                     width: menuColumn.width
                     visible: bar.menuKind === "tab"
-                    icon: bar.menuIsMax ? "restore" : "maximize"
+                    icon: bar.menuIsMax ? "restore" : "expand"
                     label: bar.menuIsMax ? I18n.tr("actions.restore") : I18n.tr("actions.maximize")
                     onClicked: {
                         var t = bar.menuTarget;

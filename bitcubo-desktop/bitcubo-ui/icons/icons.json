@@ -10,8 +10,8 @@
       "regular": "add.svg"
     },
     "apps": {
-      "asset": "Apps",
-      "slug": "apps",
+      "asset": "Grid Dots",
+      "slug": "grid_dots",
       "regular": "apps.svg",
       "filled": "apps-filled.svg"
     },
@@ -52,8 +52,8 @@
       "regular": "close.svg"
     },
     "column": {
-      "asset": "Column",
-      "slug": "column",
+      "asset": "Layout Column Three",
+      "slug": "layout_column_three",
       "regular": "column.svg"
     },
     "folder": {
@@ -104,8 +104,8 @@
       "regular": "power.svg"
     },
     "restore": {
-      "asset": "Square Multiple",
-      "slug": "square_multiple",
+      "asset": "Column Triple",
+      "slug": "column_triple",
       "regular": "restore.svg"
     },
     "search": {
@@ -151,8 +151,8 @@
       "regular": "window-new.svg"
     },
     "expand": {
-      "asset": "Arrow Expand",
-      "slug": "arrow_expand",
+      "asset": "Arrow Maximize",
+      "slug": "arrow_maximize",
       "regular": "expand.svg"
     },
     "fullscreen": {
