@@ -74,6 +74,7 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 
 - Tema claro: `BITCUBO_SHELL_LIGHT=1`.
 - Reduzir movimento: `BITCUBO_SHELL_REDUCE_MOTION=1`.
+- Depurar/desacelerar o motion: `BITCUBO_MOTION_SCALE=4` (multiplica as durações dos tokens; padrão 1).
 - O DMS continua instalado; voltar é só reiniciar `dms.service`.
 - O runner precisa exportar `NIRI_SOCKET`, `WAYLAND_DISPLAY` e `DBUS_SESSION_BUS_ADDRESS`
   (na sessão do usuário: `systemctl --user show-environment`).
@@ -94,6 +95,14 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 - Relógio/data à direita.
 - Tema dark/light gerado dos tokens (`Theme.dark`), Inter como fonte de UI; componentes
   base do `bitcubo-ui` já usados pela barra.
+- **Movimento (tokens do design system):**
+  - abas com modelo estável (`ListModel` atualizado in-place): a aba focada
+    expande/contrai, ações entram com fade/scale, indicador inferior anima e abas
+    novas/removidas fazem fade;
+  - workspace dots com pill ativo deslizando entre posições;
+  - hover/press com realce e micro-escala em pins, botões e abas;
+  - barra surge com fade + deslize curto no início da sessão;
+  - tudo respeita `reduceMotion` (durações viram 0) e o `motionScale` de depuração.
 - Estado do niri via `niri msg --json event-stream` (sem polling contínuo), com
   reconexão automática e leitura inicial de outputs.
 

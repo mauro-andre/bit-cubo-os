@@ -13,6 +13,8 @@ PanelWindow {
 
     property var niri: null
     property var now: new Date()
+    property bool revealed: false
+    property real revealOffset: 6
 
     WlrLayershell.namespace: "bitcubo-shell-bar"
     WlrLayershell.layer: WlrLayer.Top
@@ -37,18 +39,45 @@ PanelWindow {
         return s.length > 0 ? s.charAt(0).toUpperCase() + s.slice(1) : s;
     }
 
-    readonly property bool showDots: (niri ? niri.workspaceDots.length : 0) > 1
     readonly property var columns: niri ? niri.activeColumns : []
+    readonly property int dotCount: niri ? niri.workspaceDots.length : 0
+    readonly property bool showDots: dotCount > 1
+    readonly property int activeDotIndex: {
+        var dots = bar.niri ? bar.niri.workspaceDots : [];
+        for (var i = 0; i < dots.length; i++) {
+            if (dots[i].active || dots[i].focused)
+                return i;
+        }
+        return -1;
+    }
 
-    onColumnsChanged: Qt.callLater(bar.revealFocusedTab)
+    // Modelo estável de abas: atualizado in-place para preservar delegates e
+    // permitir animações reais de foco, largura, ações e entrada/saída.
+    ListModel {
+        id: tabsModel
+    }
 
-    function revealFocusedTab() {
-        for (var i = 0; i < tabsView.count; i++) {
-            var item = tabsView.itemAtIndex(i);
-            if (item && item.col && item.col.focused) {
-                tabsView.positionViewAtIndex(i, ListView.Contain);
-                break;
-            }
+    onColumnsChanged: {
+        bar.syncTabsModel();
+        Qt.callLater(bar.revealFocusedTab);
+        focusRevealTimer.restart();
+    }
+
+    Behavior on revealOffset {
+        NumberAnimation {
+            duration: Theme.effectiveDurSlow
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.curveDecelerate
+        }
+    }
+
+    Timer {
+        interval: 40
+        running: true
+        repeat: false
+        onTriggered: {
+            bar.revealed = true;
+            bar.revealOffset = 0;
         }
     }
 
@@ -57,6 +86,167 @@ PanelWindow {
         running: true
         repeat: true
         onTriggered: bar.now = new Date()
+    }
+
+    Timer {
+        id: focusRevealTimer
+        interval: 210
+        repeat: false
+        onTriggered: bar.revealFocusedTab()
+    }
+
+    function cycleIconFor(col) {
+        if (col.floating)
+            return "maximize";
+        if (col.mode === "max")
+            return "restore";
+        if (col.mode === "wide")
+            return "maximize";
+        return "expand";
+    }
+
+    function cycleLabelFor(col) {
+        if (col.floating)
+            return "Maximize app";
+        if (col.mode === "max")
+            return "Restore app";
+        if (col.mode === "wide")
+            return "Maximize app";
+        return "Expand column to " + String(Theme.wideColumnPercent) + "%";
+    }
+
+    function buildTabRow(col) {
+        var st = col.state || ({});
+        return {
+            "key": String(col.key || ""),
+            "appId": String(col.appId || ""),
+            "title": String(col.title || ""),
+            "count": Number(col.count || 1),
+            "focused": col.focused === true,
+            "floating": col.floating === true,
+            "mode": String(col.mode || "normal"),
+            "activeWindowId": col.activeWindowId,
+            "cycleIcon": bar.cycleIconFor(col),
+            "cycleLabel": bar.cycleLabelFor(col),
+            "fullscreen": st.fullscreen === true,
+            "edgeMax": st.edgeMax === true,
+            "columnMax": st.columnMax === true,
+            "wide": st.wide === true
+        };
+    }
+
+    function tabRowDiffers(row, next) {
+        return String(row.key) !== next.key
+            || String(row.appId) !== next.appId
+            || String(row.title) !== next.title
+            || Number(row.count) !== next.count
+            || (row.focused === true) !== next.focused
+            || (row.floating === true) !== next.floating
+            || String(row.mode) !== next.mode
+            || String(row.activeWindowId) !== String(next.activeWindowId)
+            || String(row.cycleIcon) !== next.cycleIcon
+            || String(row.cycleLabel) !== next.cycleLabel
+            || (row.fullscreen === true) !== next.fullscreen
+            || (row.edgeMax === true) !== next.edgeMax
+            || (row.columnMax === true) !== next.columnMax
+            || (row.wide === true) !== next.wide;
+    }
+
+    function syncTabsModel() {
+        var cols = bar.columns || [];
+        // remove abas que sumiram
+        for (var i = tabsModel.count - 1; i >= 0; i--) {
+            var key = String(tabsModel.get(i).key);
+            var exists = false;
+            for (var k = 0; k < cols.length; k++) {
+                if (String(cols[k].key) === key) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists)
+                tabsModel.remove(i);
+        }
+        // reordena/atualiza in-place
+        for (var pos = 0; pos < cols.length; pos++) {
+            var next = bar.buildTabRow(cols[pos]);
+            var found = -1;
+            for (var j = pos; j < tabsModel.count; j++) {
+                if (String(tabsModel.get(j).key) === next.key) {
+                    found = j;
+                    break;
+                }
+            }
+            if (found === -1) {
+                tabsModel.insert(pos, next);
+            } else {
+                if (found !== pos)
+                    tabsModel.move(found, pos, 1);
+                var row = tabsModel.get(pos);
+                if (bar.tabRowDiffers(row, next))
+                    tabsModel.set(pos, next);
+            }
+        }
+    }
+
+    function revealFocusedTab() {
+        var focusedIdx = -1;
+        for (var i = 0; i < tabsModel.count; i++) {
+            if (tabsModel.get(i).focused === true) {
+                focusedIdx = i;
+                break;
+            }
+        }
+        if (focusedIdx < 0 || focusedIdx >= tabsView.count)
+            return;
+        var item = tabsView.itemAtIndex(focusedIdx);
+        if (!item)
+            return;
+        var maxX = Math.max(0, tabsView.contentWidth - tabsView.width);
+        var targetX = tabsView.contentX;
+        var itemX = item.x;
+        var itemW = item.width;
+        if (itemX < tabsView.contentX)
+            targetX = itemX;
+        else if (itemX + itemW > tabsView.contentX + tabsView.width)
+            targetX = itemX + itemW - tabsView.width;
+        targetX = Math.max(0, Math.min(maxX, targetX));
+        if (Math.abs(targetX - tabsView.contentX) < 0.5)
+            return;
+        if (Theme.reduceMotion) {
+            tabsView.contentX = targetX;
+            return;
+        }
+        tabScrollAnim.stop();
+        tabScrollAnim.to = targetX;
+        tabScrollAnim.start();
+    }
+
+    NumberAnimation {
+        id: tabScrollAnim
+        target: tabsView
+        property: "contentX"
+        duration: Theme.effectiveDurMedium
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.curveStandard
+    }
+
+    function cycleTabAt(index) {
+        if (index < 0 || index >= tabsModel.count)
+            return;
+        var it = tabsModel.get(index);
+        if (!bar.niri || it.activeWindowId === undefined || it.activeWindowId === null)
+            return;
+        bar.niri.cycleColumn({
+            "activeWindowId": it.activeWindowId,
+            "floating": it.floating === true,
+            "state": {
+                "fullscreen": it.fullscreen === true,
+                "edgeMax": it.edgeMax === true,
+                "columnMax": it.columnMax === true,
+                "wide": it.wide === true
+            }
+        });
     }
 
     // ── Apps / desktop entries ──────────────────────────────────────────
@@ -200,54 +390,82 @@ PanelWindow {
         opacity: 0.9
     }
 
-    component WorkspaceDots: Row {
-        spacing: 2
-        visible: bar.showDots
+    component WorkspaceDots: Item {
+        id: dotsRoot
 
-        Repeater {
-            model: bar.niri ? bar.niri.workspaceDots : []
-            delegate: Item {
-                width: 20
-                height: 30
+        implicitWidth: bar.dotCount > 0 ? (bar.dotCount * 22 - 2) : 0
+        implicitHeight: 30
+        Layout.alignment: Qt.AlignVCenter
 
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: modelData.active ? 18 : 6
-                    height: 6
-                    radius: 3
-                    color: modelData.active ? Theme.accent : Theme.textSecondary
-                    opacity: modelData.active ? 1.0 : (dotMouse.containsMouse ? 0.8 : 0.38)
+        Row {
+            id: dotsRow
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
 
-                    Behavior on width {
-                        NumberAnimation {
-                            duration: Theme.effectiveDurBase
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Theme.curveStandard
+            Repeater {
+                model: bar.niri ? bar.niri.workspaceDots : []
+                delegate: Item {
+                    width: 20
+                    height: 30
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 6
+                        height: 6
+                        radius: 3
+                        color: modelData.urgent === true ? Theme.gold : Theme.textSecondary
+                        opacity: modelData.active ? 0.0 : (dotMouse.containsMouse ? 0.9 : 0.38)
+                        scale: modelData.active ? 0.4 : (dotMouse.containsMouse ? 1.55 : 1.0)
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Theme.effectiveDurBase
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.curveStandard
+                            }
+                        }
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: Theme.effectiveDurFast
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.curveStandard
+                            }
                         }
                     }
-                    Behavior on opacity {
-                        NumberAnimation { duration: Theme.effectiveDurFast }
+
+                    MouseArea {
+                        id: dotMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: bar.niri.focusWorkspace(modelData)
                     }
                 }
+            }
+        }
 
-                Rectangle {
-                    visible: modelData.urgent === true
-                    anchors.centerIn: parent
-                    width: 14
-                    height: 14
-                    radius: 7
-                    color: Theme.withAlpha(Theme.gold, 0.18)
-                    border.width: 1
-                    border.color: Theme.withAlpha(Theme.gold, 0.55)
-                }
+        // Pill que desliza até o workspace ativo (estável, fora do Repeater).
+        Rectangle {
+            id: activePill
+            visible: bar.activeDotIndex >= 0 && bar.dotCount > 0
+            width: 18
+            height: 6
+            radius: 3
+            y: (dotsRoot.height - height) / 2
+            x: bar.activeDotIndex >= 0 ? bar.activeDotIndex * 22 + 1 : 1
+            color: Theme.accent
+            z: 1
 
-                MouseArea {
-                    id: dotMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: bar.niri.focusWorkspace(modelData)
+            Behavior on x {
+                NumberAnimation {
+                    duration: Theme.effectiveDurMedium
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveEmphasized
                 }
+            }
+            Behavior on color {
+                ColorAnimation { duration: Theme.effectiveDurBase }
             }
         }
     }
@@ -267,6 +485,15 @@ PanelWindow {
 
                 width: 30
                 height: 30
+                scale: pinMouse.pressed ? 0.9 : (pinMouse.containsMouse ? 1.06 : 1.0)
+
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Theme.effectiveDurFast
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.curveStandard
+                    }
+                }
 
                 Rectangle {
                     anchors.fill: parent
@@ -305,6 +532,10 @@ PanelWindow {
                     radius: 6
                     color: pin.win && pin.win.is_focused ? Theme.accentContainer : Theme.bgHighest
 
+                    Behavior on color {
+                        ColorAnimation { duration: Theme.effectiveDurBase }
+                    }
+
                     Text {
                         anchors.centerIn: parent
                         text: pin.fallback
@@ -325,6 +556,9 @@ PanelWindow {
                     radius: 1.5
                     color: pin.win && pin.win.is_focused ? Theme.accent : Theme.textSecondary
                     opacity: pin.win && pin.win.is_focused ? 1.0 : 0.7
+
+                    Behavior on color { ColorAnimation { duration: Theme.effectiveDurBase } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.effectiveDurFast } }
                 }
 
                 MouseArea {
@@ -402,63 +636,59 @@ PanelWindow {
     component TabItem: Rectangle {
         id: tab
 
-        property var col: modelData
-        readonly property var colState: col.state || ({})
-        readonly property string iconSrc: bar.appIconSource(col.appId)
-        readonly property string title: {
-            var t = String(col.title || "");
+        required property string key
+        required property string appId
+        required property string title
+        required property int count
+        required property bool focused
+        required property bool floating
+        required property string mode
+        required property var activeWindowId
+        required property string cycleIcon
+        required property string cycleLabel
+        required property bool fullscreen
+        required property bool edgeMax
+        required property bool columnMax
+        required property bool wide
+
+        readonly property string iconSrc: bar.appIconSource(tab.appId)
+        readonly property string displayTitle: {
+            var t = String(tab.title || "");
             if (t.length > 0)
                 return t;
-            return bar.appDisplayName(col.appId);
+            return bar.appDisplayName(tab.appId);
         }
         readonly property string fallback: {
-            var n = bar.appDisplayName(col.appId);
+            var n = bar.appDisplayName(tab.appId);
             return n.length > 0 ? n.charAt(0).toUpperCase() : "?";
         }
         readonly property real titleWidth: {
-            var w = titleMetrics.advanceWidth(title);
+            var w = titleMetrics.advanceWidth(displayTitle);
             return Math.min(Theme.tabTitleMaxWidth, Math.max(12, w + 2));
         }
         readonly property real actionsWidth: Theme.tabActionPx * 2 + Theme.tabActionGap
-        readonly property bool showActions: col.focused
-        readonly property string cycleIcon: {
-            if (col.floating)
-                return "maximize";
-            if (col.mode === "max")
-                return "restore";
-            if (col.mode === "wide")
-                return "maximize";
-            return "expand";
-        }
-        readonly property string cycleLabel: {
-            if (col.floating)
-                return "Maximize app";
-            if (col.mode === "max")
-                return "Restore app";
-            if (col.mode === "wide")
-                return "Maximize app";
-            return "Expand column to " + String(Theme.wideColumnPercent) + "%";
-        }
+        readonly property bool showActions: tab.focused
 
         FontMetrics {
             id: titleMetrics
             font.family: Theme.fontFamily
             font.pixelSize: Theme.compactStrongSize
-            font.weight: col.focused ? Theme.compactStrongWeight : Theme.compactWeight
+            font.weight: tab.focused ? Theme.compactStrongWeight : Theme.compactWeight
         }
 
         // Aba focada cresce para mostrar as ações; inativas ficam compactas.
-        width: Math.max(col.focused ? 104 : 58, Math.min(Theme.tabMaxWidth,
+        width: Math.max(tab.focused ? 104 : 58, Math.min(Theme.tabMaxWidth,
             8 + Theme.tabIconPx + 6 + titleWidth + 8
-            + (col.focused ? 6 + actionsWidth + 4 : 0)))
+            + (tab.focused ? 6 + actionsWidth + 4 : 0)))
         height: Theme.tabHeight
         radius: Theme.tabRadius
-        color: col.focused
+        color: tab.focused
             ? Theme.tabActiveBg
             : (tabMouse.containsMouse ? Theme.hoverBg : "transparent")
-        border.width: col.focused ? 1 : 0
-        border.color: Theme.tabActiveBorder
-        opacity: col.focused ? 1.0 : 0.94
+        border.width: 1
+        border.color: tab.focused ? Theme.tabActiveBorder : "transparent"
+        opacity: tab.focused ? 1.0 : 0.94
+        scale: tabMouse.pressed ? 0.985 : (tabMouse.containsMouse && !tab.focused ? 1.012 : 1.0)
 
         Behavior on width {
             NumberAnimation {
@@ -474,8 +704,18 @@ PanelWindow {
                 easing.bezierCurve: Theme.curveStandard
             }
         }
+        Behavior on border.color {
+            ColorAnimation { duration: Theme.effectiveDurBase }
+        }
         Behavior on opacity {
-            NumberAnimation { duration: Theme.effectiveDurFast }
+            NumberAnimation { duration: Theme.effectiveDurBase }
+        }
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.effectiveDurFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
         }
 
         // Ícone do app + contagem de janelas na coluna
@@ -502,12 +742,14 @@ PanelWindow {
                 anchors.fill: parent
                 visible: !tabIconImg.visible
                 radius: 5
-                color: tab.col.focused ? Theme.accentContainer : Theme.bgHighest
+                color: tab.focused ? Theme.accentContainer : Theme.bgHighest
+
+                Behavior on color { ColorAnimation { duration: Theme.effectiveDurBase } }
 
                 Text {
                     anchors.centerIn: parent
                     text: tab.fallback
-                    color: tab.col.focused ? Theme.accentContainerText : Theme.textSecondary
+                    color: tab.focused ? Theme.accentContainerText : Theme.textSecondary
                     font.family: Theme.fontFamily
                     font.pixelSize: 9
                     font.weight: Theme.captionStrongWeight
@@ -515,7 +757,8 @@ PanelWindow {
             }
 
             Rectangle {
-                visible: tab.col.count > 1
+                id: countBadge
+                visible: tab.count > 1
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.rightMargin: -4
@@ -527,10 +770,21 @@ PanelWindow {
                 border.width: 1
                 border.color: Theme.bgBase
                 z: 2
+                scale: visible ? 1.0 : 0.5
+                opacity: visible ? 1.0 : 0.0
+
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Theme.effectiveDurBase
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.curveStandard
+                    }
+                }
+                Behavior on opacity { NumberAnimation { duration: Theme.effectiveDurFast } }
 
                 Text {
                     anchors.centerIn: parent
-                    text: tab.col.count > 9 ? "9+" : String(tab.col.count)
+                    text: tab.count > 9 ? "9+" : String(tab.count)
                     color: Theme.accentOn
                     font.family: Theme.fontFamily
                     font.pixelSize: 7
@@ -543,20 +797,24 @@ PanelWindow {
             id: titleText
             anchors.left: iconBox.right
             anchors.leftMargin: 6
-            anchors.right: tab.col.focused ? tabActions.left : parent.right
-            anchors.rightMargin: tab.col.focused ? 6 : 8
+            anchors.right: tab.focused ? tabActions.left : parent.right
+            anchors.rightMargin: tab.focused ? 6 : 8
             anchors.verticalCenter: parent.verticalCenter
-            text: tab.title
-            color: tab.col.focused ? Theme.accentContainerText : Theme.textPrimary
+            text: tab.displayTitle
+            color: tab.focused ? Theme.accentContainerText : Theme.textPrimary
             font.family: Theme.fontFamily
             font.pixelSize: Theme.compactStrongSize
-            font.weight: tab.col.focused ? Theme.compactStrongWeight : Theme.compactWeight
+            font.weight: tab.focused ? Theme.compactStrongWeight : Theme.compactWeight
             elide: Text.ElideRight
             maximumLineCount: 1
             wrapMode: Text.NoWrap
+
+            Behavior on color {
+                ColorAnimation { duration: Theme.effectiveDurBase }
+            }
         }
 
-        // Ações inline (ciclo de 3 modos + fechar), só no hover/foco
+        // Ações inline (ciclo de 3 modos + fechar), só na aba focada
         Row {
             id: tabActions
             anchors.right: parent.right
@@ -566,7 +824,7 @@ PanelWindow {
             z: 2
             opacity: tab.showActions ? 1.0 : 0.0
             enabled: tab.showActions
-            scale: tab.showActions ? 1.0 : 0.92
+            scale: tab.showActions ? 1.0 : 0.86
 
             Behavior on opacity {
                 NumberAnimation {
@@ -588,10 +846,10 @@ PanelWindow {
                 iconSize: 13
                 buttonSize: Theme.tabActionPx
                 showBackground: true
-                iconColor: tab.col.focused ? Theme.accentContainerText : Theme.textSecondary
-                hoverIconColor: tab.col.focused ? Theme.accentContainerText : Theme.textPrimary
+                iconColor: tab.focused ? Theme.accentContainerText : Theme.textSecondary
+                hoverIconColor: tab.focused ? Theme.accentContainerText : Theme.textPrimary
                 accessibleName: tab.cycleLabel
-                onClicked: bar.niri.cycleColumn(tab.col)
+                onClicked: bar.cycleTabAt(index)
             }
 
             IconButton {
@@ -600,25 +858,33 @@ PanelWindow {
                 buttonSize: Theme.tabActionPx
                 showBackground: true
                 destructive: true
-                iconColor: tab.col.focused ? Theme.accentContainerText : Theme.textSecondary
+                iconColor: tab.focused ? Theme.accentContainerText : Theme.textSecondary
                 hoverIconColor: Theme.error
                 accessibleName: "Close"
-                onClicked: bar.niri.closeWindow(tab.col.activeWindowId)
+                onClicked: bar.niri.closeWindow(tab.activeWindowId)
             }
         }
 
-        // Indicador discreto da aba ativa
+        // Indicador discreto da aba ativa (desliza/expande ao focar)
         Rectangle {
-            visible: tab.col.focused
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 2
-            width: Math.min(26, Math.max(14, tab.width * 0.2))
+            width: tab.focused ? Math.min(26, Math.max(14, tab.width * 0.2)) : 14
             height: 2
             radius: 1
             color: Theme.accent
-            opacity: 0.9
+            opacity: tab.focused ? 0.9 : 0.0
             z: 2
+
+            Behavior on width {
+                NumberAnimation {
+                    duration: Theme.effectiveDurBase
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveStandard
+                }
+            }
+            Behavior on opacity { NumberAnimation { duration: Theme.effectiveDurBase } }
         }
 
         MouseArea {
@@ -629,10 +895,10 @@ PanelWindow {
             cursorShape: Qt.PointingHandCursor
             onClicked: function(event) {
                 if (event.button === Qt.MiddleButton) {
-                    bar.niri.closeWindow(tab.col.activeWindowId);
+                    bar.niri.closeWindow(tab.activeWindowId);
                     return;
                 }
-                bar.niri.focusWindow(tab.col.activeWindowId);
+                bar.niri.focusWindow(tab.activeWindowId);
             }
         }
     }
@@ -642,6 +908,15 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         color: Theme.barTint
+        opacity: bar.revealed ? 1.0 : 0.0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.effectiveDurMedium
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveDecelerate
+            }
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -667,6 +942,16 @@ PanelWindow {
         anchors.leftMargin: 8
         anchors.rightMargin: 8
         spacing: 6
+        opacity: bar.revealed ? 1.0 : 0.0
+        transform: Translate { y: bar.revealOffset }
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.effectiveDurSlow
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveDecelerate
+            }
+        }
 
         IconButton {
             icon: "apps"
@@ -678,9 +963,7 @@ PanelWindow {
             onClicked: bar.openLauncher()
         }
 
-        WorkspaceDots {
-            Layout.alignment: Qt.AlignVCenter
-        }
+        WorkspaceDots {}
 
         BarSeparator { visible: bar.showDots }
 
@@ -711,15 +994,44 @@ PanelWindow {
                     clip: true
                     spacing: 4
                     boundsBehavior: Flickable.StopAtBounds
-                    model: bar.columns
+                    model: tabsModel
 
                     delegate: TabItem {}
+
+                    add: Transition {
+                        NumberAnimation {
+                            property: "opacity"
+                            from: 0.0
+                            to: 1.0
+                            duration: Theme.effectiveDurBase
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.curveDecelerate
+                        }
+                    }
+                    remove: Transition {
+                        NumberAnimation {
+                            property: "opacity"
+                            to: 0.0
+                            duration: Theme.effectiveDurFast
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.curveAccelerate
+                        }
+                    }
+                    displaced: Transition {
+                        NumberAnimation {
+                            properties: "x,y"
+                            duration: Theme.effectiveDurBase
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.curveStandard
+                        }
+                    }
 
                     onCountChanged: Qt.callLater(bar.revealFocusedTab)
 
                     WheelHandler {
                         acceptedDevices: PointerDevice.Mouse | PointerDevice.Touchpad
                         onWheel: function(event) {
+                            tabScrollAnim.stop();
                             var maxX = Math.max(0, tabsView.contentWidth - tabsView.width);
                             var delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
                             tabsView.contentX = Math.max(0, Math.min(maxX, tabsView.contentX - delta * 0.6));

@@ -13,6 +13,8 @@ ShellRoot {
     Component.onCompleted: {
         Theme.dark = Quickshell.env("BITCUBO_SHELL_LIGHT") !== "1";
         Theme.reduceMotion = Quickshell.env("BITCUBO_SHELL_REDUCE_MOTION") === "1";
+        var scale = Number(Quickshell.env("BITCUBO_MOTION_SCALE"));
+        Theme.motionScale = (isFinite(scale) && scale > 0) ? scale : 1.0;
     }
 
     Niri {

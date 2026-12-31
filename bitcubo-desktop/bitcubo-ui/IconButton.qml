@@ -20,7 +20,16 @@ Item {
 
     implicitWidth: buttonSize
     implicitHeight: buttonSize
+    scale: mouse.pressed ? 0.92 : (mouse.containsMouse ? 1.04 : 1.0)
     Accessible.name: accessibleName.length > 0 ? accessibleName : icon
+
+    Behavior on scale {
+        NumberAnimation {
+            duration: Theme.effectiveDurFast
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.curveStandard
+        }
+    }
 
     Rectangle {
         id: bg

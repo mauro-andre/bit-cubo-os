@@ -11,6 +11,8 @@ QtObject {
     // Tema ativo. O shell/app define no início (env, config ou IPC).
     property bool dark: true
     property bool reduceMotion: false
+    // Escala de depuração/ajuste de motion (1 = tokens normais).
+    property real motionScale: 1
 
     // ── Cores por papel ────────────────────────────────────────────────
     readonly property color bgBase: dark ? "#060c11" : "#ffffff"
@@ -59,12 +61,12 @@ QtObject {
     readonly property int durMedium: 220
     readonly property int durSlow: 300
     readonly property int durEmphasized: 420
-    readonly property int effectiveDurInstant: reduceMotion ? 0 : durInstant
-    readonly property int effectiveDurFast: reduceMotion ? 0 : durFast
-    readonly property int effectiveDurBase: reduceMotion ? 0 : durBase
-    readonly property int effectiveDurMedium: reduceMotion ? 0 : durMedium
-    readonly property int effectiveDurSlow: reduceMotion ? 0 : durSlow
-    readonly property int effectiveDurEmphasized: reduceMotion ? 0 : durEmphasized
+    readonly property int effectiveDurInstant: reduceMotion ? 0 : Math.round(durInstant * motionScale)
+    readonly property int effectiveDurFast: reduceMotion ? 0 : Math.round(durFast * motionScale)
+    readonly property int effectiveDurBase: reduceMotion ? 0 : Math.round(durBase * motionScale)
+    readonly property int effectiveDurMedium: reduceMotion ? 0 : Math.round(durMedium * motionScale)
+    readonly property int effectiveDurSlow: reduceMotion ? 0 : Math.round(durSlow * motionScale)
+    readonly property int effectiveDurEmphasized: reduceMotion ? 0 : Math.round(durEmphasized * motionScale)
     readonly property var curveStandard: [0.2, 0, 0, 1]
     readonly property var curveDecelerate: [0, 0, 0, 1]
     readonly property var curveAccelerate: [0.3, 0, 1, 1]

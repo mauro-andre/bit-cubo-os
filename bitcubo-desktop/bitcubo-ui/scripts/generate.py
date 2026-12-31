@@ -72,7 +72,9 @@ def generate_theme(tokens: dict) -> str:
     out.append("    id: theme\n")
     out.append("    // Tema ativo. O shell/app define no início (env, config ou IPC).")
     out.append("    property bool dark: true")
-    out.append("    property bool reduceMotion: false\n")
+    out.append("    property bool reduceMotion: false")
+    out.append("    // Escala de depuração/ajuste de motion (1 = tokens normais).")
+    out.append("    property real motionScale: 1\n")
     out.append("    // ── Cores por papel ────────────────────────────────────────────────")
     dark = tokens["color"]["dark"]
     light = tokens["color"]["light"]
@@ -98,12 +100,8 @@ def generate_theme(tokens: dict) -> str:
     durations = motion["duration"]
     for name, value in durations.items():
         out.append(f"    readonly property int dur{name[0].upper() + name[1:]}: {int(value)}")
-    out.append("    readonly property int effectiveDurInstant: reduceMotion ? 0 : durInstant")
-    out.append("    readonly property int effectiveDurFast: reduceMotion ? 0 : durFast")
-    out.append("    readonly property int effectiveDurBase: reduceMotion ? 0 : durBase")
-    out.append("    readonly property int effectiveDurMedium: reduceMotion ? 0 : durMedium")
-    out.append("    readonly property int effectiveDurSlow: reduceMotion ? 0 : durSlow")
-    out.append("    readonly property int effectiveDurEmphasized: reduceMotion ? 0 : durEmphasized")
+    for name in ("Instant", "Fast", "Base", "Medium", "Slow", "Emphasized"):
+        out.append(f"    readonly property int effectiveDur{name}: reduceMotion ? 0 : Math.round(dur{name} * motionScale)")
     for name, curve in motion["easing"].items():
         out.append(f"    readonly property var curve{name[0].upper() + name[1:]}: {qml_curve(curve)}")
 
