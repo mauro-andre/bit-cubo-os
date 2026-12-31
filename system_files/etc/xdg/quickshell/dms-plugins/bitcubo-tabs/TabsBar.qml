@@ -42,6 +42,16 @@ PluginComponent {
     readonly property int tabTitleGap: 6
     readonly property int plusButtonWidth: 32
     readonly property int maxVisibleWorkspaces: 5
+    readonly property int wideColumnPercentMin: 55
+    readonly property int wideColumnPercentMax: 90
+    readonly property int defaultColumnPercent: 50
+    readonly property int wideColumnPercent: {
+        var raw = (pluginData && pluginData.wideColumnPercent !== undefined && pluginData.wideColumnPercent !== null)
+            ? Number(pluginData.wideColumnPercent) : 65;
+        if (!isFinite(raw))
+            raw = 65;
+        return Math.max(root.wideColumnPercentMin, Math.min(root.wideColumnPercentMax, Math.round(raw)));
+    }
     property int layoutRevision: 0
     property bool startupNudge: false
     readonly property real tabMaxAreaWidth: {
@@ -293,6 +303,10 @@ PluginComponent {
         target: root
         function onWebRevisionChanged() { root.scheduleTabsSync(); }
         function onDesktopRevisionChanged() { root.scheduleTabsSync(); }
+        function onWideColumnPercentChanged() {
+            root.layoutRevision++;
+            root.scheduleTabsSync();
+        }
     }
 
     Connections {
@@ -907,7 +921,8 @@ PluginComponent {
             "floating": !!(win && win.is_floating),
             "fullscreen": false,
             "edgeMax": false,
-            "columnMax": false
+            "columnMax": false,
+            "wide": false
         };
         if (!win)
             return st;
@@ -932,6 +947,9 @@ PluginComponent {
                 && Math.abs(th - ah) <= 4.5
                 && th < oh - 0.75;
             st.columnMax = !st.fullscreen && !st.edgeMax && tw >= aw * 0.92;
+            var wideRatio = root.wideColumnPercent / 100.0;
+            st.wide = !st.floating && !st.fullscreen && !st.edgeMax && !st.columnMax
+                && aw > 0 && Math.abs((tw / aw) - wideRatio) <= 0.035;
         }
         return st;
     }
@@ -1128,11 +1146,97 @@ PluginComponent {
         Quickshell.execDetached(["niri", "msg", "action", "close-window", "--id", String(item.activeWindowId)]);
     }
 
-    function toggleItemMaximize(item) {
+    function niriActionsOnWindow(windowId, actions) {
+        if (windowId === undefined || windowId === null || windowId === "" || !actions || actions.length === 0)
+            return;
+        var cmd = "niri msg action focus-window --id " + String(windowId);
+        for (var i = 0; i < actions.length; i++)
+            cmd += " && niri msg action " + actions[i];
+        Quickshell.execDetached(["sh", "-c", cmd]);
+    }
+
+    function itemColumnMode(st) {
+        if (!st)
+            return "normal";
+        if (st.floating)
+            return st.edgeMax ? "max" : "normal";
+        if (st.fullscreen || st.edgeMax || st.columnMax)
+            return "max";
+        if (st.wide)
+            return "wide";
+        return "normal";
+    }
+
+    function columnModeLabel(mode, floating) {
+        if (mode === "max")
+            return root.tr("Restore app");
+        if (mode === "wide")
+            return root.tr("Maximize app");
+        if (floating)
+            return root.tr("Maximize app");
+        return root.tr("Expand column to %1%", root.wideColumnPercent);
+    }
+
+    function columnModeIcon(mode, floating) {
+        if (mode === "max")
+            return "width_normal";
+        if (mode === "wide")
+            return "open_in_full";
+        if (floating)
+            return "open_in_full";
+        return "view_column";
+    }
+
+    function setItemColumnPercent(item, percent) {
         var win = root.activeWindowForItem(item);
         if (!win)
             return;
-        root.niriActionOnWindow(win.id, "maximize-window-to-edges");
+        var st = root.windowState(win);
+        if (st.floating)
+            return;
+        var actions = [];
+        if (st.fullscreen)
+            actions.push("fullscreen-window");
+        if (st.edgeMax)
+            actions.push("maximize-window-to-edges");
+        if (st.columnMax)
+            actions.push("maximize-column");
+        actions.push("set-column-width \"" + String(Math.round(percent)) + "%\"");
+        root.niriActionsOnWindow(win.id, actions);
+    }
+
+    function cycleItemWindowMode(item) {
+        var win = root.activeWindowForItem(item);
+        if (!win)
+            return;
+        var st = root.windowState(win);
+        if (st.floating) {
+            root.niriActionOnWindow(win.id, "maximize-window-to-edges");
+            return;
+        }
+        if (st.fullscreen) {
+            root.niriActionOnWindow(win.id, "fullscreen-window");
+            return;
+        }
+        if (st.edgeMax) {
+            root.niriActionsOnWindow(win.id, [
+                "maximize-window-to-edges",
+                "set-column-width \"" + String(root.defaultColumnPercent) + "%\""
+            ]);
+            return;
+        }
+        if (st.columnMax) {
+            root.niriActionsOnWindow(win.id, [
+                "maximize-column",
+                "set-column-width \"" + String(root.defaultColumnPercent) + "%\""
+            ]);
+            return;
+        }
+        if (st.wide) {
+            root.niriActionOnWindow(win.id, "maximize-window-to-edges");
+            return;
+        }
+        root.setItemColumnPercent(item, root.wideColumnPercent);
     }
 
     function beginPress(kind, index, x) {
@@ -1388,7 +1492,11 @@ PluginComponent {
         readonly property var pinWindow: isPin && cellData ? root.findAppWindow(cellData.appId) : null
         readonly property bool pinFocused: !!(pinWindow && pinWindow.is_focused)
         readonly property var activeWindow: !isPin && cellData ? root.activeWindowForItem(cellData) : null
-        readonly property bool maximized: activeWindow ? root.windowState(activeWindow).edgeMax : false
+        readonly property var activeState: activeWindow ? root.windowState(activeWindow) : null
+        readonly property string columnMode: root.itemColumnMode(activeState)
+        readonly property bool floatingWindow: activeState ? activeState.floating === true : false
+        readonly property string tabActionIcon: root.columnModeIcon(columnMode, floatingWindow)
+        readonly property string tabActionLabel: root.columnModeLabel(columnMode, floatingWindow)
         readonly property bool showActions: !isPin && (hovered || focused) && !root.dragging
         readonly property int notificationCount: isPin ? 0 : root.notificationCountForItem(cellData)
 
@@ -1661,10 +1769,10 @@ PluginComponent {
                 }
 
                 TabActionButton {
-                    iconName: cell.maximized ? "width_normal" : "open_in_full"
+                    iconName: cell.tabActionIcon
                     iconColor: cell.focused ? Theme.onSelectedContainer : Theme.surfaceText
-                    accessibleName: cell.maximized ? root.tr("Restore app") : root.tr("Maximize app")
-                    onClicked: root.toggleItemMaximize(cell.cellData)
+                    accessibleName: cell.tabActionLabel
+                    onClicked: root.cycleItemWindowMode(cell.cellData)
                 }
 
                 TabActionButton {
@@ -1820,6 +1928,12 @@ PluginComponent {
                 });
 
                 if (!floating) {
+                    items.push({
+                        "type": "item",
+                        "icon": "view_column",
+                        "text": root.tr("Column at %1%", root.wideColumnPercent),
+                        "action": () => root.setItemColumnPercent(d, root.wideColumnPercent)
+                    });
                     items.push({
                         "type": "item",
                         "icon": st.columnMax ? "width_normal" : "view_column",

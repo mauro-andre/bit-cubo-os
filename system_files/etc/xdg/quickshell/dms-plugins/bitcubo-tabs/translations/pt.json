@@ -91,5 +91,17 @@
   },
   "Dismiss notifications (%1)": {
     "Dismiss notifications (%1)": "Limpar notificações (%1)"
+  },
+  "Wide column width": {
+    "Wide column width": "Largura da coluna intermediária"
+  },
+  "Intermediate column width used by the tab button. Does not change niri's default 50% column width.": {
+    "Intermediate column width used by the tab button. Does not change niri's default 50% column width.": "Largura da coluna intermediária usada pelo botão da aba. Não altera a largura padrão de 50% do niri."
+  },
+  "Expand column to %1%": {
+    "Expand column to %1%": "Ampliar coluna para %1%"
+  },
+  "Column at %1%": {
+    "Column at %1%": "Coluna em %1%"
   }
 }

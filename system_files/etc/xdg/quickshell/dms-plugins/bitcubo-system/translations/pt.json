@@ -130,5 +130,20 @@
   },
   "Reboot": {
     "Reboot": "Reiniciar"
+  },
+  "When the update finishes": {
+    "When the update finishes": "Ao terminar a atualização"
+  },
+  "Shut down": {
+    "Shut down": "Desligar"
+  },
+  "Restarting in %1 s…": {
+    "Restarting in %1 s…": "Reiniciando em %1 s…"
+  },
+  "Shutting down in %1 s…": {
+    "Shutting down in %1 s…": "Desligando em %1 s…"
+  },
+  "Click the selected option again to cancel.": {
+    "Click the selected option again to cancel.": "Clique novamente na opção selecionada para cancelar."
   }
 }

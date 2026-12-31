@@ -32,6 +32,9 @@ PluginComponent {
     property string latestDigest: ""
     property string latestSize: ""
     property string verifyRaw: ""
+    // Ação escolhida durante a atualização: "" (nada), "reboot" ou "poweroff".
+    property string postUpdateAction: ""
+    property int postActionSeconds: 0
 
     // Translations: pt-BR/pt use the plugin catalog; all other locales fall back to English.
     function tr(term) {
@@ -222,11 +225,39 @@ PluginComponent {
         sawSuccess = false;
         sawUpdateError = false;
         authFailed = false;
+        postActionSeconds = 0;
+        postUpdateAction = "";
         updateProc.running = true;
     }
 
     function onReboot() {
         Quickshell.execDetached(["systemctl", "reboot"]);
+    }
+
+    function togglePostUpdateAction(action) {
+        if (root.busyMode !== "update" && root.postActionSeconds <= 0)
+            return;
+        if (root.postUpdateAction === action)
+            root.postUpdateAction = "";
+        else
+            root.postUpdateAction = action;
+        if (root.postActionSeconds > 0) {
+            if (root.postUpdateAction === "") {
+                root.postActionSeconds = 0;
+            } else {
+                root.postActionSeconds = 5;
+            }
+        }
+    }
+
+    function runPostUpdateAction() {
+        var action = root.postUpdateAction;
+        root.postActionSeconds = 0;
+        root.postUpdateAction = "";
+        if (action === "reboot")
+            Quickshell.execDetached(["systemctl", "reboot"]);
+        else if (action === "poweroff")
+            Quickshell.execDetached(["systemctl", "poweroff"]);
     }
 
     function handleUpdateLine(rawLine) {
@@ -364,6 +395,7 @@ PluginComponent {
         busy = "";
         busyMode = "";
         progressIndeterminate = false;
+        var updateSucceeded = false;
 
         if (exitCode === 126 || exitCode === 127 || authFailed) {
             failed = true;
@@ -385,14 +417,36 @@ PluginComponent {
             latestVersion = root.version;
             latestDigest = root.currentDigest;
             latestSize = "";
+            updateSucceeded = true;
         } else if (!errorText) {
             failed = false;
             stageText = "";
+        }
+
+        if (updateSucceeded && root.postUpdateAction !== "") {
+            root.postActionSeconds = 5;
+        } else {
+            root.postActionSeconds = 0;
+            root.postUpdateAction = "";
         }
         refresh();
     }
 
     Component.onCompleted: refresh()
+
+    Timer {
+        id: postActionTimer
+        interval: 1000
+        repeat: true
+        running: root.postActionSeconds > 0
+        onTriggered: {
+            if (root.postActionSeconds > 1) {
+                root.postActionSeconds -= 1;
+            } else {
+                root.runPostUpdateAction();
+            }
+        }
+    }
 
     Timer {
         interval: 60000
@@ -478,6 +532,44 @@ PluginComponent {
     }
 
     verticalBarPill: horizontalBarPill
+
+    component PostActionChip: Rectangle {
+        id: chip
+        property string action: ""
+        property string label: ""
+        property string iconName: ""
+        readonly property bool selected: root.postUpdateAction === chip.action
+        height: 38
+        radius: Theme.cornerRadius
+        color: chip.selected ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.06)
+        border.width: chip.selected ? 0 : 1
+        border.color: Theme.withAlpha(Theme.surfaceText, 0.14)
+
+        Row {
+            anchors.centerIn: parent
+            spacing: Theme.spacingXS
+
+            DIcon {
+                name: chip.iconName
+                size: Theme.fontSizeMedium + 2
+                color: chip.selected ? Theme.onPrimary : Theme.surfaceText
+            }
+
+            StyledText {
+                text: chip.label
+                font.pixelSize: Theme.fontSizeSmall
+                font.weight: Theme.fontWeightMedium
+                color: chip.selected ? Theme.onPrimary : Theme.surfaceText
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.togglePostUpdateAction(chip.action)
+        }
+    }
 
     popoutWidth: 400
     popoutHeight: 520
@@ -618,6 +710,71 @@ PluginComponent {
                     }
                 }
 
+                // Ações opcionais ao término da atualização (sem seleção = nada)
+                Rectangle {
+                    visible: root.busyMode === "update" || root.postActionSeconds > 0
+                    width: parent.width
+                    height: postActionColumn.implicitHeight + Theme.spacingM * 2
+                    radius: Theme.cornerRadius
+                    color: Theme.withAlpha(Theme.primary, 0.06)
+
+                    Column {
+                        id: postActionColumn
+                        anchors.fill: parent
+                        anchors.margins: Theme.spacingM
+                        spacing: Theme.spacingS
+
+                        StyledText {
+                            width: parent.width
+                            text: root.tr("When the update finishes")
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.weight: Theme.fontWeightMedium
+                            color: Theme.surfaceText
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Row {
+                            width: parent.width
+                            spacing: Theme.spacingS
+
+                            PostActionChip {
+                                width: (parent.width - parent.spacing) / 2
+                                action: "reboot"
+                                iconName: "restart_alt"
+                                label: root.tr("Reboot")
+                            }
+
+                            PostActionChip {
+                                width: (parent.width - parent.spacing) / 2
+                                action: "poweroff"
+                                iconName: "power_settings_new"
+                                label: root.tr("Shut down")
+                            }
+                        }
+
+                        StyledText {
+                            visible: root.postActionSeconds > 0
+                            width: parent.width
+                            text: root.postUpdateAction === "reboot"
+                                ? root.tr("Restarting in %1 s…", root.postActionSeconds)
+                                : root.tr("Shutting down in %1 s…", root.postActionSeconds)
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.weight: Theme.fontWeightMedium
+                            color: Theme.primary
+                            wrapMode: Text.WordWrap
+                        }
+
+                        StyledText {
+                            visible: root.postActionSeconds > 0
+                            width: parent.width
+                            text: root.tr("Click the selected option again to cancel.")
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.surfaceVariantText
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+
                 // Erro amigável
                 Rectangle {
                     visible: root.errorText.length > 0 && root.busy.length === 0
@@ -681,7 +838,7 @@ PluginComponent {
                         : (root.verifyDone && !root.updateAvailable ? root.tr("Update anyway")
                             : (root.staged ? root.tr("Update again") : root.tr("Update now")))
                     iconName: "download"
-                    enabled: root.busy.length === 0
+                    enabled: root.busy.length === 0 && root.postActionSeconds === 0
                     onClicked: root.onUpdate()
                 }
 
@@ -694,7 +851,7 @@ PluginComponent {
                         text: root.tr("Verify")
                         iconName: "search"
                         variant: "tonal"
-                        enabled: root.busy.length === 0
+                        enabled: root.busy.length === 0 && root.postActionSeconds === 0
                         onClicked: root.onVerify()
                     }
 
@@ -703,7 +860,7 @@ PluginComponent {
                         text: root.tr("Reboot")
                         iconName: "restart_alt"
                         variant: "tonal"
-                        enabled: root.staged && root.busy.length === 0
+                        enabled: root.staged && root.busy.length === 0 && root.postActionSeconds === 0
                         onClicked: root.onReboot()
                     }
                 }
