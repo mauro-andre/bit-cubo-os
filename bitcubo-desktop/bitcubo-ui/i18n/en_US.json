@@ -105,7 +105,22 @@
     "controlCenter.pairing": "Pairing…",
     "controlCenter.paired": "Paired",
     "controlCenter.scanning": "Scanning…",
-    "controlCenter.wifiOff": "Wi-Fi is off"
+    "controlCenter.wifiOff": "Wi-Fi is off",
+    "controlCenter.powerProfile": "Power profile",
+    "controlCenter.performance": "Performance",
+    "controlCenter.balanced": "Balanced",
+    "controlCenter.powerSaver": "Power saver",
+    "settings.updates": "Updates",
+    "settings.updatesDesc": "System image and Flatpak packages are updated through uupd",
+    "updates.current": "Installed version",
+    "updates.staged": "Staged image",
+    "updates.stagedReady": "%1 ready — reboot to apply",
+    "updates.check": "Check for updates",
+    "updates.checking": "Checking…",
+    "updates.latest": "You are on the latest version",
+    "updates.available": "New version available: %1",
+    "updates.error": "Could not check for updates",
+    "updates.applyNote": "Applying updates and reboot/power-off actions will come with the polkit agent."
   },
   "date": {
     "daysShort": [

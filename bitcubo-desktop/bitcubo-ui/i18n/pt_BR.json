@@ -105,7 +105,22 @@
     "controlCenter.pairing": "Pareando…",
     "controlCenter.paired": "Pareado",
     "controlCenter.scanning": "Buscando…",
-    "controlCenter.wifiOff": "Wi-Fi desligado"
+    "controlCenter.wifiOff": "Wi-Fi desligado",
+    "controlCenter.powerProfile": "Perfil de energia",
+    "controlCenter.performance": "Desempenho",
+    "controlCenter.balanced": "Equilibrado",
+    "controlCenter.powerSaver": "Econômico",
+    "settings.updates": "Atualizações",
+    "settings.updatesDesc": "Imagem do sistema e pacotes Flatpak são atualizados pelo uupd",
+    "updates.current": "Versão instalada",
+    "updates.staged": "Imagem preparada",
+    "updates.stagedReady": "%1 pronta — reinicie para aplicar",
+    "updates.check": "Verificar atualizações",
+    "updates.checking": "Verificando…",
+    "updates.latest": "Você está na versão mais recente",
+    "updates.available": "Nova versão disponível: %1",
+    "updates.error": "Não foi possível verificar atualizações",
+    "updates.applyNote": "Aplicar atualizações e ações de reiniciar/desligar virão com o agente polkit."
   },
   "date": {
     "daysShort": [

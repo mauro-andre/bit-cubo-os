@@ -24,7 +24,7 @@ bitcubo-desktop/
 │   ├── NotificationCenter.qml    # central de notificações (overlay à direita)
 │   ├── NotificationToasts.qml    # toasts de notificação (canto superior direito)
 │   ├── ControlCenter.qml         # control center (toggles, áudio, rede, brilho, bateria)
-│   ├── Settings.qml              # painel de configurações (aparência/barra/notificações/atalhos/sobre)
+│   ├── Settings.qml              # painel de configurações (aparência/barra/notificações/atualizações/atalhos/sobre)
 │   ├── Background.qml            # wallpaper da marca na camada background
 │   └── qmldir
 └── bitcubo-ui/                   # design system (módulo BitCubo.UI)
@@ -119,6 +119,9 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Bluetooth**: **lista de dispositivos** quando o adaptador está ligado, com busca
   ativa enquanto o painel está aberto; clique conecta/desconecta (pareados) ou pareia
   (novos), com estados Conectado/Pareado/Pareando em cores de estado.
+- **Perfil de energia**: chips Desempenho/Equilibrado/Econômico via
+  `Quickshell.Services.UPower` (`PowerProfiles`, power-profiles-daemon); o cartão só
+  aparece quando o daemon responde.
 - **Brilho** via `brightnessctl` (somente quando há backlight); **Bateria** via
   `Quickshell.Services.UPower` (somente em laptop com bateria).
 - Botão de engrenagem abre o painel de Configurações; fecha com Esc/clique fora.
@@ -129,11 +132,13 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   `bitcubo-shell settings toggle` ou IPC `settings toggle`.
 - Páginas: **Aparência** (tema, idioma, reduzir movimento), **Barra e abas**
   (largura da coluna estendida 55–90% com `BitSlider` + lista de pins com remover),
-  **Notificações** (DND e limpar histórico), **Atalhos** (lista dos atalhos do shell) e
+  **Notificações** (DND e limpar histórico), **Atualizações** (versão instalada e
+  imagem preparada via `pkexec bootc status --json`, verificação com
+  `pkexec bootc upgrade --check`), **Atalhos** (lista dos atalhos do shell) e
   **Sobre** (versão, runtime, compositor, caminho do settings).
 - Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell.
-- Ainda não cobre: seletor de redes Wi-Fi/senha, pareamento Bluetooth, perfis de energia,
-  atualizações, web apps/terminal e editor de binds do niri.
+- Ainda não cobre: aplicar atualizações/ações de energia (dependem do agente polkit),
+  web apps/terminal e editor de binds do niri.
 
 ## Tray SNI (Fase 3)
 

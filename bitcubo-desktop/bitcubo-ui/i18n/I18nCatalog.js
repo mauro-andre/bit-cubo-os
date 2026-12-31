@@ -109,7 +109,22 @@ var catalogs = {
     "controlCenter.pairing": "Pairing…",
     "controlCenter.paired": "Paired",
     "controlCenter.scanning": "Scanning…",
-    "controlCenter.wifiOff": "Wi-Fi is off"
+    "controlCenter.wifiOff": "Wi-Fi is off",
+    "controlCenter.powerProfile": "Power profile",
+    "controlCenter.performance": "Performance",
+    "controlCenter.balanced": "Balanced",
+    "controlCenter.powerSaver": "Power saver",
+    "settings.updates": "Updates",
+    "settings.updatesDesc": "System image and Flatpak packages are updated through uupd",
+    "updates.current": "Installed version",
+    "updates.staged": "Staged image",
+    "updates.stagedReady": "%1 ready — reboot to apply",
+    "updates.check": "Check for updates",
+    "updates.checking": "Checking…",
+    "updates.latest": "You are on the latest version",
+    "updates.available": "New version available: %1",
+    "updates.error": "Could not check for updates",
+    "updates.applyNote": "Applying updates and reboot/power-off actions will come with the polkit agent."
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -216,7 +231,22 @@ var catalogs = {
     "controlCenter.pairing": "Pareando…",
     "controlCenter.paired": "Pareado",
     "controlCenter.scanning": "Buscando…",
-    "controlCenter.wifiOff": "Wi-Fi desligado"
+    "controlCenter.wifiOff": "Wi-Fi desligado",
+    "controlCenter.powerProfile": "Perfil de energia",
+    "controlCenter.performance": "Desempenho",
+    "controlCenter.balanced": "Equilibrado",
+    "controlCenter.powerSaver": "Econômico",
+    "settings.updates": "Atualizações",
+    "settings.updatesDesc": "Imagem do sistema e pacotes Flatpak são atualizados pelo uupd",
+    "updates.current": "Versão instalada",
+    "updates.staged": "Imagem preparada",
+    "updates.stagedReady": "%1 pronta — reinicie para aplicar",
+    "updates.check": "Verificar atualizações",
+    "updates.checking": "Verificando…",
+    "updates.latest": "Você está na versão mais recente",
+    "updates.available": "Nova versão disponível: %1",
+    "updates.error": "Não foi possível verificar atualizações",
+    "updates.applyNote": "Aplicar atualizações e ações de reiniciar/desligar virão com o agente polkit."
   }
 };
 

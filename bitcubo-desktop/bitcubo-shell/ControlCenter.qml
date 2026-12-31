@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
+import Quickshell.Services.UPower
 import "../bitcubo-ui"
 
 // Central de controle do Bit Cubo Shell: toggles rápidos (Wi-Fi, Bluetooth,
@@ -23,6 +24,9 @@ PanelWindow {
     property var wifiPromptTarget: null
     property string wifiPassword: ""
 
+    // Perfis de energia (power-profiles-daemon)
+    property bool powerProfilesAvailable: false
+
     signal settingsRequested()
 
     WlrLayershell.namespace: "bitcubo-shell-control-center"
@@ -37,6 +41,26 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
 
     // Estado compartilhado (SystemStatus): áudio, Bluetooth, rede, bateria.
+
+    Process {
+        id: powerProfilesDetect
+        command: ["powerprofilesctl", "get"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var raw = String(text || "").trim();
+                cc.powerProfilesAvailable = raw.length > 0;
+            }
+        }
+        onExited: function(exitCode) {
+            if (exitCode !== 0)
+                cc.powerProfilesAvailable = false;
+        }
+    }
+
+    Component.onCompleted: {
+        if (!powerProfilesDetect.running)
+            powerProfilesDetect.running = true;
+    }
 
     Process {
         id: brightnessGet
@@ -157,6 +181,8 @@ PanelWindow {
         cc.wifiPromptTarget = null;
         cc.wifiPassword = "";
         cc.refreshBrightness();
+        if (!powerProfilesDetect.running)
+            powerProfilesDetect.running = true;
         SystemStatus.scanWifi(true);
         if (SystemStatus.btAvailable && SystemStatus.btEnabled)
             SystemStatus.scanBluetooth(true);
@@ -948,6 +974,71 @@ PanelWindow {
                         value: cc.brightnessPercent
                         onMoved: function(v) {
                             cc.setBrightness(v);
+                        }
+                    }
+                }
+            }
+
+            // Perfil de energia (power-profiles-daemon)
+            Rectangle {
+                visible: cc.powerProfilesAvailable
+                width: parent.width
+                height: powerCol.implicitHeight + 20
+                radius: Theme.radiusMd
+                color: Theme.withAlpha(Theme.bgHigh, 0.45)
+                border.width: 1
+                border.color: Theme.withAlpha(Theme.outline, 0.5)
+
+                Column {
+                    id: powerCol
+                    x: 10
+                    y: 10
+                    width: parent.width - 20
+                    spacing: 8
+
+                    RowLayout {
+                        width: parent.width
+                        spacing: 8
+
+                        BitIcon {
+                            name: "battery-charge"
+                            size: 16
+                            color: Theme.textPrimary
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: I18n.tr("controlCenter.powerProfile")
+                            color: Theme.textPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactStrongSize
+                            font.weight: Theme.compactStrongWeight
+                        }
+                    }
+
+                    Row {
+                        spacing: 6
+
+                        BitChip {
+                            visible: PowerProfiles.hasPerformanceProfile === true
+                            label: I18n.tr("controlCenter.performance")
+                            selected: PowerProfiles.profile === PowerProfile.Performance
+                            chipHeight: 28
+                            onClicked: PowerProfiles.profile = PowerProfile.Performance
+                        }
+
+                        BitChip {
+                            label: I18n.tr("controlCenter.balanced")
+                            selected: PowerProfiles.profile === PowerProfile.Balanced
+                            chipHeight: 28
+                            onClicked: PowerProfiles.profile = PowerProfile.Balanced
+                        }
+
+                        BitChip {
+                            label: I18n.tr("controlCenter.powerSaver")
+                            selected: PowerProfiles.profile === PowerProfile.PowerSaver
+                            chipHeight: 28
+                            onClicked: PowerProfiles.profile = PowerProfile.PowerSaver
                         }
                     }
                 }

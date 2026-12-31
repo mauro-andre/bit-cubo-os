@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 import "../bitcubo-ui"
 
 // Painel de configurações do Bit Cubo Shell (MVP): Aparência, Barra e abas,
@@ -29,6 +30,7 @@ PanelWindow {
         { "id": "appearance", "icon": "sun", "label": I18n.tr("settings.appearance") },
         { "id": "bar", "icon": "column", "label": I18n.tr("settings.bar") },
         { "id": "notifications", "icon": "bell", "label": I18n.tr("settings.notifications") },
+        { "id": "updates", "icon": "sync", "label": I18n.tr("settings.updates") },
         { "id": "shortcuts", "icon": "keyboard", "label": I18n.tr("settings.shortcuts") },
         { "id": "about", "icon": "info", "label": I18n.tr("settings.about") }
     ]
@@ -78,6 +80,104 @@ PanelWindow {
         var pins = (Config.pinIds || []).filter(function(p) { return p !== appId; });
         Config.setPins(pins);
     }
+
+    // Atualizações (bootc/uupd via pkexec; status/check usam regra polkit)
+    property bool updatesChecking: false
+    property bool updatesChecked: false
+    property string updatesInstalled: "?"
+    property string updatesStaged: ""
+    property bool updatesStagedPresent: false
+    property bool updatesAvailable: false
+    property string updatesLatest: ""
+    property string updatesError: ""
+    property string updatesVerifyRaw: ""
+
+    function refreshBootcStatus() {
+        if (!bootcStatusProc.running)
+            bootcStatusProc.running = true;
+    }
+
+    function applyBootcStatus(raw) {
+        try {
+            var doc = JSON.parse(String(raw || "{}"));
+            var st = (doc && doc.status) || ({});
+            var booted = st.booted || ({});
+            var image = booted.image || ({});
+            settings.updatesInstalled = String(image.version || image.imageDigest || image.digest || "?");
+            var stagedImg = (st.staged && st.staged.image) ? st.staged.image : null;
+            settings.updatesStagedPresent = stagedImg !== null;
+            settings.updatesStaged = stagedImg ? String(stagedImg.version || stagedImg.imageDigest || stagedImg.digest || "?") : "";
+        } catch (e) {
+            console.warn("bitcubo-settings: bootc status inválido:", e);
+        }
+    }
+
+    function checkUpdates() {
+        if (bootcVerifyProc.running)
+            return;
+        settings.updatesChecking = true;
+        settings.updatesChecked = false;
+        settings.updatesError = "";
+        settings.updatesAvailable = false;
+        settings.updatesLatest = "";
+        settings.updatesVerifyRaw = "";
+        bootcVerifyProc.running = true;
+    }
+
+    function finishVerify(exitCode) {
+        settings.updatesChecking = false;
+        settings.updatesChecked = true;
+        var raw = String(settings.updatesVerifyRaw || "");
+        if (exitCode === 0) {
+            var mver = raw.match(/Version:\s*([^\s]+)/);
+            if (mver && mver[1].length > 0) {
+                settings.updatesLatest = mver[1];
+                settings.updatesAvailable = (settings.updatesLatest !== settings.updatesInstalled);
+            } else {
+                settings.updatesLatest = settings.updatesInstalled;
+                settings.updatesAvailable = false;
+            }
+            return;
+        }
+        var errLine = "";
+        var lines = raw.split(/\r?\n/);
+        for (var i = 0; i < lines.length; i++) {
+            var line = String(lines[i] || "").trim();
+            if (line.length === 0)
+                continue;
+            errLine = line.replace(/^error:\s*/i, "");
+            break;
+        }
+        settings.updatesError = errLine.length > 0 ? errLine : I18n.tr("updates.error");
+    }
+
+    Process {
+        id: bootcStatusProc
+        command: ["pkexec", "bootc", "status", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: settings.applyBootcStatus(text)
+        }
+    }
+
+    Process {
+        id: bootcVerifyProc
+        command: ["pkexec", "bootc", "upgrade", "--check"]
+        stdout: SplitParser {
+            onRead: function(line) {
+                settings.updatesVerifyRaw += String(line) + "\n";
+            }
+        }
+        stderr: SplitParser {
+            onRead: function(line) {
+                settings.updatesVerifyRaw += String(line) + "\n";
+            }
+        }
+        onExited: function(exitCode) {
+            settings.finishVerify(exitCode);
+        }
+    }
+
+    Component.onCompleted: settings.refreshBootcStatus()
 
     Timer {
         id: hideTimer
@@ -696,6 +796,154 @@ PanelWindow {
                                 enabled: Notifier.count > 0
                                 onClicked: Notifier.dismissAll()
                             }
+                        }
+                    }
+
+                    // ── Atualizações ───────────────────────────────────
+                    Column {
+                        visible: settings.currentPage === "updates"
+                        width: parent.width
+                        spacing: 12
+
+                        Text {
+                            text: I18n.tr("settings.updatesDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactSize
+                            font.weight: Theme.compactWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: updatesCol.implicitHeight + 20
+                            radius: Theme.radiusMd
+                            color: Theme.withAlpha(Theme.bgHigh, 0.45)
+                            border.width: 1
+                            border.color: Theme.withAlpha(Theme.outline, 0.5)
+
+                            Column {
+                                id: updatesCol
+                                x: 12
+                                y: 12
+                                width: parent.width - 24
+                                spacing: 8
+
+                                RowLayout {
+                                    width: parent.width
+                                    spacing: 10
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: I18n.tr("updates.current")
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.compactSize
+                                        font.weight: Theme.compactWeight
+                                    }
+
+                                    Text {
+                                        text: settings.updatesInstalled
+                                        color: Theme.textPrimary
+                                        font.family: Theme.monoFamily
+                                        font.pixelSize: Theme.captionStrongSize
+                                        font.weight: Theme.captionStrongWeight
+                                        elide: Text.ElideMiddle
+                                        maximumLineCount: 1
+                                    }
+                                }
+
+                                RowLayout {
+                                    visible: settings.updatesStagedPresent
+                                    width: parent.width
+                                    spacing: 10
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: I18n.tr("updates.staged")
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.compactSize
+                                        font.weight: Theme.compactWeight
+                                    }
+
+                                    Text {
+                                        text: settings.updatesStaged
+                                        color: Theme.gold
+                                        font.family: Theme.monoFamily
+                                        font.pixelSize: Theme.captionStrongSize
+                                        font.weight: Theme.captionStrongWeight
+                                        elide: Text.ElideMiddle
+                                        maximumLineCount: 1
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: parent.width
+                                    height: 1
+                                    color: Theme.separator
+                                    opacity: 0.8
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    visible: text.length > 0
+                                    text: {
+                                        if (settings.updatesChecking)
+                                            return I18n.tr("updates.checking");
+                                        if (settings.updatesError.length > 0)
+                                            return I18n.tr("updates.error") + ": " + settings.updatesError;
+                                        if (settings.updatesChecked) {
+                                            if (settings.updatesAvailable)
+                                                return I18n.tr("updates.available", settings.updatesLatest);
+                                            return I18n.tr("updates.latest");
+                                        }
+                                        if (settings.updatesStagedPresent)
+                                            return I18n.tr("updates.stagedReady", settings.updatesStaged);
+                                        return "";
+                                    }
+                                    color: settings.updatesError.length > 0
+                                        ? Theme.error
+                                        : (settings.updatesChecking
+                                            ? Theme.textSecondary
+                                            : ((settings.updatesAvailable || settings.updatesStagedPresent)
+                                                ? Theme.gold
+                                                : Theme.success))
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.compactStrongSize
+                                    font.weight: Theme.compactStrongWeight
+                                    wrapMode: Text.WordWrap
+                                    maximumLineCount: 3
+                                    elide: Text.ElideRight
+                                }
+
+                                RowLayout {
+                                    width: parent.width
+                                    spacing: 8
+
+                                    BitButton {
+                                        kind: "primary"
+                                        icon: "sync"
+                                        label: settings.updatesChecking
+                                            ? I18n.tr("updates.checking")
+                                            : I18n.tr("updates.check")
+                                        buttonHeight: 32
+                                        enabled: !settings.updatesChecking
+                                        onClicked: settings.checkUpdates()
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: I18n.tr("updates.applyNote")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.captionWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
                         }
                     }
 
