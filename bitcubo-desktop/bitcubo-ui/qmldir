@@ -6,3 +6,4 @@ IconButton 1.0 IconButton.qml
 BitButton 1.0 BitButton.qml
 BitChip 1.0 BitChip.qml
 BitSwitch 1.0 BitSwitch.qml
+BitMenuItem 1.0 BitMenuItem.qml

@@ -20,6 +20,13 @@ layer-rule {
     background-effect {
         blur true
     }
+    popups {
+        geometry-corner-radius 12
+        background-effect {
+            blur true
+            xray false
+        }
+    }
 }
 layer-rule {
     match namespace="^bitcubo-shell-popup$"

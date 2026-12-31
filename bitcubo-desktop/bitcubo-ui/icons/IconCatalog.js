@@ -33,6 +33,8 @@ var icons = {
     "wifi": { "regular": "wifi.svg", "filled": "wifi.svg" },
     "window-new": { "regular": "window-new.svg", "filled": "window-new.svg" },
     "expand": { "regular": "expand.svg", "filled": "expand.svg" },
+    "fullscreen": { "regular": "fullscreen.svg", "filled": "fullscreen.svg" },
+    "window": { "regular": "window.svg", "filled": "window.svg" },
 };
 
 function resolve(name, variant, baseDir) {

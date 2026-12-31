@@ -299,6 +299,60 @@ Item {
         windowActions(col.activeWindowId, actions);
     }
 
+    function toggleMaximizeColumn(winId, state, floating) {
+        if (winId === undefined || winId === null)
+            return;
+        if (floating) {
+            windowActions(winId, ["maximize-window-to-edges"]);
+            return;
+        }
+        var st = state || {};
+        if (st.fullscreen) {
+            windowActions(winId, ["fullscreen-window"]);
+            return;
+        }
+        if (st.edgeMax) {
+            windowActions(winId, [
+                "maximize-window-to-edges",
+                "set-column-width \"" + String(root.defaultColumnPercent) + "%\""
+            ]);
+            return;
+        }
+        if (st.columnMax) {
+            windowActions(winId, [
+                "maximize-column",
+                "set-column-width \"" + String(root.defaultColumnPercent) + "%\""
+            ]);
+            return;
+        }
+        windowActions(winId, ["maximize-window-to-edges"]);
+    }
+
+    function toggleFullscreen(winId) {
+        if (winId === undefined || winId === null)
+            return;
+        windowActions(winId, ["fullscreen-window"]);
+    }
+
+    function toggleFloating(winId) {
+        if (winId === undefined || winId === null)
+            return;
+        windowActions(winId, ["toggle-window-floating"]);
+    }
+
+    function moveColumn(winId, toIndex) {
+        if (winId === undefined || winId === null)
+            return;
+        windowActions(winId, ["move-column-to-index " + String(Math.max(1, Math.round(toIndex) + 1))]);
+    }
+
+    function moveWindowToWorkspace(winId, ws) {
+        if (winId === undefined || winId === null || !ws)
+            return;
+        var ref = ws.name && String(ws.name).length > 0 ? String(ws.name) : String(ws.idx);
+        windowActions(winId, ["move-window-to-workspace \"" + ref + "\""]);
+    }
+
     // ── Processos ───────────────────────────────────────────────────────
 
     Process {

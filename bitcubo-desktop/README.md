@@ -29,6 +29,7 @@ bitcubo-desktop/
     ├── BitButton.qml               # botão textual (primary/tonal/outline/ghost/destructive)
     ├── BitChip.qml                 # chip selecionável (pílula)
     ├── BitSwitch.qml               # interruptor on/off
+    ├── BitMenuItem.qml             # item de menu/context menu
     └── icons/                      # SVGs + icons.json + IconCatalog.js (gerado) + licença MIT
 ```
 
@@ -91,6 +92,14 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
   - ciclo de 3 modos (normal 50% → coluna 65% → maximizado → normal) com ícone/ação
     contextual (expandir / maximizar / restaurar);
   - fechar (também no botão do meio da aba).
+- **Drag reorder**: arraste pins para reordenar; arraste abas para reordenar as colunas no
+  niri (`move-column-to-index`), com transição dos itens deslocados. Janelas flutuantes não
+  são arrastadas.
+- **Menu de contexto** (botão direito, `PopupWindow` em vidro):
+  - na aba: expandir para 65%, largura normal (50%), maximizar/restaurar, fullscreen,
+    flutuar/tile, mover para outro workspace, fechar aba;
+  - no pin: focar janela aberta, abrir nova janela;
+  - abre com fade/scale a partir do ponteiro, fecha ao clicar fora (ou Escape).
 - Botão `+` abre nova aba do Bit Cubo Web (`BITCUBO_WEB_CLI`, padrão `bitcubo-web`).
 - Relógio/data à direita.
 - Tema dark/light gerado dos tokens (`Theme.dark`), Inter como fonte de UI; componentes
@@ -108,7 +117,7 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 
 ## Limitações conscientes desta fase
 
-- Drag reorder de abas/pins e menu de contexto (botão direito) ainda não implementados.
+- Ordem dos pins fica em memória nesta fase; persistência entra no settings da Fase 2.
 - Launcher button chama `bitcubo-launcher` (CLI padrão); o launcher próprio entra na Fase 3.
 - Percentual da coluna (65%) ainda vem dos tokens, sem settings persistente (Fase 2).
 - Sem i18n/catálogos ainda (textos em inglês; Fase 2).

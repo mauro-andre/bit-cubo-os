@@ -154,6 +154,16 @@
       "asset": "Arrow Expand",
       "slug": "arrow_expand",
       "regular": "expand.svg"
+    },
+    "fullscreen": {
+      "asset": "Full Screen Maximize",
+      "slug": "full_screen_maximize",
+      "regular": "fullscreen.svg"
+    },
+    "window": {
+      "asset": "Window",
+      "slug": "window",
+      "regular": "window.svg"
     }
   }
 }

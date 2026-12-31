@@ -7,14 +7,34 @@ import "../bitcubo-ui"
 // Barra do Bit Cubo Shell (v0.2):
 // vidro Lucid (blur via niri layer-rule no namespace bitcubo-shell-bar),
 // launcher, workspace dots, pins, abas = colunas do workspace ativo do niri,
-// ciclo de 3 modos, ações inline, botão + e relógio/data.
+// ciclo de 3 modos, ações inline, drag reorder, menu de contexto, botão + e relógio.
 PanelWindow {
     id: bar
 
     property var niri: null
     property var now: new Date()
+    property var pinsViewItem: null
     property bool revealed: false
     property real revealOffset: 6
+
+    // Drag reorder (pins e abas/colunas)
+    property string dragKind: ""
+    property string dragKey: ""
+    property real dragStartX: 0
+    property real dragStartY: 0
+    property real dragX: 0
+    property bool dragActive: false
+    property int dragStartIndex: -1
+    property int dragCurrentIndex: -1
+
+    // Menu de contexto
+    property string menuKind: ""
+    property var menuTarget: null
+    property bool menuVisible: false
+    property bool menuOpening: false
+    property real menuProgress: 0
+    property real menuX: 8
+    readonly property int menuWidth: 236
 
     WlrLayershell.namespace: "bitcubo-shell-bar"
     WlrLayershell.layer: WlrLayer.Top
@@ -28,11 +48,6 @@ PanelWindow {
     focusable: false
 
     readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
-    readonly property var pins: [
-        { "id": "dev.duxlabs.files", "icon": "system-file-manager", "name": "Files" },
-        { "id": "kitty", "icon": "kitty", "name": "Kitty" },
-        { "id": "bitcubo-web", "icon": "bitcubo-web", "name": "Bit Cubo Web" }
-    ]
 
     readonly property string dateText: {
         var s = Qt.formatDateTime(bar.now, "ddd, dd MMM");
@@ -51,10 +66,49 @@ PanelWindow {
         return -1;
     }
 
-    // Modelo estável de abas: atualizado in-place para preservar delegates e
-    // permitir animações reais de foco, largura, ações e entrada/saída.
+    readonly property var otherWorkspaces: {
+        var out = [];
+        if (!bar.niri)
+            return out;
+        var current = bar.niri.activeWorkspace;
+        var list = bar.niri.workspaces || [];
+        for (var i = 0; i < list.length; i++) {
+            var ws = list[i];
+            if (!current || String(ws.output || "") !== String(current.output || ""))
+                continue;
+            if (String(ws.id) === String(current.id))
+                continue;
+            out.push({ "id": ws.id, "idx": ws.idx, "name": ws.name });
+        }
+        out.sort(function(a, b) { return Number(a.idx) - Number(b.idx); });
+        return out;
+    }
+
+    readonly property bool menuIsMax: {
+        if (!menuTarget)
+            return false;
+        return menuTarget.fullscreen === true || menuTarget.edgeMax === true || menuTarget.columnMax === true;
+    }
+
+    readonly property string menuTitle: {
+        if (!menuTarget)
+            return "";
+        if (menuKind === "pin")
+            return bar.appDisplayName(menuTarget.appId);
+        var t = String(menuTarget.title || "");
+        return t.length > 0 ? t : bar.appDisplayName(menuTarget.appId);
+    }
+
+    // Modelos estáveis: atualizados in-place para preservar delegates/animações.
     ListModel {
         id: tabsModel
+    }
+
+    ListModel {
+        id: pinsModel
+        ListElement { appId: "dev.duxlabs.files"; icon: "system-file-manager"; title: "Files" }
+        ListElement { appId: "kitty"; icon: "kitty"; title: "Kitty" }
+        ListElement { appId: "bitcubo-web"; icon: "bitcubo-web"; title: "Bit Cubo Web" }
     }
 
     onColumnsChanged: {
@@ -68,6 +122,14 @@ PanelWindow {
             duration: Theme.effectiveDurSlow
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Theme.curveDecelerate
+        }
+    }
+
+    Behavior on menuProgress {
+        NumberAnimation {
+            duration: bar.menuOpening ? Theme.effectiveDurBase : Theme.effectiveDurFast
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: bar.menuOpening ? Theme.curveDecelerate : Theme.curveAccelerate
         }
     }
 
@@ -94,6 +156,27 @@ PanelWindow {
         repeat: false
         onTriggered: bar.revealFocusedTab()
     }
+
+    Timer {
+        id: menuHideTimer
+        interval: Math.max(120, Theme.effectiveDurFast + 30)
+        repeat: false
+        onTriggered: {
+            if (bar.menuProgress <= 0.01)
+                bar.dismissMenu();
+        }
+    }
+
+    NumberAnimation {
+        id: tabScrollAnim
+        target: tabsView
+        property: "contentX"
+        duration: Theme.effectiveDurMedium
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.curveStandard
+    }
+
+    // ── Abas: modelo ────────────────────────────────────────────────────
 
     function cycleIconFor(col) {
         if (col.floating)
@@ -154,7 +237,6 @@ PanelWindow {
 
     function syncTabsModel() {
         var cols = bar.columns || [];
-        // remove abas que sumiram
         for (var i = tabsModel.count - 1; i >= 0; i--) {
             var key = String(tabsModel.get(i).key);
             var exists = false;
@@ -167,7 +249,6 @@ PanelWindow {
             if (!exists)
                 tabsModel.remove(i);
         }
-        // reordena/atualiza in-place
         for (var pos = 0; pos < cols.length; pos++) {
             var next = bar.buildTabRow(cols[pos]);
             var found = -1;
@@ -222,31 +303,187 @@ PanelWindow {
         tabScrollAnim.start();
     }
 
-    NumberAnimation {
-        id: tabScrollAnim
-        target: tabsView
-        property: "contentX"
-        duration: Theme.effectiveDurMedium
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Theme.curveStandard
+    function cycleTarget(t) {
+        if (!t || !bar.niri || t.activeWindowId === undefined || t.activeWindowId === null)
+            return;
+        bar.niri.cycleColumn({
+            "activeWindowId": t.activeWindowId,
+            "floating": t.floating === true,
+            "state": {
+                "fullscreen": t.fullscreen === true,
+                "edgeMax": t.edgeMax === true,
+                "columnMax": t.columnMax === true,
+                "wide": t.wide === true
+            }
+        });
     }
 
     function cycleTabAt(index) {
         if (index < 0 || index >= tabsModel.count)
             return;
-        var it = tabsModel.get(index);
-        if (!bar.niri || it.activeWindowId === undefined || it.activeWindowId === null)
+        bar.cycleTarget(tabsModel.get(index));
+    }
+
+    // ── Drag reorder ────────────────────────────────────────────────────
+
+    function modelIndexByKey(kind, key) {
+        var model = kind === "pin" ? pinsModel : tabsModel;
+        var role = kind === "pin" ? "appId" : "key";
+        for (var i = 0; i < model.count; i++) {
+            if (String(model.get(i)[role]) === String(key))
+                return i;
+        }
+        return -1;
+    }
+
+    function beginPress(kind, key, x, y) {
+        bar.dragKind = String(kind);
+        bar.dragKey = String(key);
+        bar.dragStartX = x;
+        bar.dragStartY = y;
+        bar.dragX = x;
+        bar.dragActive = false;
+        bar.dragStartIndex = bar.modelIndexByKey(kind, key);
+        bar.dragCurrentIndex = bar.dragStartIndex;
+    }
+
+    function updatePress(kind, key, x, y) {
+        if (bar.dragKind !== kind || bar.dragKey !== String(key))
             return;
-        bar.niri.cycleColumn({
-            "activeWindowId": it.activeWindowId,
-            "floating": it.floating === true,
-            "state": {
-                "fullscreen": it.fullscreen === true,
-                "edgeMax": it.edgeMax === true,
-                "columnMax": it.columnMax === true,
-                "wide": it.wide === true
+        bar.dragX = x;
+        if (!bar.dragActive) {
+            if (Math.abs(x - bar.dragStartX) < 5 && Math.abs(y - bar.dragStartY) < 5)
+                return;
+            if (kind === "tab") {
+                var row0 = bar.modelIndexByKey("tab", key);
+                var base0 = row0 >= 0 ? tabsModel.get(row0) : null;
+                if (base0 && base0.floating)
+                    return;
             }
+            bar.dragActive = true;
+            menuHideTimer.stop();
+        }
+        bar.moveDragToPointer(kind, x);
+    }
+
+    function moveDragToPointer(kind, pointerX) {
+        var view = kind === "pin" ? bar.pinsViewItem : tabsView;
+        if (!view)
+            return;
+        var model = kind === "pin" ? pinsModel : tabsModel;
+        var current = bar.modelIndexByKey(kind, bar.dragKey);
+        if (current < 0)
+            return;
+        var centers = [];
+        for (var i = 0; i < view.count; i++) {
+            var item = view.itemAtIndex(i);
+            if (!item)
+                continue;
+            if (kind === "tab") {
+                var row = tabsModel.get(i);
+                if (!row || row.floating === true)
+                    continue;
+            }
+            centers.push({ "index": i, "center": item.x + item.width / 2 });
+        }
+        if (centers.length === 0)
+            return;
+        var target = centers[0].index;
+        for (var c = 0; c < centers.length; c++) {
+            if (pointerX >= centers[c].center)
+                target = centers[c].index;
+        }
+        if (target !== current) {
+            model.move(current, target, 1);
+            bar.dragCurrentIndex = target;
+        }
+    }
+
+    function endPress(kind, key) {
+        if (bar.dragKind !== kind || bar.dragKey !== String(key))
+            return false;
+        var wasActive = bar.dragActive;
+        if (wasActive && kind === "tab") {
+            var idx = bar.modelIndexByKey("tab", key);
+            var row = idx >= 0 ? tabsModel.get(idx) : null;
+            if (row && row.floating !== true && bar.niri && row.activeWindowId !== undefined && row.activeWindowId !== null)
+                bar.niri.moveColumn(row.activeWindowId, idx);
+        }
+        bar.dragKind = "";
+        bar.dragKey = "";
+        bar.dragActive = false;
+        bar.dragStartIndex = -1;
+        bar.dragCurrentIndex = -1;
+        return wasActive;
+    }
+
+    function cancelPress() {
+        bar.dragKind = "";
+        bar.dragKey = "";
+        bar.dragActive = false;
+        bar.dragStartIndex = -1;
+        bar.dragCurrentIndex = -1;
+    }
+
+    // ── Menu de contexto ────────────────────────────────────────────────
+
+    function showMenuAt(pointerX) {
+        menuHideTimer.stop();
+        menuX = Math.max(6, Math.min(Math.max(6, (bar.width || 1800) - menuWidth - 6), pointerX - 20));
+        menuOpening = true;
+        if (!menuVisible) {
+            menuProgress = 0;
+            menuVisible = true;
+        }
+        Qt.callLater(function() {
+            bar.menuProgress = 1;
         });
+    }
+
+    function closeMenu() {
+        if (!menuVisible && menuProgress <= 0)
+            return;
+        menuOpening = false;
+        menuProgress = 0;
+        menuHideTimer.restart();
+    }
+
+    function dismissMenu() {
+        menuHideTimer.stop();
+        menuVisible = false;
+        menuOpening = false;
+        menuProgress = 0;
+        menuKind = "";
+        menuTarget = null;
+    }
+
+    function openTabMenu(key, pointerX) {
+        var idx = bar.modelIndexByKey("tab", key);
+        if (idx < 0)
+            return;
+        var row = tabsModel.get(idx);
+        bar.menuKind = "tab";
+        bar.menuTarget = {
+            "key": row.key,
+            "appId": row.appId,
+            "title": row.title,
+            "floating": row.floating,
+            "activeWindowId": row.activeWindowId,
+            "mode": row.mode,
+            "fullscreen": row.fullscreen,
+            "edgeMax": row.edgeMax,
+            "columnMax": row.columnMax,
+            "wide": row.wide,
+            "cycleIcon": row.cycleIcon,
+            "cycleLabel": row.cycleLabel
+        };
+        bar.showMenuAt(pointerX);
+    }
+
+    function openPinMenu(appId, pointerX) {
+        bar.menuKind = "pin";
+        bar.menuTarget = { "appId": String(appId) };
+        bar.showMenuAt(pointerX);
     }
 
     // ── Apps / desktop entries ──────────────────────────────────────────
@@ -264,9 +501,10 @@ PanelWindow {
         var n = e && e.name ? String(e.name) : "";
         if (n.length > 0)
             return n;
-        for (var i = 0; i < bar.pins.length; i++) {
-            if (bar.pins[i].id === appId)
-                return bar.pins[i].name || appId;
+        for (var i = 0; i < pinsModel.count; i++) {
+            var row = pinsModel.get(i);
+            if (row.appId === appId)
+                return row.title || appId;
         }
         return String(appId || "?");
     }
@@ -284,10 +522,11 @@ PanelWindow {
             if (p2 && p2.length > 0)
                 return p2;
         } catch (e) {}
-        for (var i = 0; i < bar.pins.length; i++) {
-            if (bar.pins[i].id === appId && bar.pins[i].icon) {
+        for (var i = 0; i < pinsModel.count; i++) {
+            var row = pinsModel.get(i);
+            if (row.appId === appId && row.icon) {
                 try {
-                    var p3 = Quickshell.iconPath(String(bar.pins[i].icon), true);
+                    var p3 = Quickshell.iconPath(String(row.icon), true);
                     if (p3 && p3.length > 0)
                         return p3;
                 } catch (e2) {}
@@ -363,13 +602,13 @@ PanelWindow {
         return best;
     }
 
-    function activatePin(pin) {
-        var w = bar.windowForApp(pin.id);
+    function activatePin(appId) {
+        var w = bar.windowForApp(appId);
         if (w && bar.niri) {
             bar.niri.focusWindow(w.id);
             return;
         }
-        bar.launchApp(pin.id);
+        bar.launchApp(appId);
     }
 
     function openLauncher() {
@@ -445,7 +684,6 @@ PanelWindow {
             }
         }
 
-        // Pill que desliza até o workspace ativo (estável, fora do Repeater).
         Rectangle {
             id: activePill
             visible: bar.activeDotIndex >= 0 && bar.dotCount > 0
@@ -470,110 +708,165 @@ PanelWindow {
         }
     }
 
-    component PinStrip: Row {
+    component PinItem: Item {
+        id: pin
+
+        required property string appId
+        required property string icon
+        required property string title
+
+        readonly property var win: bar.windowForApp(pin.appId)
+        readonly property string iconSrc: bar.appIconSource(pin.appId)
+        readonly property string fallback: {
+            var label = pin.title && pin.title.length > 0 ? pin.title : bar.appDisplayName(pin.appId);
+            return label.length > 0 ? label.charAt(0).toUpperCase() : "?";
+        }
+        readonly property bool dragging: bar.dragActive && bar.dragKind === "pin" && bar.dragKey === pin.appId
+
+        width: 30
+        height: 30
+        scale: dragging ? 1.08 : (pinMouse.pressed ? 0.92 : (pinMouse.containsMouse ? 1.06 : 1.0))
+        opacity: dragging ? 0.82 : 1.0
+        z: dragging ? 3 : 0
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.effectiveDurFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
+        }
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.effectiveDurFast }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusSm
+            color: pinMouse.containsMouse || pin.dragging
+                ? Theme.hoverBg
+                : (pin.win && pin.win.is_focused ? Theme.hoverBg : "transparent")
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.effectiveDurFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveStandard
+                }
+            }
+        }
+
+        Image {
+            id: pinImg
+            anchors.centerIn: parent
+            width: 18
+            height: 18
+            source: pin.iconSrc
+            sourceSize.width: 36
+            sourceSize.height: 36
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            visible: pin.iconSrc.length > 0 && status === Image.Ready
+        }
+
+        Rectangle {
+            visible: !pinImg.visible
+            anchors.centerIn: parent
+            width: 20
+            height: 20
+            radius: 6
+            color: pin.win && pin.win.is_focused ? Theme.accentContainer : Theme.bgHighest
+
+            Behavior on color {
+                ColorAnimation { duration: Theme.effectiveDurBase }
+            }
+
+            Text {
+                anchors.centerIn: parent
+                text: pin.fallback
+                color: pin.win && pin.win.is_focused ? Theme.accentContainerText : Theme.textSecondary
+                font.family: Theme.fontFamily
+                font.pixelSize: 10
+                font.weight: Theme.captionStrongWeight
+            }
+        }
+
+        Rectangle {
+            visible: pin.win !== null
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 1
+            width: 3
+            height: 3
+            radius: 1.5
+            color: pin.win && pin.win.is_focused ? Theme.accent : Theme.textSecondary
+            opacity: pin.win && pin.win.is_focused ? 1.0 : 0.7
+
+            Behavior on color { ColorAnimation { duration: Theme.effectiveDurBase } }
+            Behavior on opacity { NumberAnimation { duration: Theme.effectiveDurFast } }
+        }
+
+        MouseArea {
+            id: pinMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            cursorShape: pin.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+
+            onPressed: function(mouse) {
+                if (mouse.button === Qt.LeftButton && bar.pinsViewItem) {
+                    var p = mapToItem(bar.pinsViewItem.contentItem, mouse.x, mouse.y);
+                    bar.beginPress("pin", pin.appId, p.x, p.y);
+                }
+            }
+            onPositionChanged: function(mouse) {
+                if (!pressed || !bar.pinsViewItem)
+                    return;
+                var p = mapToItem(bar.pinsViewItem.contentItem, mouse.x, mouse.y);
+                bar.updatePress("pin", pin.appId, p.x, p.y);
+            }
+            onReleased: function(mouse) {
+                if (mouse.button !== Qt.LeftButton)
+                    return;
+                var moved = bar.endPress("pin", pin.appId);
+                if (!moved)
+                    bar.activatePin(pin.appId);
+            }
+            onClicked: function(mouse) {
+                if (mouse.button === Qt.MiddleButton) {
+                    bar.launchApp(pin.appId);
+                } else if (mouse.button === Qt.RightButton) {
+                    var p = mapToItem(barContent, mouse.x, mouse.y);
+                    bar.openPinMenu(pin.appId, p.x);
+                }
+            }
+        }
+    }
+
+    component PinStrip: ListView {
+        id: pinsView
+
+        orientation: ListView.Horizontal
+        interactive: false
+        clip: false
         spacing: 2
+        height: 30
+        implicitWidth: contentWidth
+        implicitHeight: 30
+        Layout.alignment: Qt.AlignVCenter
+        boundsBehavior: Flickable.StopAtBounds
+        model: pinsModel
+        delegate: PinItem {}
 
-        Repeater {
-            model: bar.pins
-            delegate: Item {
-                id: pin
+        Component.onCompleted: bar.pinsViewItem = pinsView
 
-                readonly property var win: bar.windowForApp(modelData.id)
-                readonly property string label: bar.appDisplayName(modelData.id)
-                readonly property string iconSrc: bar.appIconSource(modelData.id)
-                readonly property string fallback: label.length > 0 ? label.charAt(0).toUpperCase() : "?"
-
-                width: 30
-                height: 30
-                scale: pinMouse.pressed ? 0.9 : (pinMouse.containsMouse ? 1.06 : 1.0)
-
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: Theme.effectiveDurFast
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.curveStandard
-                    }
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.radiusSm
-                    color: pinMouse.containsMouse
-                        ? Theme.hoverBg
-                        : (pin.win && pin.win.is_focused ? Theme.hoverBg : "transparent")
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Theme.effectiveDurFast
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Theme.curveStandard
-                        }
-                    }
-                }
-
-                Image {
-                    id: pinImg
-                    anchors.centerIn: parent
-                    width: 18
-                    height: 18
-                    source: pin.iconSrc
-                    sourceSize.width: 36
-                    sourceSize.height: 36
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    visible: pin.iconSrc.length > 0 && status === Image.Ready
-                }
-
-                Rectangle {
-                    visible: !pinImg.visible
-                    anchors.centerIn: parent
-                    width: 20
-                    height: 20
-                    radius: 6
-                    color: pin.win && pin.win.is_focused ? Theme.accentContainer : Theme.bgHighest
-
-                    Behavior on color {
-                        ColorAnimation { duration: Theme.effectiveDurBase }
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: pin.fallback
-                        color: pin.win && pin.win.is_focused ? Theme.accentContainerText : Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 10
-                        font.weight: Theme.captionStrongWeight
-                    }
-                }
-
-                Rectangle {
-                    visible: pin.win !== null
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 1
-                    width: 3
-                    height: 3
-                    radius: 1.5
-                    color: pin.win && pin.win.is_focused ? Theme.accent : Theme.textSecondary
-                    opacity: pin.win && pin.win.is_focused ? 1.0 : 0.7
-
-                    Behavior on color { ColorAnimation { duration: Theme.effectiveDurBase } }
-                    Behavior on opacity { NumberAnimation { duration: Theme.effectiveDurFast } }
-                }
-
-                MouseArea {
-                    id: pinMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                    onClicked: function(event) {
-                        if (event.button === Qt.MiddleButton)
-                            bar.launchApp(modelData.id);
-                        else
-                            bar.activatePin(modelData);
-                    }
-                }
+        displaced: Transition {
+            NumberAnimation {
+                properties: "x,y"
+                duration: Theme.effectiveDurBase
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
             }
         }
     }
@@ -668,6 +961,7 @@ PanelWindow {
         }
         readonly property real actionsWidth: Theme.tabActionPx * 2 + Theme.tabActionGap
         readonly property bool showActions: tab.focused
+        readonly property bool dragging: bar.dragActive && bar.dragKind === "tab" && bar.dragKey === tab.key
 
         FontMetrics {
             id: titleMetrics
@@ -676,7 +970,6 @@ PanelWindow {
             font.weight: tab.focused ? Theme.compactStrongWeight : Theme.compactWeight
         }
 
-        // Aba focada cresce para mostrar as ações; inativas ficam compactas.
         width: Math.max(tab.focused ? 104 : 58, Math.min(Theme.tabMaxWidth,
             8 + Theme.tabIconPx + 6 + titleWidth + 8
             + (tab.focused ? 6 + actionsWidth + 4 : 0)))
@@ -684,11 +977,12 @@ PanelWindow {
         radius: Theme.tabRadius
         color: tab.focused
             ? Theme.tabActiveBg
-            : (tabMouse.containsMouse ? Theme.hoverBg : "transparent")
+            : (tabMouse.containsMouse || tab.dragging ? Theme.hoverBg : "transparent")
         border.width: 1
         border.color: tab.focused ? Theme.tabActiveBorder : "transparent"
-        opacity: tab.focused ? 1.0 : 0.94
-        scale: tabMouse.pressed ? 0.985 : (tabMouse.containsMouse && !tab.focused ? 1.012 : 1.0)
+        opacity: tab.dragging ? 0.82 : (tab.focused ? 1.0 : 0.94)
+        z: tab.dragging ? 3 : 0
+        scale: tab.dragging ? 1.03 : (tabMouse.pressed ? 0.985 : (tabMouse.containsMouse && !tab.focused ? 1.012 : 1.0))
 
         Behavior on width {
             NumberAnimation {
@@ -718,7 +1012,6 @@ PanelWindow {
             }
         }
 
-        // Ícone do app + contagem de janelas na coluna
         Item {
             id: iconBox
             anchors.left: parent.left
@@ -814,7 +1107,6 @@ PanelWindow {
             }
         }
 
-        // Ações inline (ciclo de 3 modos + fechar), só na aba focada
         Row {
             id: tabActions
             anchors.right: parent.right
@@ -865,7 +1157,6 @@ PanelWindow {
             }
         }
 
-        // Indicador discreto da aba ativa (desliza/expande ao focar)
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
@@ -891,14 +1182,36 @@ PanelWindow {
             id: tabMouse
             anchors.fill: parent
             hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-            cursorShape: Qt.PointingHandCursor
-            onClicked: function(event) {
-                if (event.button === Qt.MiddleButton) {
-                    bar.niri.closeWindow(tab.activeWindowId);
-                    return;
+            preventStealing: true
+            cursorShape: tab.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+
+            onPressed: function(mouse) {
+                if (mouse.button === Qt.LeftButton) {
+                    var p = mapToItem(tabsView.contentItem, mouse.x, mouse.y);
+                    bar.beginPress("tab", tab.key, p.x, p.y);
                 }
-                bar.niri.focusWindow(tab.activeWindowId);
+            }
+            onPositionChanged: function(mouse) {
+                if (!pressed)
+                    return;
+                var p = mapToItem(tabsView.contentItem, mouse.x, mouse.y);
+                bar.updatePress("tab", tab.key, p.x, p.y);
+            }
+            onReleased: function(mouse) {
+                if (mouse.button !== Qt.LeftButton)
+                    return;
+                var moved = bar.endPress("tab", tab.key);
+                if (!moved)
+                    bar.niri.focusWindow(tab.activeWindowId);
+            }
+            onClicked: function(mouse) {
+                if (mouse.button === Qt.MiddleButton) {
+                    bar.niri.closeWindow(tab.activeWindowId);
+                } else if (mouse.button === Qt.RightButton) {
+                    var p = mapToItem(barContent, mouse.x, mouse.y);
+                    bar.openTabMenu(tab.key, p.x);
+                }
             }
         }
     }
@@ -938,6 +1251,7 @@ PanelWindow {
     // ── Conteúdo ────────────────────────────────────────────────────────
 
     RowLayout {
+        id: barContent
         anchors.fill: parent
         anchors.leftMargin: 8
         anchors.rightMargin: 8
@@ -967,11 +1281,9 @@ PanelWindow {
 
         BarSeparator { visible: bar.showDots }
 
-        PinStrip {
-            Layout.alignment: Qt.AlignVCenter
-        }
+        PinStrip {}
 
-        BarSeparator { visible: bar.pins.length > 0 }
+        BarSeparator { visible: pinsModel.count > 0 }
 
         // Faixa de abas + botão +
         Item {
@@ -1055,6 +1367,248 @@ PanelWindow {
 
         ClockPill {
             Layout.alignment: Qt.AlignVCenter
+        }
+    }
+
+    // ── Menu de contexto (PopupWindow) ──────────────────────────────────
+
+    PopupWindow {
+        id: ctxMenu
+
+        visible: bar.menuVisible
+        anchor.window: bar
+        anchor.rect.x: Math.round(bar.menuX)
+        anchor.rect.y: Theme.barHeight + 6
+        color: "transparent"
+        implicitWidth: bar.menuWidth
+        implicitHeight: menuColumn.implicitHeight + 10
+        grabFocus: true
+
+        onVisibleChanged: {
+            if (!visible && bar.menuVisible)
+                bar.dismissMenu();
+        }
+
+        Item {
+            id: menuRoot
+            anchors.fill: parent
+            focus: true
+            opacity: bar.menuProgress
+            transform: Scale {
+                origin.x: 0
+                origin.y: 0
+                xScale: 0.96 + 0.04 * bar.menuProgress
+                yScale: 0.96 + 0.04 * bar.menuProgress
+            }
+
+            Keys.onEscapePressed: bar.closeMenu()
+
+            GlassSurface {
+                id: menuSurface
+                anchors.fill: parent
+                glassRadius: Theme.radiusLg
+                tint: Theme.glassPopup
+            }
+
+            Column {
+                id: menuColumn
+                x: 5
+                y: 5
+                width: parent.width - 10
+
+                // Cabeçalho com app + título
+                Item {
+                    width: menuColumn.width
+                    height: 32
+
+                    Item {
+                        id: menuHeaderIcon
+                        x: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18
+                        height: 18
+                        readonly property string iconSrc: bar.menuTarget ? bar.appIconSource(bar.menuTarget.appId) : ""
+
+                        Image {
+                            id: menuHeaderImg
+                            anchors.fill: parent
+                            source: menuHeaderIcon.iconSrc
+                            sourceSize.width: 36
+                            sourceSize.height: 36
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            visible: menuHeaderIcon.iconSrc.length > 0 && status === Image.Ready
+                        }
+
+                        BitIcon {
+                            anchors.centerIn: parent
+                            visible: !menuHeaderImg.visible
+                            name: "window"
+                            size: 16
+                            color: Theme.textSecondary
+                        }
+                    }
+
+                    Text {
+                        anchors.left: menuHeaderIcon.right
+                        anchors.leftMargin: 8
+                        anchors.right: parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: bar.menuTitle
+                        color: Theme.textPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.compactStrongSize
+                        font.weight: Theme.compactStrongWeight
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                        wrapMode: Text.NoWrap
+                    }
+                }
+
+                Rectangle {
+                    width: menuColumn.width
+                    height: 1
+                    color: Theme.separator
+                    opacity: 0.9
+                }
+
+                // Ações de aba
+                BitMenuItem {
+                    width: menuColumn.width
+                    visible: bar.menuKind === "tab"
+                    enabled: bar.menuTarget ? !bar.menuTarget.floating : false
+                    icon: "expand"
+                    label: "Expand column to " + String(Theme.wideColumnPercent) + "%"
+                    selected: bar.menuTarget ? (bar.menuTarget.floating !== true && bar.menuTarget.mode === "wide") : false
+                    onClicked: {
+                        var t = bar.menuTarget;
+                        bar.closeMenu();
+                        bar.niri.setColumnPercent(t, Theme.wideColumnPercent);
+                    }
+                }
+
+                BitMenuItem {
+                    width: menuColumn.width
+                    visible: bar.menuKind === "tab"
+                    enabled: bar.menuTarget ? !bar.menuTarget.floating : false
+                    icon: "column"
+                    label: "Normal width (" + String(Theme.defaultColumnPercent) + "%)"
+                    selected: bar.menuTarget ? (bar.menuTarget.floating !== true && bar.menuTarget.mode === "normal" && bar.menuTarget.wide !== true) : false
+                    onClicked: {
+                        var t = bar.menuTarget;
+                        bar.closeMenu();
+                        bar.niri.setColumnPercent(t, Theme.defaultColumnPercent);
+                    }
+                }
+
+                BitMenuItem {
+                    width: menuColumn.width
+                    visible: bar.menuKind === "tab"
+                    icon: bar.menuIsMax ? "restore" : "maximize"
+                    label: bar.menuIsMax ? "Restore app" : "Maximize app"
+                    onClicked: {
+                        var t = bar.menuTarget;
+                        bar.closeMenu();
+                        bar.niri.toggleMaximizeColumn(t.activeWindowId, t, t.floating === true);
+                    }
+                }
+
+                BitMenuItem {
+                    width: menuColumn.width
+                    visible: bar.menuKind === "tab"
+                    icon: "fullscreen"
+                    label: bar.menuTarget && bar.menuTarget.fullscreen === true ? "Exit fullscreen" : "Fullscreen"
+                    onClicked: {
+                        var t = bar.menuTarget;
+                        bar.closeMenu();
+                        bar.niri.toggleFullscreen(t.activeWindowId);
+                    }
+                }
+
+                BitMenuItem {
+                    width: menuColumn.width
+                    visible: bar.menuKind === "tab"
+                    icon: "window"
+                    label: bar.menuTarget && bar.menuTarget.floating === true ? "Tile window" : "Float window"
+                    onClicked: {
+                        var t = bar.menuTarget;
+                        bar.closeMenu();
+                        bar.niri.toggleFloating(t.activeWindowId);
+                    }
+                }
+
+                Rectangle {
+                    width: menuColumn.width
+                    height: 1
+                    color: Theme.separator
+                    opacity: 0.9
+                    visible: bar.menuKind === "tab" && bar.otherWorkspaces.length > 0
+                }
+
+                Repeater {
+                    model: bar.menuKind === "tab" ? bar.otherWorkspaces : []
+
+                    delegate: BitMenuItem {
+                        width: menuColumn.width
+                        label: "Move to workspace " + (modelData.name && String(modelData.name).length > 0 ? String(modelData.name) : String(modelData.idx))
+                        onClicked: {
+                            var t = bar.menuTarget;
+                            var ws = modelData;
+                            bar.closeMenu();
+                            bar.niri.moveWindowToWorkspace(t.activeWindowId, ws);
+                        }
+                    }
+                }
+
+                // Ações de pin
+                BitMenuItem {
+                    width: menuColumn.width
+                    visible: bar.menuKind === "pin" && bar.menuTarget !== null && bar.windowForApp(bar.menuTarget.appId) !== null
+                    icon: "window"
+                    label: "Focus window"
+                    onClicked: {
+                        var appId = bar.menuTarget.appId;
+                        bar.closeMenu();
+                        var w = bar.windowForApp(appId);
+                        if (w && bar.niri)
+                            bar.niri.focusWindow(w.id);
+                    }
+                }
+
+                BitMenuItem {
+                    width: menuColumn.width
+                    visible: bar.menuKind === "pin"
+                    icon: "window-new"
+                    label: "Open new window"
+                    onClicked: {
+                        var appId = bar.menuTarget.appId;
+                        bar.closeMenu();
+                        bar.launchApp(appId);
+                    }
+                }
+
+                Rectangle {
+                    width: menuColumn.width
+                    height: 1
+                    color: Theme.separator
+                    opacity: 0.9
+                    visible: bar.menuKind === "tab"
+                }
+
+                BitMenuItem {
+                    width: menuColumn.width
+                    visible: bar.menuKind === "tab"
+                    icon: "close"
+                    label: "Close tab"
+                    destructive: true
+                    onClicked: {
+                        var t = bar.menuTarget;
+                        bar.closeMenu();
+                        bar.niri.closeWindow(t.activeWindowId);
+                    }
+                }
+            }
         }
     }
 }
