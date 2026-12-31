@@ -78,6 +78,10 @@ PanelWindow {
     focusable: false
 
     readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
+    // Ícones neutros da barra usam textPrimary (contraste sólido no vidro claro);
+    // estados ativos usam accent no dark e info (teal mais escuro) no light.
+    readonly property color barIconIdle: Theme.textPrimary
+    readonly property color barIconActive: Theme.dark ? Theme.accent : Theme.info
 
     readonly property string dateText: I18n.formatCompactDate(bar.now)
     readonly property var configuredPins: Config.pinIds
@@ -1158,11 +1162,11 @@ PanelWindow {
         Image {
             id: trayImg
             anchors.centerIn: parent
-            width: 18
-            height: 18
+            width: 19
+            height: 19
             source: trayCell.resolvedIcon.length > 0 ? trayCell.resolvedIcon : trayCell.rawIcon
-            sourceSize.width: 36
-            sourceSize.height: 36
+            sourceSize.width: 72
+            sourceSize.height: 72
             fillMode: Image.PreserveAspectFit
             smooth: true
             visible: status === Image.Ready
@@ -1185,7 +1189,7 @@ PanelWindow {
             visible: !trayImg.visible
             name: "window"
             size: 16
-            color: Theme.textSecondary
+            color: bar.barIconIdle
         }
 
         MouseArea {
@@ -1311,7 +1315,7 @@ PanelWindow {
                 return "wifi-off";
             return "cable";
         }
-        readonly property color networkColor: SystemStatus.netSummary.connected ? Theme.accent : Theme.textSecondary
+        readonly property color networkColor: SystemStatus.netSummary.connected ? bar.barIconActive : bar.barIconIdle
 
         readonly property string volumeIcon: {
             if (!SystemStatus.hasAudio || SystemStatus.audioMuted)
@@ -1323,14 +1327,14 @@ PanelWindow {
             return "speaker";
         }
         readonly property color volumeColor: !SystemStatus.hasAudio
-            ? Theme.textSecondary
-            : (SystemStatus.audioMuted ? Theme.gold : Theme.textPrimary)
+            ? bar.barIconIdle
+            : (SystemStatus.audioMuted ? Theme.gold : bar.barIconIdle)
 
         readonly property color batteryColor: SystemStatus.batteryCharging
             ? Theme.success
             : (SystemStatus.batteryLevel === 2
                 ? Theme.error
-                : (SystemStatus.batteryLevel === 1 ? Theme.gold : Theme.textPrimary))
+                : (SystemStatus.batteryLevel === 1 ? Theme.gold : bar.barIconIdle))
 
         Row {
             id: clusterRow
@@ -1349,7 +1353,7 @@ PanelWindow {
             StatusIcon {
                 visible: SystemStatus.btAvailable
                 icon: SystemStatus.btEnabled ? "bluetooth" : "bluetooth-off"
-                iconColor: SystemStatus.btEnabled ? Theme.accent : Theme.textSecondary
+                iconColor: SystemStatus.btEnabled ? bar.barIconActive : bar.barIconIdle
                 accessibleName: I18n.tr("controlCenter.bluetooth")
                 onClicked: bar.controlCenterRequested()
             }
@@ -1858,8 +1862,8 @@ PanelWindow {
             icon: "apps"
             iconSize: 18
             buttonSize: 30
-            iconColor: Theme.textSecondary
-            hoverIconColor: Theme.textPrimary
+            iconColor: bar.barIconIdle
+            hoverIconColor: bar.barIconActive
             accessibleName: I18n.tr("bar.launcher")
             onClicked: bar.openLauncher()
         }
@@ -1944,8 +1948,8 @@ PanelWindow {
                     icon: "add"
                     iconSize: 17
                     buttonSize: 30
-                    iconColor: Theme.textSecondary
-                    hoverIconColor: Theme.textPrimary
+                    iconColor: bar.barIconIdle
+                    hoverIconColor: bar.barIconActive
                     accessibleName: I18n.tr("bar.newTab")
                     onClicked: bar.openNewTab()
                 }
@@ -1970,8 +1974,8 @@ PanelWindow {
                 iconVariant: (!Config.dnd && Notifier.count > 0) ? "filled" : "regular"
                 iconSize: 18
                 buttonSize: 30
-                iconColor: Config.dnd ? Theme.gold : (Notifier.count > 0 ? Theme.textPrimary : Theme.textSecondary)
-                hoverIconColor: Theme.textPrimary
+                iconColor: Config.dnd ? Theme.gold : bar.barIconIdle
+                hoverIconColor: Config.dnd ? Theme.gold : bar.barIconActive
                 accessibleName: I18n.tr("notifications.title")
                 onClicked: bar.notificationsRequested()
             }
