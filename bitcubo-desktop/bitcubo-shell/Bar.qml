@@ -1213,6 +1213,7 @@ PanelWindow {
     }
 
     component TrayStrip: Row {
+        Layout.alignment: Qt.AlignVCenter
         visible: bar.trayCount > 0
         spacing: 2
 
@@ -1274,8 +1275,8 @@ PanelWindow {
         id: cluster
 
         Layout.alignment: Qt.AlignVCenter
-        width: clusterRow.implicitWidth + 4
-        height: 30
+        implicitWidth: clusterRow.implicitWidth + 4
+        implicitHeight: 30
         radius: Theme.radiusSm
         color: cluster.hovered
             ? Theme.withAlpha(Theme.textPrimary, Theme.dark ? 0.10 : 0.08)
@@ -1448,9 +1449,55 @@ PanelWindow {
         }
     }
 
+    // Região das notificações: sino + badge + DND.
+    component NotificationBell: Item {
+        id: bellRegion
+
+        Layout.alignment: Qt.AlignVCenter
+        implicitWidth: 30
+        implicitHeight: 30
+
+        IconButton {
+            anchors.fill: parent
+            icon: Config.dnd ? "bell-off" : "bell"
+            iconVariant: (!Config.dnd && Notifier.count > 0) ? "filled" : "regular"
+            iconSize: 18
+            buttonSize: 30
+            iconColor: Config.dnd ? Theme.gold : bar.barIconIdle
+            hoverIconColor: Config.dnd ? Theme.gold : bar.barIconActive
+            accessibleName: I18n.tr("notifications.title")
+            onClicked: bar.notificationsRequested()
+        }
+
+        Rectangle {
+            visible: Notifier.count > 0
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.rightMargin: 1
+            anchors.topMargin: 1
+            width: Math.max(14, notifBadgeText.implicitWidth + 7)
+            height: 14
+            radius: 7
+            color: Theme.error
+            border.width: 1
+            border.color: Theme.bgBase
+
+            Text {
+                id: notifBadgeText
+                anchors.centerIn: parent
+                text: Notifier.count > 9 ? "9+" : String(Notifier.count)
+                color: Theme.onError
+                font.family: Theme.fontFamily
+                font.pixelSize: 8
+                font.weight: Theme.weightBold
+            }
+        }
+    }
+
     component ClockPill: Rectangle {
         id: clock
 
+        Layout.alignment: Qt.AlignVCenter
         implicitWidth: clockRow.implicitWidth + 18
         implicitHeight: 30
         radius: Theme.radiusSm
@@ -1971,55 +2018,22 @@ PanelWindow {
 
         BarSeparator { visible: bar.trayCount > 0 }
 
-        TrayStrip {}
-
-        StatusCluster {}
-
-        // Notificações (sino + badge + DND)
-        Item {
+        // Região direita: cada área (tray, cluster do Control Center, sino e
+        // relógio) tem largura implícita própria; o RowLayout reflui o conjunto
+        // e a faixa de abas cede espaço sem sobreposição quando algum ícone
+        // aparece/desaparece (ex.: indicador de Manter acordado).
+        RowLayout {
+            id: rightRegions
             Layout.alignment: Qt.AlignVCenter
-            width: 30
-            height: 30
+            spacing: 6
 
-            IconButton {
-                anchors.fill: parent
-                icon: Config.dnd ? "bell-off" : "bell"
-                iconVariant: (!Config.dnd && Notifier.count > 0) ? "filled" : "regular"
-                iconSize: 18
-                buttonSize: 30
-                iconColor: Config.dnd ? Theme.gold : bar.barIconIdle
-                hoverIconColor: Config.dnd ? Theme.gold : bar.barIconActive
-                accessibleName: I18n.tr("notifications.title")
-                onClicked: bar.notificationsRequested()
-            }
+            TrayStrip {}
 
-            Rectangle {
-                visible: Notifier.count > 0
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.rightMargin: 1
-                anchors.topMargin: 1
-                width: Math.max(14, notifBadgeText.implicitWidth + 7)
-                height: 14
-                radius: 7
-                color: Theme.error
-                border.width: 1
-                border.color: Theme.bgBase
+            StatusCluster {}
 
-                Text {
-                    id: notifBadgeText
-                    anchors.centerIn: parent
-                    text: Notifier.count > 9 ? "9+" : String(Notifier.count)
-                    color: Theme.onError
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 8
-                    font.weight: Theme.weightBold
-                }
-            }
-        }
+            NotificationBell {}
 
-        ClockPill {
-            Layout.alignment: Qt.AlignVCenter
+            ClockPill {}
         }
     }
 

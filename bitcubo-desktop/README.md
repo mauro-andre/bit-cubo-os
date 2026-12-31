@@ -348,6 +348,12 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
 
 ## O que a Barra v0.2 faz
 
+- **Regiões fluidas**: a barra é um `RowLayout` com áreas independentes — à esquerda
+  launcher/workspace dots/pins, no centro a faixa de abas flexível (`Layout.fillWidth`) e
+  à direita um grupo próprio (`rightRegions`) com tray, cluster do Control Center,
+  notificações e relógio. Cada região expõe `implicitWidth`/`implicitHeight` (inclusive
+  as que crescem/recolhem, como o cluster ao mostrar o indicador de Manter acordado), então
+  o layout reflui sozinho: nada é posicionado por `x` fixo nem sobrepõe a região vizinha.
 - Vidro Lucid real: tinta + gradiente sutil + hairline; blur via `background-effect` do
   niri (fallback visual sem blur se o compositor não suportar). Barra e popups usam
   layer-rule do niri; cartões flutuantes (control center, settings, launcher, central de
