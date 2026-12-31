@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "color": {
+    "dark": {
+      "bgBase": "#060c11",
+      "bgLow": "#0d1620",
+      "bgSurface": "#14212e",
+      "bgHigh": "#1a2b3d",
+      "bgHighest": "#24384c",
+      "textPrimary": "#d7e3ec",
+      "textSecondary": "#8fa6b8",
+      "accent": "#1ecdbc",
+      "accentOn": "#060c11",
+      "accentContainer": "#12413d",
+      "gold": "#e0a82e",
+      "error": "#d64545",
+      "warning": "#e0a82e",
+      "success": "#21db97",
+      "info": "#1ecdbc",
+      "outline": "#263646",
+      "separator": "#1b2937"
+    },
+    "light": {
+      "bgBase": "#ffffff",
+      "bgLow": "#f5f8fa",
+      "bgSurface": "#eef3f7",
+      "bgHigh": "#e4ebf1",
+      "bgHighest": "#d8e3ec",
+      "textPrimary": "#1b3a57",
+      "textSecondary": "#5b7285",
+      "accent": "#23bdbc",
+      "accentOn": "#060c11",
+      "accentContainer": "#b9f1ec",
+      "gold": "#8a6d1f",
+      "error": "#b91c1c",
+      "warning": "#8a6d1f",
+      "success": "#178055",
+      "info": "#168f86",
+      "outline": "#ccd6e0",
+      "separator": "#dfe7ee"
+    }
+  },
+  "glass": {
+    "barOpacity": 0.22,
+    "popupOpacity": 0.35,
+    "foregroundOpacity": 0.70,
+    "blurPx": 56,
+    "borderOpacity": 0.35,
+    "outlineOpacity": 0.12,
+    "barBarOpacityFallback": 0.88
+  },
+  "motion": {
+    "duration": {
+      "instant": 0,
+      "fast": 100,
+      "base": 160,
+      "medium": 220,
+      "slow": 300,
+      "emphasized": 420
+    },
+    "easing": {
+      "standard": [0.2, 0.0, 0.0, 1.0],
+      "decelerate": [0.0, 0.0, 0.0, 1.0],
+      "accelerate": [0.3, 0.0, 1.0, 1.0],
+      "emphasized": [0.2, 0.0, 0.0, 1.0]
+    }
+  },
+  "radius": {
+    "xs": 6,
+    "sm": 8,
+    "md": 10,
+    "lg": 12,
+    "xl": 14,
+    "full": 999
+  },
+  "space": {
+    "xxs": 2,
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 20,
+    "xxl": 24,
+    "xxxl": 32
+  },
+  "type": {
+    "family": "Inter",
+    "familyFallback": "Noto Sans",
+    "mono": "JetBrains Mono",
+    "scale": {
+      "display": { "size": 28, "lineHeight": 34, "weight": 600 },
+      "title": { "size": 20, "lineHeight": 26, "weight": 600 },
+      "subtitle": { "size": 16, "lineHeight": 22, "weight": 500 },
+      "body": { "size": 14, "lineHeight": 20, "weight": 400 },
+      "bodyStrong": { "size": 14, "lineHeight": 20, "weight": 500 },
+      "compact": { "size": 13, "lineHeight": 18, "weight": 400 },
+      "caption": { "size": 11, "lineHeight": 14, "weight": 500 }
+    }
+  },
+  "layout": {
+    "barHeight": 40,
+    "rowHeight": 44,
+    "rowHeightTall": 56,
+    "iconPx": 20,
+    "tabHeight": 30
+  }
+}
