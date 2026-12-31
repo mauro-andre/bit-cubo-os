@@ -13,8 +13,10 @@ input {
     }
 }
 
-// Bit Cubo Shell: vidro Lucid na barra e painéis flutuantes (blur via niri).
-// Popups usam a camada overlay e blur não-xray (conteúdo atrás, não só wallpaper).
+// Bit Cubo Shell: vidro Lucid. Barra e popups usam layer-rule do niri; os cartões
+// overlay (launcher, settings, control center, notificações, toasts) pedem blur via
+// ext-background-effect-v1 no próprio QML (BackgroundEffect.blurRegion), então não
+// precisam de regra por namespace. Popups: blur não-xray (conteúdo atrás, não só wallpaper).
 layer-rule {
     match namespace="^bitcubo-shell-bar$"
     background-effect {

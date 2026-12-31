@@ -180,6 +180,11 @@ Vidro é **profundidade**, não decoração. Só camadas flutuantes usam blur de
 
 - Blur real via `ext-background-effect-v1` do niri (Lucid: blur ~56 px, borda ~0.35,
   outline ~0.12); tokens próprios no shell, não valores soltos por widget.
+- Superfícies de vidro sempre têm desfoque leve correspondente à sua transparência: a
+  barra e seus popups usam layer-rule do niri; painéis/cartões em overlay (control center,
+  settings, launcher, central de notificações e toasts) declaram a região de blur
+  arredondada no próprio cartão via `BackgroundEffect.blurRegion`, então só o cartão
+  desfoca o fundo (o resto do overlay fica nítido/escurecido conforme o caso).
 - Sem suporte ao protocolo: cair para superfície tingida/translúcida sem blur; layout e
   contraste continuam corretos.
 - Nunca colocar texto pequeno sobre vidro sem contraste suficiente; apps não aplicam blur
@@ -372,7 +377,8 @@ sentido. Todos leem tokens; nenhum define RGB/duração/raio hardcoded.
    mostrar as ações). Ajustar conforme feedback de uso.
 3. Curvas contínuas (squircle) em cartões/janelas via Shape/Shader valem o custo?
 4. **Vidro:** preset inicial em `bitcubo.tokens.json` (barTint 0.56 dark/0.58 light,
-   popup 0.80/0.84, blur 56; blur real via layer-rule `bitcubo-shell-bar` do niri).
+   popup 0.80/0.84, blur 56; barra/popups via layer-rule `bitcubo-shell-bar` do niri e
+   cartões overlay via `BackgroundEffect.blurRegion`/`ext-background-effect-v1`).
    Validar contraste/opacidades em wallpapers claros e escuros.
 5. Se/quando wallpaper gera paleta derivada (matugen-like) sem descaracterizar o tema
    Bit Cubo padrão.

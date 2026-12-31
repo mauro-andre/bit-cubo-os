@@ -26,6 +26,12 @@ PanelWindow {
     focusable: true
     exclusionMode: ExclusionMode.Ignore
 
+    // Blur real do compositor (ext-background-effect-v1) apenas atrás do cartão.
+    BackgroundEffect.blurRegion: Region {
+        item: panel
+        radius: Theme.radiusXl
+    }
+
     readonly property var pages: [
         { "id": "appearance", "icon": "sun", "label": I18n.tr("settings.appearance") },
         { "id": "bar", "icon": "column", "label": I18n.tr("settings.bar") },

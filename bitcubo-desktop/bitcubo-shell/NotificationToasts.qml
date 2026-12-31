@@ -21,6 +21,12 @@ PanelWindow {
     focusable: false
     exclusionMode: ExclusionMode.Ignore
 
+    // Blur real do compositor (ext-background-effect-v1) apenas atrás do cartão.
+    BackgroundEffect.blurRegion: Region {
+        item: toastCard
+        radius: Theme.radiusLg
+    }
+
     readonly property var notification: Notifier.currentToast
 
     onNotificationChanged: {

@@ -43,6 +43,22 @@ PanelWindow {
     focusable: true
     exclusionMode: ExclusionMode.Ignore
 
+    // Blur real do compositor (ext-background-effect-v1) atrás do cartão e do menu.
+    BackgroundEffect.blurRegion: Region {
+        Region {
+            item: card
+            radius: Theme.radiusXl
+        }
+        Region {
+            item: launcher.menuOpen ? entryMenuSurface : null
+            x: entryMenuSurface.x
+            y: entryMenuSurface.y
+            width: launcher.menuOpen ? entryMenuSurface.width : 0
+            height: launcher.menuOpen ? entryMenuSurface.height : 0
+            radius: Theme.radiusLg
+        }
+    }
+
     Component.onCompleted: launcher.loadApps()
 
     Connections {
@@ -698,6 +714,7 @@ PanelWindow {
         }
 
         GlassSurface {
+            id: entryMenuSurface
             x: launcher.menuX
             y: launcher.menuY
             width: launcher.menuWidth

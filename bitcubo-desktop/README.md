@@ -214,14 +214,19 @@ ao iniciar (DMS mascarado só no usuário da VM; rollback acima continua valendo
 ## Rodar na VM de desenvolvimento
 
 Pré-requisitos na VM: `bitcubo-desktop/` sincronizado em `~/bitcubo-desktop`, fontes Inter em
-`~/.local/share/fonts/Inter/`, e a regra de blur no niri (já presente em
+`~/.local/share/fonts/Inter/`, e a regra de blur da barra no niri (já presente em
 `system_files/usr/share/bit-cubo/niri/config.kdl`; na VM foi adicionada ao
-`~/.config/niri/config.kdl`):
+`~/.config/niri/config.kdl`). Os painéis flutuantes (control center, settings, launcher,
+notificações e toasts) pedem blur pelo `ext-background-effect-v1` direto do QML
+(`BackgroundEffect.blurRegion`), então não precisam de layer-rule própria:
 
 ```kdl
 layer-rule {
     match namespace="^bitcubo-shell-bar$"
     background-effect { blur true }
+    popups {
+        background-effect { blur true; xray false }
+    }
 }
 ```
 
@@ -246,7 +251,10 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 ## O que a Barra v0.2 faz
 
 - Vidro Lucid real: tinta + gradiente sutil + hairline; blur via `background-effect` do
-  niri (fallback visual sem blur se o compositor não suportar).
+  niri (fallback visual sem blur se o compositor não suportar). Barra e popups usam
+  layer-rule do niri; cartões flutuantes (control center, settings, launcher, central de
+  notificações e toasts) fixam a região de blur arredondada no próprio cartão via
+  `BackgroundEffect.blurRegion` (`ext-background-effect-v1`).
 - Launcher button, workspace dots (até 5, com urgência), pins com indicador de app aberto
   (clique foca/abre; botão do meio abre nova janela), abas = colunas do workspace ativo do
   niri (incluindo janelas flutuantes).
@@ -288,11 +296,10 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 - Notificações: histórico em memória (não persiste entre reloads/sessões); ações e
   inline reply básicas (inline reply ainda não); sem agrupamento por app na central.
 - Control center/Settings: Wi-Fi cobre redes abertas/WPA-PSK (redes enterprise/EAP ainda
-  não); Bluetooth pareia/conecta sem UI de confirmação de passkey/agente; ainda faltam
-  perfis de energia, atualizações, editor de binds do niri e páginas de web apps/terminal;
+  não); Bluetooth pareia/conecta sem UI de confirmação de passkey/agente; a página de
+  atualizações só consulta versão/checagem (aplicar e reiniciar/desligar dependem do
+  agente polkit); ainda faltam editor de binds do niri e páginas de web apps/terminal;
   Settings é overlay do shell (não janela separada ainda).
-- O launcher ainda não tem blur do compositor atrás do cartão (usa tinta de vidro sobre
-  scrim); o frame usa `dms qs` como runtime atual (decisão runtime x fork segue em aberto).
-- Sem blur via `ext-background-effect` no runtime ainda; usando layer-rule do niri.
-- Sem lock/greeter/notificações/tray/control center/settings (fases seguintes do MVP).
+- O frame usa `dms qs` como runtime atual (decisão runtime x fork segue em aberto); blur
+  dos cartões usa `ext-background-effect-v1` via `BackgroundEffect` do runtime.
 - Ícones de app/favicon via tema XDG; fallback por letra do app.

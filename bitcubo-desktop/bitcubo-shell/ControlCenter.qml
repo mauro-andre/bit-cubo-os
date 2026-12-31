@@ -40,6 +40,12 @@ PanelWindow {
     focusable: true
     exclusionMode: ExclusionMode.Ignore
 
+    // Blur real do compositor (ext-background-effect-v1) apenas atrás do cartão.
+    BackgroundEffect.blurRegion: Region {
+        item: panel
+        radius: Theme.radiusLg
+    }
+
     // Estado compartilhado (SystemStatus): áudio, Bluetooth, rede, bateria.
 
     Process {

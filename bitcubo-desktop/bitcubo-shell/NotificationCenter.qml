@@ -23,6 +23,12 @@ PanelWindow {
     focusable: true
     exclusionMode: ExclusionMode.Ignore
 
+    // Blur real do compositor (ext-background-effect-v1) apenas atrás do cartão.
+    BackgroundEffect.blurRegion: Region {
+        item: panel
+        radius: Theme.radiusLg
+    }
+
     Behavior on slide {
         NumberAnimation {
             duration: Theme.effectiveDurBase
