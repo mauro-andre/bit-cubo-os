@@ -111,6 +111,116 @@ QtObject {
         return result;
     }
 
+    readonly property var wifiNetworks: {
+        var dev = root.wifiDevice;
+        if (!dev || !dev.networks)
+            return [];
+        var raw = dev.networks.values || [];
+        var map = ({});
+        for (var i = 0; i < raw.length; i++) {
+            var n = raw[i];
+            if (!n)
+                continue;
+            var name = String(n.name || "").trim();
+            if (name.length === 0)
+                continue;
+            var prev = map[name];
+            if (!prev || n.connected === true
+                || (prev.connected !== true && Number(n.signalStrength || 0) > Number(prev.signalStrength || 0)))
+                map[name] = n;
+        }
+        var out = [];
+        for (var key in map)
+            out.push(map[key]);
+        out.sort(function(a, b) {
+            if ((a.connected === true) !== (b.connected === true))
+                return a.connected === true ? -1 : 1;
+            if ((a.known === true) !== (b.known === true))
+                return a.known === true ? -1 : 1;
+            var d = Number(b.signalStrength || 0) - Number(a.signalStrength || 0);
+            if (d !== 0)
+                return d;
+            return String(a.name || "").toLowerCase().localeCompare(String(b.name || "").toLowerCase());
+        });
+        return out;
+    }
+
+    function connectWifi(network, psk) {
+        if (!network)
+            return;
+        try {
+            if (psk !== undefined && psk !== null && String(psk).length > 0)
+                network.connectWithPsk(String(psk));
+            else
+                network.connect();
+        } catch (e) {}
+    }
+
+    function wifiNeedsPassword(network) {
+        if (!network)
+            return false;
+        if (network.security === WifiSecurityType.Open || network.security === WifiSecurityType.Owe)
+            return false;
+        return network.known !== true;
+    }
+
+    function scanWifi(enable) {
+        if (root.wifiAvailable) {
+            try {
+                root.wifiDevice.scannerEnabled = enable === true;
+            } catch (e) {}
+        }
+    }
+
+    // ── Bluetooth (dispositivos) ────────────────────────────────────────
+    readonly property var btDevices: {
+        if (!root.btAvailable || !root.btAdapter || !root.btAdapter.devices)
+            return [];
+        var raw = root.btAdapter.devices.values || [];
+        var out = [];
+        for (var i = 0; i < raw.length; i++) {
+            var d = raw[i];
+            if (!d)
+                continue;
+            var nm = String(d.name || d.deviceName || "").trim();
+            if (nm.length === 0 && d.connected !== true && d.paired !== true && d.bonded !== true)
+                continue;
+            out.push(d);
+        }
+        out.sort(function(a, b) {
+            if ((a.connected === true) !== (b.connected === true))
+                return a.connected === true ? -1 : 1;
+            var ap = a.paired === true || a.bonded === true;
+            var bp = b.paired === true || b.bonded === true;
+            if (ap !== bp)
+                return ap ? -1 : 1;
+            return String(a.name || a.deviceName || a.address || "").toLowerCase()
+                .localeCompare(String(b.name || b.deviceName || b.address || "").toLowerCase());
+        });
+        return out;
+    }
+
+    function scanBluetooth(enable) {
+        if (root.btAvailable) {
+            try {
+                root.btAdapter.discovering = enable === true;
+            } catch (e) {}
+        }
+    }
+
+    function activateBluetoothDevice(device) {
+        if (!device)
+            return;
+        try {
+            if (device.connected === true)
+                device.disconnect();
+            else if (device.paired === true || device.bonded === true)
+                device.connect();
+            else
+                device.pair();
+        } catch (e) {}
+    }
+
     // ── Bateria ─────────────────────────────────────────────────────────
     readonly property var battery: UPower.displayDevice
     readonly property bool batteryVisible: root.battery !== null && root.battery.isLaptopBattery === true

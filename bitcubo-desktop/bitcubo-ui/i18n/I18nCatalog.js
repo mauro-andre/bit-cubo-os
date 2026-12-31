@@ -95,7 +95,21 @@ var catalogs = {
     "settings.aboutCompositor": "Compositor",
     "settings.aboutCompositorValue": "niri",
     "settings.aboutConfig": "Settings file",
-    "settings.aboutTagline": "Bit Cubo Shell — calm, precise and luminous."
+    "settings.aboutTagline": "Bit Cubo Shell — calm, precise and luminous.",
+    "controlCenter.wifiNetworks": "Wi-Fi networks",
+    "controlCenter.noNetworks": "No networks found",
+    "controlCenter.connectTo": "Connect to %1",
+    "controlCenter.password": "Password",
+    "controlCenter.connect": "Connect",
+    "controlCenter.cancel": "Cancel",
+    "controlCenter.connecting": "Connecting…",
+    "controlCenter.bluetoothDevices": "Bluetooth devices",
+    "controlCenter.noDevices": "No devices found",
+    "controlCenter.deviceConnected": "Connected",
+    "controlCenter.pairing": "Pairing…",
+    "controlCenter.paired": "Paired",
+    "controlCenter.scanning": "Scanning…",
+    "controlCenter.wifiOff": "Wi-Fi is off"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -188,7 +202,21 @@ var catalogs = {
     "settings.aboutCompositor": "Compositor",
     "settings.aboutCompositorValue": "niri",
     "settings.aboutConfig": "Arquivo de configuração",
-    "settings.aboutTagline": "Bit Cubo Shell — calmo, preciso e luminoso."
+    "settings.aboutTagline": "Bit Cubo Shell — calmo, preciso e luminoso.",
+    "controlCenter.wifiNetworks": "Redes Wi-Fi",
+    "controlCenter.noNetworks": "Nenhuma rede encontrada",
+    "controlCenter.connectTo": "Conectar a %1",
+    "controlCenter.password": "Senha",
+    "controlCenter.connect": "Conectar",
+    "controlCenter.cancel": "Cancelar",
+    "controlCenter.connecting": "Conectando…",
+    "controlCenter.bluetoothDevices": "Dispositivos Bluetooth",
+    "controlCenter.noDevices": "Nenhum dispositivo encontrado",
+    "controlCenter.deviceConnected": "Conectado",
+    "controlCenter.pairing": "Pareando…",
+    "controlCenter.paired": "Pareado",
+    "controlCenter.scanning": "Buscando…",
+    "controlCenter.wifiOff": "Wi-Fi desligado"
   }
 };
 

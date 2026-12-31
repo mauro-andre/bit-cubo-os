@@ -112,8 +112,15 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Áudio**: volume e mute do sink padrão via `Quickshell.Services.Pipewire`
   (`PwObjectTracker` + `PwNodeAudio`); sem sink mostra “Sem saída de áudio”.
 - **Rede**: resumo da conexão atual (Wi-Fi/cabeada, nome e estado) via
-  `Quickshell.Networking`; **Brilho** via `brightnessctl` (somente quando há backlight);
-  **Bateria** via `Quickshell.Services.UPower` (somente em laptop com bateria).
+  `Quickshell.Networking`; **lista de redes Wi-Fi** com ordenação (conectada/conhecida/
+  sinal), status (conectada/conectando), cadeado para redes protegidas e **prompt de
+  senha inline** (`connectWithPsk`, Enter conecta, Esc cancela); scanning é ligado
+  enquanto o painel está aberto e desligado ao fechar. Redes conhecidas conectam direto.
+- **Bluetooth**: **lista de dispositivos** quando o adaptador está ligado, com busca
+  ativa enquanto o painel está aberto; clique conecta/desconecta (pareados) ou pareia
+  (novos), com estados Conectado/Pareado/Pareando em cores de estado.
+- **Brilho** via `brightnessctl` (somente quando há backlight); **Bateria** via
+  `Quickshell.Services.UPower` (somente em laptop com bateria).
 - Botão de engrenagem abre o painel de Configurações; fecha com Esc/clique fora.
 
 ## Configurações (Fase 4 inicial)
@@ -275,8 +282,9 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 - Tray: sem submenus navegáveis e sem configuração de ordem/ocultar itens ainda.
 - Notificações: histórico em memória (não persiste entre reloads/sessões); ações e
   inline reply básicas (inline reply ainda não); sem agrupamento por app na central.
-- Control center/Settings: ainda sem seletor de Wi-Fi com senha, pareamento Bluetooth,
-  perfis de energia, atualizações, editor de binds do niri nem páginas de web apps/terminal;
+- Control center/Settings: Wi-Fi cobre redes abertas/WPA-PSK (redes enterprise/EAP ainda
+  não); Bluetooth pareia/conecta sem UI de confirmação de passkey/agente; ainda faltam
+  perfis de energia, atualizações, editor de binds do niri e páginas de web apps/terminal;
   Settings é overlay do shell (não janela separada ainda).
 - O launcher ainda não tem blur do compositor atrás do cartão (usa tinta de vidro sobre
   scrim); o frame usa `dms qs` como runtime atual (decisão runtime x fork segue em aberto).

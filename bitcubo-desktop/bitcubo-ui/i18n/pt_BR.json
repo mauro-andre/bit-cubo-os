@@ -91,7 +91,21 @@
     "settings.aboutCompositor": "Compositor",
     "settings.aboutCompositorValue": "niri",
     "settings.aboutConfig": "Arquivo de configuração",
-    "settings.aboutTagline": "Bit Cubo Shell — calmo, preciso e luminoso."
+    "settings.aboutTagline": "Bit Cubo Shell — calmo, preciso e luminoso.",
+    "controlCenter.wifiNetworks": "Redes Wi-Fi",
+    "controlCenter.noNetworks": "Nenhuma rede encontrada",
+    "controlCenter.connectTo": "Conectar a %1",
+    "controlCenter.password": "Senha",
+    "controlCenter.connect": "Conectar",
+    "controlCenter.cancel": "Cancelar",
+    "controlCenter.connecting": "Conectando…",
+    "controlCenter.bluetoothDevices": "Dispositivos Bluetooth",
+    "controlCenter.noDevices": "Nenhum dispositivo encontrado",
+    "controlCenter.deviceConnected": "Conectado",
+    "controlCenter.pairing": "Pareando…",
+    "controlCenter.paired": "Pareado",
+    "controlCenter.scanning": "Buscando…",
+    "controlCenter.wifiOff": "Wi-Fi desligado"
   },
   "date": {
     "daysShort": [
