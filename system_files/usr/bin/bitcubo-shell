@@ -21,6 +21,7 @@ import datetime as _dt
 import json
 import os
 import shutil
+import socket
 import sys
 import tempfile
 from pathlib import Path
@@ -56,8 +57,10 @@ MESSAGES = {
         "bad_value": "Invalid value for {key}: {value}",
         "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher> [args]",
         "not_found": "Key not found: {key}",
+        "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
+        "ipc_sent": "IPC: {message}",
     },
     "pt_BR": {
         "seeded": "Configuração padrão criada em {path}",
@@ -72,8 +75,10 @@ MESSAGES = {
         "bad_value": "Valor inválido para {key}: {value}",
         "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher> [args]",
         "not_found": "Chave não encontrada: {key}",
+        "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
+        "ipc_sent": "IPC: {message}",
     },
 }
 
@@ -85,6 +90,22 @@ def config_home() -> Path:
 
 def settings_path() -> Path:
     return config_home() / "settings.json"
+
+
+def ipc_socket_path() -> Path:
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return Path(runtime) / "bitcubo-shell.sock"
+
+
+def send_ipc(message: str) -> None:
+    path = ipc_socket_path()
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(1.5)
+    try:
+        sock.connect(str(path))
+        sock.sendall((message.strip() + "\n").encode("utf-8"))
+    finally:
+        sock.close()
 
 
 def load_json(path: Path):
@@ -376,6 +397,33 @@ def main(argv) -> int:
             data = normalize(data, load_system_defaults())
             atomic_write(settings_path(), data)
             print(msg(lang, "saved", key=key, value=printed))
+            return 0
+
+        if cmd == "ipc":
+            if len(args) < 2:
+                print(msg("en_US", "help"), file=sys.stderr)
+                return 2
+            message = " ".join(args[1:])
+            try:
+                send_ipc(message)
+            except OSError:
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
+                return 1
+            return 0
+
+        if cmd == "launcher":
+            action = args[1] if len(args) > 1 else "toggle"
+            if action not in ("toggle", "open", "close"):
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "bad_value", key="launcher", value=action), file=sys.stderr)
+                return 2
+            try:
+                send_ipc("launcher " + action)
+            except OSError:
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
+                return 1
             return 0
 
         if cmd in ("theme", "language"):

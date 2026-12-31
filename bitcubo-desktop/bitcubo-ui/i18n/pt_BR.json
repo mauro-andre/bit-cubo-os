@@ -17,10 +17,34 @@
     "bar.newTab": "Nova aba",
     "bar.close": "Fechar",
     "bar.workspace": "Workspace %1",
-    "menu.open": "Abrir menu"
+    "menu.open": "Abrir menu",
+    "launcher.placeholder": "Buscar apps...",
+    "launcher.empty": "Nenhum app encontrado",
+    "launcher.hint": "↑↓ Navegar · Enter Abrir · Esc Fechar"
   },
   "date": {
-    "daysShort": ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"],
-    "monthsShort": ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+    "daysShort": [
+      "dom",
+      "seg",
+      "ter",
+      "qua",
+      "qui",
+      "sex",
+      "sáb"
+    ],
+    "monthsShort": [
+      "jan",
+      "fev",
+      "mar",
+      "abr",
+      "mai",
+      "jun",
+      "jul",
+      "ago",
+      "set",
+      "out",
+      "nov",
+      "dez"
+    ]
   }
 }

@@ -18,6 +18,7 @@ bitcubo-desktop/
 │   ├── Bar.qml                   # barra de vidro, dots, pins, abas/colunas, relógio
 │   ├── Niri.qml                  # adaptador niri via event-stream (tempo real)
 │   ├── Config.qml                # settings persistente (schema v1) + watchChanges
+│   ├── Launcher.qml              # launcher/spotlight overlay (busca de apps)
 │   ├── Background.qml            # wallpaper da marca na camada background
 │   └── qmldir
 └── bitcubo-ui/                   # design system (módulo BitCubo.UI)
@@ -68,6 +69,8 @@ bitcubo-shell theme toggle           # dark|light|toggle|get
 bitcubo-shell language pt_BR         # auto|en_US|pt_BR|get
 bitcubo-shell set bar.wideColumnPercent 70
 bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
+bitcubo-shell launcher toggle       # abre/fecha o launcher via IPC local
+bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo-shell.sock)
 ```
 
 - O shell observa o arquivo (`watchChanges`): mudanças feitas pela CLI (tema, idioma,
@@ -79,6 +82,42 @@ bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
   resolve pelo locale do ambiente (`LC_ALL`/`LC_MESSAGES`/`LANG`), sem gravar escolha por
   cima; escolha explícita `en_US`/`pt_BR` sempre prevalece. Datas da barra e menus seguem o
   idioma.
+
+## Launcher (Fase 3 inicial)
+
+- Overlay layer-shell em tela cheia com cartão de vidro central, scrim e animação de
+  entrada; busca em `DesktopEntries` (apps nativos/Flatpak), ordenada por prefixo e
+  nome, com Enter/↑↓/Esc e clique.
+- Abre pelo botão de apps da barra, por `bitcubo-shell launcher toggle` ou pela tecla
+  `Mod+Space` (bind do niri apontando para `bitcubo-shell launcher toggle`).
+- IPC local simples via `SocketServer` do Quickshell em
+  `$XDG_RUNTIME_DIR/bitcubo-shell.sock` (linhas de texto: `launcher toggle`,
+  `theme toggle`, `language pt_BR`).
+
+## Sessão de preview (systemd user)
+
+Arquivos na imagem: `/usr/bin/bitcubo-shell-session` (script de sessão) e
+`/usr/lib/systemd/user/bitcubo-shell.service` (unidade de usuário, **não habilitada por
+padrão** — o DMS segue padrão/rollback). Ativar preview por usuário:
+
+```bash
+systemctl --user mask dms.service
+systemctl --user enable --now bitcubo-shell.service
+```
+
+Rollback para o DMS:
+
+```bash
+systemctl --user disable --now bitcubo-shell.service
+systemctl --user unmask dms.service
+systemctl --user start dms.service
+```
+
+`bitcubo-shell-session` usa `BITCUBO_SHELL_CONFIG` (padrão `/usr/share/bit-cubo/shell`)
+e inicia `dms qs -c <config>` com o ambiente Wayland/niri da sessão. Na VM de
+desenvolvimento a unidade de usuário já está habilitada com
+`BITCUBO_SHELL_CONFIG=/home/mauro/bitcubo-desktop` — a VM entra direto no Bit Cubo Shell
+ao iniciar (DMS mascarado só no usuário da VM; rollback acima continua valendo).
 
 ## Rodar na VM de desenvolvimento
 
@@ -151,9 +190,11 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 
 ## Limitações conscientes desta fase
 
-- Launcher button chama `bitcubo-launcher` (CLI padrão); o launcher próprio entra na Fase 3.
+- Launcher inicial cobre apps de `DesktopEntries`; web apps (`bitcubo-web`), arquivos,
+  ações e providers ficam para a Fase 3, junto com tray/notificações/badges.
 - Painel visual de configurações ainda não existe (por enquanto settings via CLI/arquivo).
-- Sessão de preview dedicada no greetd/niri e IPC de ações ainda pendentes na Fase 2.
+- O launcher ainda não tem blur do compositor atrás do cartão (usa tinta de vidro sobre
+  scrim); o frame usa `dms qs` como runtime atual (decisão runtime x fork segue em aberto).
 - Sem blur via `ext-background-effect` no runtime ainda; usando layer-rule do niri.
 - Sem lock/greeter/notificações/tray/control center/settings (fases seguintes do MVP).
 - Ícones de app/favicon via tema XDG; fallback por letra do app.

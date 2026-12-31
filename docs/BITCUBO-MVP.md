@@ -112,8 +112,8 @@ dia a dia com **rollback simples** para o DMS enquanto a migração não estiver
 |---|---|---|
 | 0 | PoC da barra em Quickshell/niri + tokens/ícones iniciais | concluído (`e22ec91`) |
 | 1 | **Barra v0.2 + `bitcubo-ui` real**: tokens gerados, componentes base, blur real, tipografia/motion, event-stream niri, ciclo 3 modos, drag/menu | concluído (`8ade3b7`, motion em `da3eb50`) |
-| 2 | Núcleo do shell: settings/config/i18n/CLI, sessão de preview, integração de tema | em andamento (config/CLI/i18n/tema ao vivo feitos; falta sessão de preview/IPC) |
-| 3 | Launcher + tray/notificações + badges | planejado |
+| 2 | Núcleo do shell: settings/config/i18n/CLI, sessão de preview, integração de tema | concluído (`08664d4`, `19aa28d`; sessão preview testada na VM) |
+| 3 | Launcher + tray/notificações + badges | em andamento (launcher inicial + IPC local; falta web apps, tray, notificações e badges) |
 | 4 | Control center + painel de configurações + atalhos de teclado | planejado |
 | 5 | Polimento: motion, multi-monitor/escala, acessibilidade, testes, dogfooding na VM e na máquina real | planejado |
 | 6 | Troca do padrão para o Bit Cubo Shell com rollback documentado para DMS | planejado |

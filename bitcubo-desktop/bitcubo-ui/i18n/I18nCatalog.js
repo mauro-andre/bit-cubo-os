@@ -21,7 +21,10 @@ var catalogs = {
     "bar.newTab": "New tab",
     "bar.close": "Close",
     "bar.workspace": "Workspace %1",
-    "menu.open": "Open menu"
+    "menu.open": "Open menu",
+    "launcher.placeholder": "Search apps...",
+    "launcher.empty": "No apps found",
+    "launcher.hint": "↑↓ Navigate · Enter Open · Esc Close"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -40,7 +43,10 @@ var catalogs = {
     "bar.newTab": "Nova aba",
     "bar.close": "Fechar",
     "bar.workspace": "Workspace %1",
-    "menu.open": "Abrir menu"
+    "menu.open": "Abrir menu",
+    "launcher.placeholder": "Buscar apps...",
+    "launcher.empty": "Nenhum app encontrado",
+    "launcher.hint": "↑↓ Navegar · Enter Abrir · Esc Fechar"
   }
 };
 

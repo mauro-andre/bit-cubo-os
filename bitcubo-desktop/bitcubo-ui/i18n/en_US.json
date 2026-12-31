@@ -17,10 +17,34 @@
     "bar.newTab": "New tab",
     "bar.close": "Close",
     "bar.workspace": "Workspace %1",
-    "menu.open": "Open menu"
+    "menu.open": "Open menu",
+    "launcher.placeholder": "Search apps...",
+    "launcher.empty": "No apps found",
+    "launcher.hint": "↑↓ Navigate · Enter Open · Esc Close"
   },
   "date": {
-    "daysShort": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-    "monthsShort": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    "daysShort": [
+      "Sun",
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat"
+    ],
+    "monthsShort": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec"
+    ]
   }
 }

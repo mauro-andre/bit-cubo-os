@@ -1,0 +1,33 @@
+#!/bin/sh
+# Bit Cubo Shell — sessão Wayland (preview/rollback sobre niri).
+# Inicia o shell próprio na sessão do usuário; o DMS continua instalado como fallback.
+set -eu
+
+: "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
+export XDG_RUNTIME_DIR
+
+# Ambiente do niri/systemd user (quando iniciado por unidade systemd o ambiente já vem;
+# quando iniciado manualmente em um shell, busca do systemd --user).
+if [ -z "${WAYLAND_DISPLAY:-}" ] || [ -z "${NIRI_SOCKET:-}" ]; then
+  if command -v systemctl >/dev/null 2>&1; then
+    eval "$(systemctl --user show-environment 2>/dev/null \
+      | grep -E '^(WAYLAND_DISPLAY|NIRI_SOCKET|XDG_CURRENT_DESKTOP|DISPLAY|DBUS_SESSION_BUS_ADDRESS)=' \
+      | sed 's/^/export /')" || true
+  fi
+fi
+export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+
+CONFIG="${BITCUBO_SHELL_CONFIG:-/usr/share/bit-cubo/shell}"
+if [ ! -f "${CONFIG}/shell.qml" ]; then
+  echo "bitcubo-shell-session: config não encontrada em ${CONFIG}/shell.qml" >&2
+  exit 1
+fi
+
+# Garante settings atuais (seed/migração com backup) antes de subir o shell.
+if command -v bitcubo-shell >/dev/null 2>&1; then
+  bitcubo-shell ensure >/dev/null 2>&1 || true
+fi
+
+exec /usr/bin/dms qs -c "${CONFIG}"

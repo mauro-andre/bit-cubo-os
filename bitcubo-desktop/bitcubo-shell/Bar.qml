@@ -14,6 +14,8 @@ PanelWindow {
     property var niri: null
     property var now: new Date()
     property var pinsViewItem: null
+
+    signal launcherRequested()
     property bool revealed: false
     property real revealOffset: 6
 
@@ -671,7 +673,7 @@ PanelWindow {
     }
 
     function openLauncher() {
-        Quickshell.execDetached([Quickshell.env("BITCUBO_LAUNCHER_CLI") || "bitcubo-launcher"]);
+        bar.launcherRequested();
     }
 
     function openNewTab() {

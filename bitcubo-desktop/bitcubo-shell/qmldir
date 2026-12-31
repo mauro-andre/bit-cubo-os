@@ -2,4 +2,5 @@ module BitCubo.Shell
 singleton Config 1.0 Config.qml
 Background 1.0 Background.qml
 Bar 1.0 Bar.qml
+Launcher 1.0 Launcher.qml
 Niri 1.0 Niri.qml

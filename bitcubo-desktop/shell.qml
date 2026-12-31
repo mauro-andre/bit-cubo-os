@@ -1,18 +1,19 @@
 import QtQuick
 import QtQml
 import Quickshell
+import Quickshell.Io
 import "bitcubo-ui"
 import "bitcubo-shell"
 
-// Bit Cubo Shell — Fase 2: barra/abas/tema/vidro + config persistente e i18n.
-// Tema, idioma e reduceMotion vêm de Config (settings.json) e podem ser
-// alterados ao vivo via `bitcubo-shell` (watchChanges). Variáveis de ambiente
-// BITCUBO_SHELL_LIGHT / BITCUBO_SHELL_REDUCE_MOTION seguem como override de dev.
+// Bit Cubo Shell — Fase 2/3: barra/abas/tema/vidro + config persistente, i18n,
+// launcher e IPC local. Tema/idioma/reduceMotion vêm de Config (settings.json)
+// e podem ser alterados ao vivo via `bitcubo-shell` (watchChanges) ou IPC.
 ShellRoot {
     id: root
 
     readonly property string envLight: Quickshell.env("BITCUBO_SHELL_LIGHT") || ""
     readonly property string envReduce: Quickshell.env("BITCUBO_SHELL_REDUCE_MOTION") || ""
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/run/user/1000"
 
     readonly property bool darkValue: {
         if (root.envLight === "1")
@@ -47,6 +48,47 @@ ShellRoot {
         Theme.motionScale = (isFinite(scale) && scale > 0) ? scale : 1.0;
     }
 
+    function handleIpc(line) {
+        var raw = String(line || "").trim();
+        if (raw.length === 0)
+            return;
+        var parts = raw.split(/\s+/);
+        var verb = parts[0];
+        var arg = parts.length > 1 ? parts[1] : "";
+        if (verb === "launcher") {
+            if (arg === "open")
+                launcher.open();
+            else if (arg === "close")
+                launcher.close();
+            else
+                launcher.toggle();
+        } else if (verb === "theme") {
+            if (arg === "dark" || arg === "light")
+                Config.setTheme(arg);
+            else
+                Config.toggleTheme();
+        } else if (verb === "language") {
+            if (arg === "auto" || arg === "en_US" || arg === "pt_BR")
+                Config.setLanguage(arg);
+        }
+    }
+
+    // IPC local simples (linhas de texto): `bitcubo-shell ipc launcher toggle`
+    SocketServer {
+        id: ipcServer
+        active: true
+        path: root.runtimeDir + "/bitcubo-shell.sock"
+        handler: Component {
+            Socket {
+                parser: SplitParser {
+                    onRead: function(line) {
+                        root.handleIpc(line);
+                    }
+                }
+            }
+        }
+    }
+
     Niri {
         id: niri
         reservedTop: Theme.barHeight
@@ -57,6 +99,12 @@ ShellRoot {
     Background {}
 
     Bar {
+        id: bar
         niri: niri
+        onLauncherRequested: launcher.toggle()
+    }
+
+    Launcher {
+        id: launcher
     }
 }
