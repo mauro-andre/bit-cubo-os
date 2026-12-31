@@ -244,6 +244,16 @@
       "asset": "Sleep",
       "slug": "sleep",
       "regular": "sleep.svg"
+    },
+    "mic": {
+      "asset": "Mic",
+      "slug": "mic",
+      "regular": "mic.svg"
+    },
+    "mic-mute": {
+      "asset": "Mic Off",
+      "slug": "mic_off",
+      "regular": "mic-mute.svg"
     }
   }
 }

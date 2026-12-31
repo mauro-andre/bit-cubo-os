@@ -25,6 +25,7 @@ bitcubo-desktop/
 │   ├── NotificationToasts.qml    # toasts de notificação (canto superior direito)
 │   ├── Updates.qml               # atualizações nativas (bootc/uupd, progresso, pós-update)
 │   ├── SessionMenu.qml           # menu de energia/sessão (bloquear/suspender/sair/reiniciar/desligar)
+│   ├── Osd.qml                   # OSD de volume/microfone/brilho/teclado (pill de vidro no centro inferior)
 │   ├── ControlCenter.qml         # control center (toggles, áudio, rede, brilho, bateria)
 │   ├── Settings.qml              # painel de configurações (aparência/display/barra/notificações/atalhos/atualizações/sobre)
 │   ├── Background.qml            # wallpaper da marca na camada background
@@ -82,6 +83,10 @@ bitcubo-shell set appearance.blurStrength 80   # 16..160 px (padrão 56)
 bitcubo-shell display set Virtual-1 scale 1.75 # mode|scale|transform|vrr|off (auto disponível)
 bitcubo-shell display set HDMI-A-1 mode 3840x2160@60.000
 bitcubo-shell session lock|suspend|logout|reboot|poweroff   # ações de sessão (binds/menu)
+bitcubo-shell osd volume up|down|mute                        # volume + OSD (PipeWire/wpctl)
+bitcubo-shell osd mic-mute toggle                            # microfone + OSD
+bitcubo-shell osd brightness up|down                         # brilho da tela (brightnessctl)
+bitcubo-shell osd kbd-brightness up|down|toggle              # luz de fundo do teclado (se existir)
 bitcubo-shell ipc session-menu toggle                         # menu de energia/sessão
 bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
 bitcubo-shell launcher toggle       # abre/fecha o launcher via IPC local
@@ -152,6 +157,10 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Energia e sessão**: botão de energia no cabeçalho abre o `SessionMenu` (bloquear via
   swaylock com wallpaper/tema, suspender, sair, reiniciar, desligar com confirmação
   inline); também em `Mod+X` ou `bitcubo-shell ipc session-menu toggle`.
+- **OSD de vidro** no centro inferior (pill 320×50, blur real, some em ~1,9 s, respeita
+  `reduceMotion`): volume (ícone por nível, barra e %, dourado quando mudo), microfone
+  (mudo/ativo), brilho da tela (ícone `sun`) e **brilho do teclado retroiluminado**
+  (ícone `keyboard`) quando o laptop expõe um LED `*kbd*backlight*`.
 - Botão de engrenagem abre o painel de Configurações; fecha com Esc/clique fora.
 
 ## Configurações (Fase 4 inicial)
@@ -185,7 +194,8 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   persiste no niri).
 - Ainda não cobre: posicionamento/arranjo dos monitores, HDR/custom modelines,
   demais páginas do Settings (Wallpaper, Launcher/Web apps, Terminal, Atalhos/layouts),
-  OSD de volume/brilho, lock screen próprio (hoje usa swaylock) e editor de binds do niri.
+  configuração de OSD (posição/ativar por tipo), lock screen próprio (hoje usa swaylock)
+  e editor de binds do niri.
 
 ## Tray SNI (Fase 3)
 
@@ -351,9 +361,12 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
   atualizações só consulta versão/checagem (aplicar e reiniciar/desligar dependem do
   agente polkit); ainda faltam editor de binds do niri e páginas de web apps/terminal;
   Settings é overlay do shell (não janela separada ainda).
-- Binds `Mod+X` (menu de energia/sessão) e de bloqueio já apontam para `bitcubo-shell`
-  (padrão da imagem; na VM o binds do usuário foi ajustado à mão). Ações de energia usam
-  `systemctl` no contexto da sessão ativa; bloqueio usa `swaylock` até o lock próprio.
+- Binds `Mod+X` (menu de energia/sessão), bloqueio, volume/mudo/microfone, brilho e luz
+  do teclado já apontam para `bitcubo-shell` (padrão da imagem; na VM o binds do usuário
+  foi ajustado à mão), e as teclas de mídia usam `playerctl` — sem chamadas ao DMS nesse
+  bloco. Ações de energia usam `systemctl` no contexto da sessão ativa; bloqueio usa
+  `swaylock` até o lock próprio. O OSD de teclado só aparece em hardware que exponha o
+  LED de luz de fundo via `brightnessctl`/`/sys/class/leds` (passos de ~20% e toggle).
 - O frame usa `dms qs` como runtime atual (decisão runtime x fork segue em aberto); blur
   dos cartões usa `ext-background-effect-v1` via `BackgroundEffect` do runtime.
 - `sync-theme` cobre apps GTK/Qt via portal/gsettings, kitty, Alacritty, Dux, VSCodium e

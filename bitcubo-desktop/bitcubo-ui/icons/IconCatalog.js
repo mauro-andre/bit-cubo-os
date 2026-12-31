@@ -51,6 +51,8 @@ var icons = {
     "logout": { "regular": "logout.svg", "filled": "logout.svg" },
     "restart": { "regular": "restart.svg", "filled": "restart.svg" },
     "sleep": { "regular": "sleep.svg", "filled": "sleep.svg" },
+    "mic": { "regular": "mic.svg", "filled": "mic.svg" },
+    "mic-mute": { "regular": "mic-mute.svg", "filled": "mic-mute.svg" },
 };
 
 function resolve(name, variant, baseDir) {

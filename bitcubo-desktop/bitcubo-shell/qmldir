@@ -11,4 +11,5 @@ NotificationCenter 1.0 NotificationCenter.qml
 NotificationToasts 1.0 NotificationToasts.qml
 Niri 1.0 Niri.qml
 Settings 1.0 Settings.qml
+Osd 1.0 Osd.qml
 SessionMenu 1.0 SessionMenu.qml

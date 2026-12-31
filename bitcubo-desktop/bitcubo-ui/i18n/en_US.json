@@ -193,7 +193,9 @@
     "session.confirmLogout": "Log out of the session?",
     "session.confirmReboot": "Restart the computer?",
     "session.confirmPoweroff": "Turn off the computer?",
-    "session.confirm": "Confirm"
+    "session.confirm": "Confirm",
+    "osd.micMuted": "Microphone muted",
+    "osd.micActive": "Microphone on"
   },
   "date": {
     "daysShort": [

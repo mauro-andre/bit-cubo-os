@@ -219,6 +219,17 @@ ShellRoot {
                 settings.close();
                 sessionMenu.toggle();
             }
+        } else if (verb === "osd") {
+            if (arg === "volume")
+                osd.showVolume(Number(parts[2] || 0), String(parts[3] || "0") === "1");
+            else if (arg === "brightness")
+                osd.showBrightness(Number(parts[2] || 0));
+            else if (arg === "kbd-brightness")
+                osd.showKbdBrightness(Number(parts[2] || 0));
+            else if (arg === "mic")
+                osd.showMic(String(parts[2] || "0") === "1");
+            else if (arg === "hide")
+                osd.hide();
         } else if (verb === "dnd") {
             if (arg === "on")
                 Config.setDnd(true);
@@ -313,6 +324,10 @@ ShellRoot {
 
     SessionMenu {
         id: sessionMenu
+    }
+
+    Osd {
+        id: osd
     }
 
     NotificationToasts {}

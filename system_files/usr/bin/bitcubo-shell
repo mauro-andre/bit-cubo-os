@@ -70,13 +70,14 @@ MESSAGES = {
         "bad_value": "Invalid value for {key}: {value}",
         "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|sync-theme|sync-blur> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|osd|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
         "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
         "ipc_sent": "IPC: {message}",
         "display_usage": "Usage: bitcubo-shell display set <output> <mode|scale|transform|vrr|off> <value>",
         "display_bad": "Invalid display value for {key}: {value}",
         "session_usage": "Usage: bitcubo-shell session <lock|suspend|logout|reboot|poweroff>",
+        "osd_usage": "Usage: bitcubo-shell osd <volume|mic-mute|brightness|kbd-brightness> <up|down|mute|toggle>",
     },
     "pt_BR": {
         "seeded": "Configuração padrão criada em {path}",
@@ -91,13 +92,14 @@ MESSAGES = {
         "bad_value": "Valor inválido para {key}: {value}",
         "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|sync-theme|sync-blur> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|osd|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
         "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
         "ipc_sent": "IPC: {message}",
         "display_usage": "Uso: bitcubo-shell display set <saída> <mode|scale|transform|vrr|off> <valor>",
         "display_bad": "Valor de display inválido para {key}: {value}",
         "session_usage": "Uso: bitcubo-shell session <lock|suspend|logout|reboot|poweroff>",
+        "osd_usage": "Uso: bitcubo-shell osd <volume|mic-mute|brightness|kbd-brightness> <up|down|mute|toggle>",
     },
 }
 
@@ -1150,6 +1152,137 @@ def run_session_action(action: str, lang: str) -> int:
     raise SettingsError(msg(lang, "session_usage"))
 
 
+def _send_osd(message: str) -> None:
+    try:
+        send_ipc("osd " + message)
+    except OSError:
+        pass
+
+
+def _wpctl_state(target: str):
+    r = _run_quiet(["wpctl", "get-volume", target])
+    if not r or r.returncode != 0:
+        return None
+    m = re.search(r"Volume:\s*([0-9.]+)", r.stdout or "")
+    if not m:
+        return None
+    try:
+        vol = float(m.group(1))
+    except ValueError:
+        return None
+    return max(0.0, min(1.0, vol)), ("[MUTED]" in (r.stdout or ""))
+
+
+def _brightness_devices(cls: str, kbd: bool = False):
+    r = _run_quiet(["brightnessctl", "-m", "-l"])
+    if not r or r.returncode != 0:
+        return []
+    out = []
+    for line in (r.stdout or "").splitlines():
+        parts = line.strip().split(",")
+        if len(parts) < 2:
+            continue
+        name, klass = parts[0], parts[1]
+        if klass != cls:
+            continue
+        low = name.lower()
+        is_kbd = ("kbd" in low) and ("backlight" in low or "kbdlight" in low)
+        if kbd and not is_kbd:
+            continue
+        if not kbd and is_kbd:
+            continue
+        out.append(name)
+    return out
+
+
+def _brightnessctl_int(*args):
+    r = _run_quiet(["brightnessctl", *args])
+    if not r or r.returncode != 0:
+        return None
+    try:
+        return int((r.stdout or "").strip().split()[0])
+    except Exception:
+        return None
+
+
+def run_osd_action(kind: str, action: str, lang: str) -> int:
+    kind = kind.strip().lower()
+    action = action.strip().lower()
+    if kind == "volume":
+        state = _wpctl_state("@DEFAULT_AUDIO_SINK@")
+        if state is None:
+            return 0
+        vol, muted = state
+        if action == "mute":
+            _run_quiet(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+            state = _wpctl_state("@DEFAULT_AUDIO_SINK@") or (vol, not muted)
+            vol, muted = state
+        elif action in ("up", "down"):
+            delta = 0.05 if action == "up" else -0.05
+            vol = max(0.0, min(1.0, vol + delta))
+            _run_quiet(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{vol:.2f}"])
+            if muted and action == "up":
+                _run_quiet(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"])
+                muted = False
+            state = _wpctl_state("@DEFAULT_AUDIO_SINK@") or (vol, muted)
+            vol, muted = state
+        else:
+            raise SettingsError(msg(lang, "osd_usage"))
+        _send_osd(f"volume {int(round(vol * 100))} {1 if muted else 0}")
+        return 0
+
+    if kind == "mic-mute":
+        if action not in ("toggle", "mute", "up", "down"):
+            raise SettingsError(msg(lang, "osd_usage"))
+        state = _wpctl_state("@DEFAULT_AUDIO_SOURCE@")
+        if state is None:
+            return 0
+        _run_quiet(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"])
+        state = _wpctl_state("@DEFAULT_AUDIO_SOURCE@") or (state[0], not state[1])
+        _send_osd(f"mic {1 if state[1] else 0}")
+        return 0
+
+    if kind == "brightness":
+        if action not in ("up", "down"):
+            raise SettingsError(msg(lang, "osd_usage"))
+        devices = _brightness_devices("backlight")
+        if not devices:
+            return 0
+        dev = devices[0]
+        cur = _brightnessctl_int("-d", dev, "-P", "get")
+        if cur is None:
+            return 0
+        new = max(1, min(100, cur + (5 if action == "up" else -5)))
+        _run_quiet(["brightnessctl", "-d", dev, "set", f"{new}%"])
+        _send_osd(f"brightness {new}")
+        return 0
+
+    if kind == "kbd-brightness":
+        if action not in ("up", "down", "toggle"):
+            raise SettingsError(msg(lang, "osd_usage"))
+        devices = _brightness_devices("leds", kbd=True)
+        if not devices:
+            return 0
+        dev = devices[0]
+        cur = _brightnessctl_int("-d", dev, "get")
+        mx = _brightnessctl_int("-d", dev, "max")
+        if cur is None or not mx or mx <= 0:
+            return 0
+        step = max(1, int(round(mx * 0.2)))
+        if action == "toggle":
+            new = mx if cur == 0 else 0
+        elif action == "up":
+            new = min(mx, cur + step)
+        else:
+            new = max(0, cur - step)
+        _run_quiet(["brightnessctl", "-d", dev, "set", str(new)])
+        pct = int(round(new * 100 / mx))
+        _send_osd(f"kbd-brightness {pct}")
+        return 0
+
+    raise SettingsError(msg(lang, "osd_usage"))
+
+
 class SettingsError(Exception):
     pass
 
@@ -1350,6 +1483,14 @@ def main(argv) -> int:
                 print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
                 return 1
             return 0
+
+        if cmd == "osd":
+            env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()
+            lang = "pt_BR" if env_lang.startswith("pt") else "en_US"
+            if len(args) < 3:
+                print(msg(lang, "osd_usage"), file=sys.stderr)
+                return 2
+            return run_osd_action(args[1], args[2], lang)
 
         if cmd == "session":
             env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()

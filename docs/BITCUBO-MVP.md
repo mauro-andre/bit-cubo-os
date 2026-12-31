@@ -51,6 +51,9 @@ dia a dia com **rollback simples** para o DMS enquanto a migração não estiver
 - **Energia/sessão**: menu de energia (bloquear, suspender, sair, reiniciar,
   desligar com confirmação) e `bitcubo-shell session ...`; lock próprio fica fora do
   MVP (swaylock como lock atual).
+- **OSD**: pill de vidro no centro inferior para volume (com mudo), microfone,
+  brilho da tela e brilho do teclado retroiluminado (quando o hardware expõe LED
+  `kbd_backlight`), acionado pelas teclas de função via binds do niri.
 - **Painel de configurações** (duas colunas, cartões/linhas):
   - Aparência (tema, wallpaper, vidro, motion/reduce motion), Tela e monitores
     (resolução, escala, orientação, VRR), Barra/abas (pins, percentual da coluna),
@@ -118,7 +121,7 @@ dia a dia com **rollback simples** para o DMS enquanto a migração não estiver
 | 1 | **Barra v0.2 + `bitcubo-ui` real**: tokens gerados, componentes base, blur real, tipografia/motion, event-stream niri, ciclo 3 modos, drag/menu | concluído (`8ade3b7`, motion em `da3eb50`) |
 | 2 | Núcleo do shell: settings/config/i18n/CLI, sessão de preview, integração de tema | concluído (`08664d4`, `19aa28d`; sessão preview testada na VM) |
 | 3 | Launcher + tray/notificações + badges | em andamento (launcher com apps + web apps/PWA + IPC + notificações/toasts/central/DND/badges + tray SNI com menu; falta submenus do tray, agrupamento e ações extras do launcher) |
-| 4 | Control center + painel de configurações + atalhos de teclado | em andamento (control center com Wi-Fi+senha, Bluetooth/pareamento, perfis de energia e cartão de updates + Settings agrupado com Aparência/Display/Barra/Notificações/Atualizações/Atalhos/Sobre + menu de energia/sessão + aplicar updates via uupd com progresso e pós-update; falta OSD, demais páginas do Settings, atalhos editáveis e enterprise/EAP) |
+| 4 | Control center + painel de configurações + atalhos de teclado | em andamento (control center com Wi-Fi+senha, Bluetooth/pareamento, perfis de energia e cartão de updates + Settings agrupado com Aparência/Display/Barra/Notificações/Atualizações/Atalhos/Sobre + menu de energia/sessão + aplicar updates via uupd + OSD de volume/microfone/brilho/luz do teclado; falta demais páginas do Settings, atalhos editáveis e enterprise/EAP) |
 | 5 | Polimento: motion, multi-monitor/escala, acessibilidade, testes, dogfooding na VM e na máquina real | planejado |
 | 6 | Troca do padrão para o Bit Cubo Shell com rollback documentado para DMS | planejado |
 

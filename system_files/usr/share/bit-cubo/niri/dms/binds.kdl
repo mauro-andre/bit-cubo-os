@@ -55,45 +55,54 @@ binds {
 
     // === Audio Controls ===
     XF86AudioRaiseVolume allow-when-locked=true {
-        spawn "dms" "ipc" "call" "audio" "increment" "3";
+        spawn "bitcubo-shell" "osd" "volume" "up";
     }
     XF86AudioLowerVolume allow-when-locked=true {
-        spawn "dms" "ipc" "call" "audio" "decrement" "3";
+        spawn "bitcubo-shell" "osd" "volume" "down";
     }
     XF86AudioMute allow-when-locked=true {
-        spawn "dms" "ipc" "call" "audio" "mute";
+        spawn "bitcubo-shell" "osd" "volume" "mute";
     }
     XF86AudioMicMute allow-when-locked=true {
-        spawn "dms" "ipc" "call" "audio" "micmute";
+        spawn "bitcubo-shell" "osd" "mic-mute" "toggle";
     }
     XF86AudioPause allow-when-locked=true {
-        spawn "dms" "ipc" "call" "mpris" "playPause";
+        spawn "playerctl" "play-pause";
     }
     XF86AudioPlay allow-when-locked=true {
-        spawn "dms" "ipc" "call" "mpris" "playPause";
+        spawn "playerctl" "play-pause";
     }
     XF86AudioPrev allow-when-locked=true {
-        spawn "dms" "ipc" "call" "mpris" "previous";
+        spawn "playerctl" "previous";
     }
     XF86AudioNext allow-when-locked=true {
-        spawn "dms" "ipc" "call" "mpris" "next";
+        spawn "playerctl" "next";
     }
     XF86AudioStop allow-when-locked=true {
-        spawn "dms" "ipc" "call" "mpris" "stop";
+        spawn "playerctl" "stop";
     }
     Ctrl+XF86AudioRaiseVolume allow-when-locked=true {
-        spawn "dms" "ipc" "call" "mpris" "increment" "3";
+        spawn "playerctl" "volume" "0.03+";
     }
     Ctrl+XF86AudioLowerVolume allow-when-locked=true {
-        spawn "dms" "ipc" "call" "mpris" "decrement" "3";
+        spawn "playerctl" "volume" "0.03-";
     }
 
     // === Brightness Controls ===
     XF86MonBrightnessUp allow-when-locked=true {
-       spawn "dms" "ipc" "call" "brightness" "increment" "5" "";
+        spawn "bitcubo-shell" "osd" "brightness" "up";
     }
     XF86MonBrightnessDown allow-when-locked=true {
-       spawn "dms" "ipc" "call" "brightness" "decrement" "5" "";
+        spawn "bitcubo-shell" "osd" "brightness" "down";
+    }
+    XF86KbdBrightnessUp allow-when-locked=true {
+        spawn "bitcubo-shell" "osd" "kbd-brightness" "up";
+    }
+    XF86KbdBrightnessDown allow-when-locked=true {
+        spawn "bitcubo-shell" "osd" "kbd-brightness" "down";
+    }
+    XF86KbdLightOnOff allow-when-locked=true repeat=false {
+        spawn "bitcubo-shell" "osd" "kbd-brightness" "toggle";
     }
 
     // === Input ===

@@ -197,7 +197,9 @@ var catalogs = {
     "session.confirmLogout": "Log out of the session?",
     "session.confirmReboot": "Restart the computer?",
     "session.confirmPoweroff": "Turn off the computer?",
-    "session.confirm": "Confirm"
+    "session.confirm": "Confirm",
+    "osd.micMuted": "Microphone muted",
+    "osd.micActive": "Microphone on"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -392,7 +394,9 @@ var catalogs = {
     "session.confirmLogout": "Sair da sessão?",
     "session.confirmReboot": "Reiniciar o computador?",
     "session.confirmPoweroff": "Desligar o computador?",
-    "session.confirm": "Confirmar"
+    "session.confirm": "Confirmar",
+    "osd.micMuted": "Microfone mudo",
+    "osd.micActive": "Microfone ativo"
   }
 };
 
