@@ -66,27 +66,31 @@ toolbar Chrome no modo navegador e modo app sem toolbar.
 
 ### CEF customizado e o custo de build
 
-O CEF usado não é o oficial: `cef-150.0.26-custom.2` é compilado com
-`proprietary_codecs=true`, `ffmpeg_branding="Chrome"`, `dcheck_always_on=false` e
-Widevine, para garantir H.264/AAC/MP3, Google Meet sem crash de DCHECK do WebRTC e
-EME/Widevine. O archive pronto é baixado no build da imagem (~15 min); o rebuild do CEF
-em si só acontece quando o artefato muda.
+O CEF usado não é o oficial: `cef-150.0.26-custom.3` usa a mesma base/GN args do
+`custom.2`, compilado com `proprietary_codecs=true`, `ffmpeg_branding="Chrome"`,
+`dcheck_always_on=false` e Widevine, para garantir H.264/AAC/MP3, Google Meet sem crash
+de DCHECK do WebRTC e EME/Widevine. O `custom.3` adiciona o fix do popup de extensão
+(`#4350`). O archive pronto é baixado no build da imagem (~15 min); o rebuild do CEF em
+si só acontece quando o artefato muda.
 
 Problemas conhecidos:
 
 - **build do CEF é caro** (relatos de ~6h de build completo; incremental depende de
   preservar build tree/cache);
 - correções e upgrades podem exigir rebuild recorrente;
-- exemplo atual: o popup de action de extensão no Chrome runtime espera **2000 ms** por
-  `new browser info` (`kNewBrowserInfoResponseTimeoutMs`, issue CEF `#4350`), porque
-  `ExtensionPopup` do Chrome não tem `CefBrowser` dono e não é reconhecido como frame
-  excluído. O fix upstream `19deb21` (10/12/2026) adiciona a exclusão para
-  `ViewType::kExtensionPopup` sem browser dono em `IsExcludedFrameHost`. Medições da issue
-  com Bitwarden: ~2,5–2,65 s para ~0,50–0,63 s depois do fix; a mesma página aberta em aba
-  carrega em ~169 ms. Nosso `custom.2` não inclui o fix; o Bitwarden instalado aqui demora
-  ~1–2 s para abrir o popup. O próximo passo barato seria um `custom.3` com esse patch
-  (idealmente incremental) e atualizar `CEF_URL`/`CEF_SHA256` no `Containerfile` e em
-  `build-artifacts.sh`.
+- exemplo resolvido no `custom.3`: o popup de action de extensão no Chrome runtime esperava
+  **2000 ms** por `new browser info` (`kNewBrowserInfoResponseTimeoutMs`, issue CEF `#4350`),
+  porque `ExtensionPopup` do Chrome não tem `CefBrowser` dono e não era reconhecido como
+  frame excluído. O fix upstream `19deb21` (10/12/2026) adiciona a exclusão para
+  `ViewType::kExtensionPopup` sem browser dono em `IsExcludedFrameHost`. No branch 150 foi
+  necessário também o backport mínimo do pré-requisito `40ca896ae`: `GetFrameHost` passa a
+  chamar `IsExcludedFrameHost` e `CheckExcludedNewBrowserInfoOnUIThread` aceita
+  `browser_info == nullptr` quando `is_excluded`, respondendo na hora com
+  `browser_id = -1` (o renderer cria `CefExcludedView`). Medição local com Bitwarden
+  2026.11.3 em perfil copiado (browser mode): `custom.2` ~2028–2034 ms com
+  `Timeout of new browser info response` a cada abertura; `custom.3` ~128–176 ms (3
+  execuções), sem nenhum timeout. Archive `cef-150.0.26-custom.3` publicado e
+  `CEF_URL`/`CEF_SHA256` atualizados no `Containerfile` e em `build-artifacts.sh`.
 
 ## 3. Conceito de extensões na barra (`bitcuboWebExtensions`)
 
@@ -126,15 +130,16 @@ Hoje o produto quer três coisas que puxam em direções diferentes:
 | CEF customizado atual | total | não (rebuilds recorrentes) | sim, com trabalho na tray em app mode |
 | Chromium + bridge “tudo app window” | possível com trabalho | sim | popup em app mode limita |
 | Chromium “navegador é um app” | abas internas do navegador não viram abas do shell | sim | mais simples |
-| Qt WebEngine / WebKitGTK | parcial | sim | sem extensões Chrome |
+| Qt WebEngine / WebKitGTK | parcial (sem UI de navegador; `app_id` único por processo) | sim | não (API mínima; Bitwarden falha) |
 
 ## 5. Opções de engine em debate
 
 ### A. CEF customizado (atual) + disciplina de build
 
 Manter a experiência atual e tratar o CEF como plataforma: preservar build tree em volume
-persistente + `ccache`/`sccache`, fazer patches incrementais (ex.: `custom.3` com o patch
-de 9 linhas do `#4350`), aceitar rebuild completo só em upgrades grandes de CEF/Chromium.
+persistente + `ccache`/`sccache`, fazer patches incrementais (como o `custom.3`, que
+reaproveitou a build tree e levou minutos no relink após o primeiro build), aceitar
+rebuild completo só em upgrades grandes de CEF/Chromium.
 
 - **Prós:** preserva 100% do controle de janela, popup, `app_id` por janela, app mode sem
   toolbar, perfil unificado, abas unificadas.
@@ -176,7 +181,8 @@ CEF e maturidade inexistente. Serve como inspiração/validação de conceito, n
 
 Chromium do sistema para navegar/web apps/extensões e Qt WebEngine apenas para widgets web
 embutidos no DMS (se necessário). Zero CEF; duas tecnologias web no sistema; o Bit Cubo Web
-fica dependente do Chromium do sistema.
+fica dependente do Chromium do sistema. O spike do Qt WebEngine 6.140.1 (abaixo) mostrou que
+ele **não** serve como motor principal hoje.
 
 ## 6. Achados do spike com o Chromium do sistema
 
@@ -220,6 +226,28 @@ isolado; nenhum teste tocou o perfil CEF real nem `~/.config/chromium`.
 - **Integração com DMS/niri**: mapear janela Chromium → URL/título/favicon/notificações;
   decidir UX do browser mode (toolbar/tab strip duplicados) e o que fazer com `app_id`
   compartilhado.
+
+### Achados do spike com Qt WebEngine 6.140.1 (31/12/2026)
+
+Spike em container descartável Fedora 45 (`qt6-qtwebengine 6.140.1`, Qt 6.12.1,
+Chromium 140.0.0.0), sem instalar nada no Bit Cubo OS e sem tocar no perfil CEF real.
+
+| Área | Resultado |
+|---|---|
+| Pacote/build | Instala via RPM (~291 MB instalados); host Qt/Widgets compila; janela Wayland/niri funciona |
+| Codecs | H.264/AAC/MP3/VP9/AV1/Opus/Vorbis reportados; MP4 H.264+AAC real tocou **com `ffmpeg-libs` do RPM Fusion** (com `ffmpeg-free` falha) |
+| Widevine/EME | `com.widevine.alpha` + `createMediaKeys = true` usando CDM 4.10.3112.0 e `--widevine-path`; stream DRM real não testado |
+| WebRTC | Câmera/mic fake OK; SDP VP8/VP9/H264/AV1 + Opus/G722/PCMU/PCMA; Meet real/screen share não testados |
+| Extensões / Bitwarden | **Falha decisiva**: Bitwarden instala/carrega, mas `chrome.webNavigation`/`action`/`scripting`/`contextMenus`/`notifications` não existem e `chrome.tabs` só tem `update`; service worker falha (`onCommitted`), popup fica em branco (`getBackgroundPage`), content scripts não injetam |
+| API de extensões | Sem Chrome Web Store, sem `triggerAction`/ícone/badge; extensões sobem desabilitadas a cada restart; instalação unpacked funciona, `.zip` falhou em 6.140.1 |
+| DevTools/DevMode | CDP remoto funciona (páginas + service worker target); DevTools visual via `setDevToolsPage()` é o Chromium DevTools completo. Host precisa fechar/destacar DevTools antes de sair (sair com DevTools aberto deu segfault) |
+| Wayland/janelas | Múltiplas `QWebEngineView`, `window.open` via `createWindow`, `window.close` exige `windowCloseRequested`; **`app_id` é único por processo** (`desktopFileName`), sem API por janela |
+| UI nativa / perfil | Sem toolbar/endereço/downloads/histórico/configurações; `chrome://version/history/downloads/settings/flags` dão `ERR_INVALID_URL`; `chrome://extensions` em branco. Perfil Qt é plano (sem `Default/`) e cópia do CEF não é drop-in (Cookies copiados ficaram 0 linhas) |
+| Custo | ~357 MB PSS para 3 janelas + extensão mínima (offscreen); toda a UI de navegador teria de ser construída do zero |
+
+**Veredito:** Qt WebEngine 6.140.1 **não é viável como motor principal** enquanto
+Bitwarden/extensões forem requisito de primeira classe; pode ser reavaliado no futuro ou
+usado apenas como componente isolado. O CEF customizado (`custom.3`) segue como motor atual.
 
 ## 7. Panorama: alguém já entrega isso pronto?
 
