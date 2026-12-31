@@ -6,6 +6,12 @@
   "appearance": {
     "blurStrength": 56
   },
+  "launcher": {
+    "showWebApps": true
+  },
+  "terminal": {
+    "opacity": 85
+  },
   "bar": {
     "pins": [
       "dev.duxlabs.files",

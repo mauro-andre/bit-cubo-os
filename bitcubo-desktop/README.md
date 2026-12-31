@@ -80,6 +80,8 @@ bitcubo-shell theme toggle           # dark|light|toggle|get
 bitcubo-shell language pt_BR         # auto|en_US|pt_BR|get
 bitcubo-shell set bar.wideColumnPercent 70
 bitcubo-shell set appearance.blurStrength 80   # 16..160 px (padrão 56)
+bitcubo-shell set terminal.opacity 70          # 50..100 % (kitty/Alacritty)
+bitcubo-shell set launcher.showWebApps false
 bitcubo-shell display set Virtual-1 scale 1.75 # mode|scale|transform|vrr|off (auto disponível)
 bitcubo-shell display set HDMI-A-1 mode 3840x2160@60.000
 bitcubo-shell session lock|suspend|logout|reboot|poweroff   # ações de sessão (binds/menu)
@@ -103,8 +105,11 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   `gsettings` (`color-scheme`, `gtk-theme` `adw-gtk3`/`adw-gtk3-dark`, ícones
   `Papirus-Light`/`Papirus-Dark`) e o portal XDG (Qt/Dux/VSCodium/Chromium/Flatpak),
   `~/.config/gtk-{3,4}.0/dank-colors.css` com a paleta Bit Cubo, tema do kitty
-  (`~/.config/kitty/bit-cubo-theme.conf`, recarrega com `SIGUSR1`) e do Alacritty
-  (`~/.config/alacritty/bit-cubo-theme.toml` + import se não houver config do usuário),
+  (`~/.config/kitty/bit-cubo-theme.conf`, recarrega com `SIGUSR1`; um
+  `~/.config/kitty/kitty.conf` mínimo gerenciado inclui o config do sistema e aplica a
+  opacidade, respeitando um kitty.conf próprio do usuário) e do Alacritty
+  (`~/.config/alacritty/bit-cubo-theme.toml` + import se não houver config do usuário,
+  com a opacidade do terminal),
   `~/.config/dgop/colors.json` e `isLightMode` do estado DMS (fallback/greeter). Também
   roda no início da sessão (`bitcubo-shell-session`) para o login já nascer coerente.
   Tema GTK próprio do usuário é preservado (só `adw-gtk3*` é gerenciado).
@@ -168,8 +173,8 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - Overlay central em vidro (sem scrim), aberto pela engrenagem do control center,
   `bitcubo-shell settings toggle` ou IPC `settings toggle`.
 - Sidebar agrupada por contexto: **Personalização** (Aparência, Tela e monitores,
-  Barra e abas), **Comportamento** (Notificações, Atalhos) e **Sistema**
-  (Atualizações, Sobre), com títulos de seção dentro das páginas.
+  Barra e abas), **Comportamento** (Launcher, Notificações, Atalhos) e **Sistema**
+  (Atualizações, Terminal, Sobre), com títulos de seção dentro das páginas.
 - **Aparência**: grupos “Tema e idioma” (tema, idioma) e “Movimento e vidro”
   (reduzir movimento, intensidade do desfoque 16–160 px com `BitSlider`).
 - **Tela e monitores** (niri outputs ao vivo via event-stream): um cartão por monitor
@@ -188,12 +193,19 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   amigáveis/detalhes). Com imagem pronta, oferece **Reiniciar agora** / **Desligar**
   com contagem regressiva de 5 s cancelável. Estado compartilhado pelo singleton
   `Updates` (também usado no Control Center).
-- **Atalhos** (lista dos atalhos do shell) e **Sobre** (versão, runtime, compositor,
-  caminho do settings).
+- **Launcher**: switch “mostrar apps web no launcher” (`launcher.showWebApps`, aplica
+  ao vivo no launcher) e lista de PWAs instalados (via `pwa-list.sh`) com abrir e
+  fixar/remover da barra.
+- **Terminal**: tema sincronizado com o shell e slider de opacidade 50–100%
+  (`terminal.opacity`), aplicado ao kitty e ao Alacritty pelo `sync-theme`, com botão
+  “Reaplicar tema”.
+- **Atalhos**: grupos Shell / Sistema / Teclas de mídia e brilho, mais os **layouts de
+  teclado** informados pelo niri (chips clicáveis para trocar via `switch-layout`).
+- **Sobre** (versão, runtime, compositor, caminho do settings).
 - Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell (display
   persiste no niri).
 - Ainda não cobre: posicionamento/arranjo dos monitores, HDR/custom modelines,
-  demais páginas do Settings (Wallpaper, Launcher/Web apps, Terminal, Atalhos/layouts),
+  página de Wallpaper (só há os wallpapers da marca dark/light por enquanto),
   configuração de OSD (posição/ativar por tipo), lock screen próprio (hoje usa swaylock)
   e editor de binds do niri.
 

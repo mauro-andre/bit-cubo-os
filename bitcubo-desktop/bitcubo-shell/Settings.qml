@@ -49,6 +49,7 @@ PanelWindow {
             "id": "behavior",
             "label": I18n.tr("settings.groupBehavior"),
             "pages": [
+                { "id": "launcher", "icon": "apps", "label": I18n.tr("settings.launcher") },
                 { "id": "notifications", "icon": "bell", "label": I18n.tr("settings.notifications") },
                 { "id": "shortcuts", "icon": "keyboard", "label": I18n.tr("settings.shortcuts") }
             ]
@@ -58,6 +59,7 @@ PanelWindow {
             "label": I18n.tr("settings.groupSystem"),
             "pages": [
                 { "id": "updates", "icon": "sync", "label": I18n.tr("settings.updates") },
+                { "id": "terminal", "icon": "terminal", "label": I18n.tr("settings.terminal") },
                 { "id": "about", "icon": "info", "label": I18n.tr("settings.about") }
             ]
         }
@@ -82,13 +84,108 @@ PanelWindow {
         font.capitalization: Font.AllUppercase
     }
 
-    readonly property var shortcuts: [
-        { "label": I18n.tr("shortcuts.launcher"), "keys": "Mod+Space" },
-        { "label": I18n.tr("shortcuts.controlCenter"), "keys": "Mod+A" },
-        { "label": I18n.tr("shortcuts.notifications"), "keys": "Mod+Ctrl+N" },
-        { "label": I18n.tr("shortcuts.overview"), "keys": "Mod+O" },
-        { "label": I18n.tr("shortcuts.terminal"), "keys": "Mod+T" }
+    readonly property string pwaListCli: Quickshell.env("BITCUBO_PWA_LIST_CLI") || "/usr/libexec/bit-cubo/pwa-list.sh"
+    readonly property string pwaOpenCli: Quickshell.env("BITCUBO_PWA_OPEN_CLI") || "/usr/libexec/bit-cubo/pwa-open.sh"
+    readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
+    property var webApps: []
+
+    readonly property var shortcutGroups: [
+        {
+            "label": I18n.tr("settings.sectionShortcutsShell"),
+            "items": [
+                { "label": I18n.tr("shortcuts.launcher"), "keys": "Mod+Space" },
+                { "label": I18n.tr("shortcuts.controlCenter"), "keys": "Mod+A" },
+                { "label": I18n.tr("shortcuts.notifications"), "keys": "Mod+Ctrl+N" },
+                { "label": I18n.tr("shortcuts.settings"), "keys": "Mod+Comma" },
+                { "label": I18n.tr("shortcuts.powerMenu"), "keys": "Mod+X" }
+            ]
+        },
+        {
+            "label": I18n.tr("settings.sectionShortcutsSystem"),
+            "items": [
+                { "label": I18n.tr("shortcuts.lock"), "keys": "Mod+Alt+L" },
+                { "label": I18n.tr("shortcuts.overview"), "keys": "Mod+O" },
+                { "label": I18n.tr("shortcuts.terminal"), "keys": "Mod+T" },
+                { "label": I18n.tr("shortcuts.quit"), "keys": "Mod+Shift+E" }
+            ]
+        },
+        {
+            "label": I18n.tr("settings.sectionShortcutsMedia"),
+            "items": [
+                { "label": I18n.tr("shortcuts.volume"), "keys": "XF86AudioRaise/LowerVolume" },
+                { "label": I18n.tr("shortcuts.mute"), "keys": "XF86AudioMute" },
+                { "label": I18n.tr("shortcuts.brightness"), "keys": "XF86MonBrightnessUp/Down" },
+                { "label": I18n.tr("shortcuts.kbdBrightness"), "keys": "XF86KbdBrightnessUp/Down" },
+                { "label": I18n.tr("shortcuts.kbdToggle"), "keys": "XF86KbdLightOnOff" }
+            ]
+        }
     ]
+
+    readonly property var keyboardLayoutNames: {
+        var kl = settings.niri ? settings.niri.keyboardLayouts : null;
+        return (kl && kl.names && typeof kl.names.length === "number") ? kl.names : [];
+    }
+    readonly property int keyboardLayoutIndex: {
+        var kl = settings.niri ? settings.niri.keyboardLayouts : null;
+        var i = kl ? Number(kl.current_idx) : 0;
+        return isFinite(i) ? Math.max(0, Math.round(i)) : 0;
+    }
+
+    function loadWebApps() {
+        if (!webAppsProc.running)
+            webAppsProc.running = true;
+    }
+
+    function stripDesktopId(id) {
+        return String(id || "").replace(/\.desktop$/, "");
+    }
+
+    function webPinId(app) {
+        if (!app)
+            return "";
+        return settings.stripDesktopId(
+            app.desktop_id || app.id || app.slug || app.wm_class || app.name || "");
+    }
+
+    function isWebPinned(app) {
+        var pid = settings.webPinId(app);
+        return pid.length > 0 && (Config.pinIds || []).indexOf(pid) !== -1;
+    }
+
+    function toggleWebPin(app) {
+        var pid = settings.webPinId(app);
+        if (pid.length === 0)
+            return;
+        var pins = (Config.pinIds || []).slice();
+        var idx = pins.indexOf(pid);
+        if (idx === -1)
+            pins.push(pid);
+        else
+            pins.splice(idx, 1);
+        Config.setPins(pins);
+    }
+
+    function webIconSource(app) {
+        var ic = String(app && app.icon ? app.icon : "");
+        if (ic.indexOf("/") === 0)
+            return "file://" + ic;
+        if (ic.indexOf("file://") === 0 || ic.indexOf("image:") === 0)
+            return ic;
+        return "";
+    }
+
+    function openWebApp(app) {
+        if (!app)
+            return;
+        if (app.source === "bitcubo-web" && app.slug)
+            Quickshell.execDetached([settings.webCli, "app", String(app.slug)]);
+        else
+            Quickshell.execDetached([settings.pwaOpenCli, String(app.desktop_id || app.id)]);
+    }
+
+    function selectKeyboardLayout(index) {
+        Quickshell.execDetached(["niri", "msg", "action", "switch-layout", String(index)]);
+    }
 
     function pageTitle() {
         for (var i = 0; i < settings.pages.length; i++) {
@@ -350,6 +447,21 @@ PanelWindow {
         }
     }
 
+    Process {
+        id: webAppsProc
+        command: [settings.pwaListCli]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var arr = JSON.parse(String(text || "[]"));
+                    settings.webApps = Array.isArray(arr) ? arr : [];
+                } catch (e) {
+                    settings.webApps = [];
+                }
+            }
+        }
+    }
+
     Timer {
         id: hideTimer
         interval: Math.max(60, Theme.effectiveDurFast)
@@ -378,6 +490,8 @@ PanelWindow {
             settings.currentPage = page;
         if (settings.currentPage === "updates")
             Updates.refreshStatus();
+        if (settings.currentPage === "launcher")
+            settings.loadWebApps();
         Qt.callLater(function() {
             if (settings.opened) {
                 settings.contentShown = true;
@@ -401,8 +515,12 @@ PanelWindow {
     }
 
     onCurrentPageChanged: {
-        if (settings.opened && settings.currentPage === "updates")
+        if (!settings.opened)
+            return;
+        if (settings.currentPage === "updates")
             Updates.refreshStatus();
+        else if (settings.currentPage === "launcher")
+            settings.loadWebApps();
     }
 
     Item {
@@ -1321,6 +1439,201 @@ PanelWindow {
                         }
                     }
 
+                    // ── Launcher ───────────────────────────────────────
+                    Column {
+                        visible: settings.currentPage === "launcher"
+                        width: parent.width
+                        spacing: 14
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionLauncher")
+                        }
+
+                        Text {
+                            text: I18n.tr("settings.launcherDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactSize
+                            font.weight: Theme.compactWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        RowLayout {
+                            width: parent.width
+                            spacing: 12
+
+                            Column {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                Text {
+                                    text: I18n.tr("settings.launcherShowWebApps")
+                                    color: Theme.textPrimary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.bodyStrongSize
+                                    font.weight: Theme.bodyStrongWeight
+                                }
+
+                                Text {
+                                    text: I18n.tr("settings.launcherShowWebAppsDesc")
+                                    color: Theme.textSecondary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.captionSize
+                                    font.weight: Theme.captionWeight
+                                    wrapMode: Text.WordWrap
+                                    width: parent.width
+                                }
+                            }
+
+                            BitSwitch {
+                                checked: Config.showWebApps
+                                onToggled: function(value) {
+                                    Config.setShowWebApps(value);
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: 1
+                            color: Theme.separator
+                            opacity: 0.7
+                        }
+
+                        RowLayout {
+                            width: parent.width
+                            spacing: 8
+
+                            SectionTitle {
+                                Layout.fillWidth: true
+                                text: I18n.tr("settings.sectionWebApps")
+                            }
+
+                            IconButton {
+                                icon: "sync"
+                                iconSize: 14
+                                buttonSize: 26
+                                accessibleName: I18n.tr("settings.webAppsRefresh")
+                                onClicked: settings.loadWebApps()
+                            }
+                        }
+
+                        Text {
+                            text: I18n.tr("settings.webAppsDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.captionWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        Text {
+                            visible: settings.webApps.length === 0
+                            text: I18n.tr("settings.webAppsEmpty")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.bodySize
+                            font.weight: Theme.bodyWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        Repeater {
+                            model: settings.webApps
+
+                            delegate: Rectangle {
+                                id: webAppRow
+                                readonly property string iconSrc: settings.webIconSource(modelData)
+
+                                width: parent.width
+                                height: 52
+                                radius: Theme.radiusMd
+                                color: Theme.withAlpha(Theme.bgHigh, 0.45)
+                                border.width: 1
+                                border.color: Theme.withAlpha(Theme.outline, 0.5)
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 6
+                                    spacing: 10
+
+                                    Item {
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
+
+                                        Image {
+                                            id: webIcon
+                                            anchors.fill: parent
+                                            source: webAppRow.iconSrc
+                                            sourceSize.width: 56
+                                            sourceSize.height: 56
+                                            fillMode: Image.PreserveAspectFit
+                                            smooth: true
+                                            visible: webAppRow.iconSrc.length > 0 && status === Image.Ready
+                                        }
+
+                                        BitIcon {
+                                            anchors.centerIn: parent
+                                            visible: !webIcon.visible
+                                            name: "globe"
+                                            size: 18
+                                            color: Theme.textSecondary
+                                        }
+                                    }
+
+                                    Column {
+                                        Layout.fillWidth: true
+                                        spacing: 1
+
+                                        Text {
+                                            width: parent.width
+                                            text: modelData ? String(modelData.name || modelData.id || "") : ""
+                                            color: Theme.textPrimary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.compactStrongSize
+                                            font.weight: Theme.compactStrongWeight
+                                            elide: Text.ElideRight
+                                            maximumLineCount: 1
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: (modelData && modelData.source === "bitcubo-web" ? "Bit Cubo Web" : "Chromium")
+                                                + (modelData && modelData.url ? " · " + String(modelData.url) : "")
+                                            color: Theme.textSecondary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.captionSize
+                                            font.weight: Theme.captionWeight
+                                            elide: Text.ElideRight
+                                            maximumLineCount: 1
+                                        }
+                                    }
+
+                                    IconButton {
+                                        icon: "window-new"
+                                        iconSize: 15
+                                        buttonSize: 28
+                                        accessibleName: I18n.tr("settings.webAppOpen")
+                                        onClicked: settings.openWebApp(modelData)
+                                    }
+
+                                    IconButton {
+                                        icon: settings.isWebPinned(modelData) ? "pin-off" : "pin"
+                                        iconSize: 15
+                                        buttonSize: 28
+                                        accessibleName: settings.isWebPinned(modelData)
+                                            ? I18n.tr("actions.unpinFromBar")
+                                            : I18n.tr("actions.pinToBar")
+                                        onClicked: settings.toggleWebPin(modelData)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // ── Notificações ───────────────────────────────────
                     Column {
                         visible: settings.currentPage === "notifications"
@@ -1725,7 +2038,7 @@ PanelWindow {
                     Column {
                         visible: settings.currentPage === "shortcuts"
                         width: parent.width
-                        spacing: 10
+                        spacing: 14
 
                         Text {
                             text: I18n.tr("settings.shortcutsDesc")
@@ -1738,39 +2051,261 @@ PanelWindow {
                         }
 
                         Repeater {
-                            model: settings.shortcuts
+                            model: settings.shortcutGroups
 
-                            delegate: RowLayout {
+                            delegate: Column {
                                 width: parent.width
-                                height: 40
-                                spacing: 10
+                                spacing: 6
 
-                                Text {
-                                    Layout.fillWidth: true
+                                SectionTitle {
                                     text: modelData.label
-                                    color: Theme.textPrimary
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.bodySize
-                                    font.weight: Theme.bodyWeight
-                                    elide: Text.ElideRight
+                                }
+
+                                Repeater {
+                                    model: modelData.items
+
+                                    delegate: RowLayout {
+                                        width: parent.width
+                                        height: 36
+                                        spacing: 10
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: modelData.label
+                                            color: Theme.textPrimary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.bodySize
+                                            font.weight: Theme.bodyWeight
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Rectangle {
+                                            color: Theme.withAlpha(Theme.bgHigh, 0.65)
+                                            border.width: 1
+                                            border.color: Theme.withAlpha(Theme.outline, 0.7)
+                                            radius: 6
+                                            implicitWidth: keyText.implicitWidth + 14
+                                            implicitHeight: 24
+
+                                            Text {
+                                                id: keyText
+                                                anchors.centerIn: parent
+                                                text: modelData.keys
+                                                color: Theme.textPrimary
+                                                font.family: Theme.monoFamily
+                                                font.pixelSize: Theme.captionSize
+                                                font.weight: Theme.captionStrongWeight
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: 1
+                            color: Theme.separator
+                            opacity: 0.7
+                        }
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionKeyboardLayouts")
+                        }
+
+                        Text {
+                            text: I18n.tr("settings.keyboardLayoutsDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.captionWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        Flow {
+                            visible: settings.keyboardLayoutNames.length > 0
+                            width: parent.width
+                            spacing: 6
+
+                            Repeater {
+                                model: settings.keyboardLayoutNames
+
+                                delegate: BitChip {
+                                    label: String(modelData)
+                                    selected: index === settings.keyboardLayoutIndex
+                                    chipHeight: 28
+                                    onClicked: settings.selectKeyboardLayout(index)
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: settings.keyboardLayoutNames.length === 0
+                            text: I18n.tr("settings.keyboardLayoutsEmpty")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.bodySize
+                            font.weight: Theme.bodyWeight
+                        }
+                    }
+
+                    // ── Terminal ───────────────────────────────────────
+                    Column {
+                        visible: settings.currentPage === "terminal"
+                        width: parent.width
+                        spacing: 12
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionTerminal")
+                        }
+
+                        Text {
+                            text: I18n.tr("settings.terminalDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactSize
+                            font.weight: Theme.compactWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: terminalCol.implicitHeight + 24
+                            radius: Theme.radiusLg
+                            color: Theme.withAlpha(Theme.bgHigh, 0.35)
+                            border.width: 1
+                            border.color: Theme.withAlpha(Theme.outline, 0.55)
+
+                            Column {
+                                id: terminalCol
+                                x: 14
+                                y: 14
+                                width: parent.width - 28
+                                spacing: 12
+
+                                RowLayout {
+                                    width: parent.width
+                                    spacing: 10
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 34
+                                        Layout.preferredHeight: 34
+                                        radius: Theme.radiusMd
+                                        color: Theme.withAlpha(Theme.accent, 0.14)
+
+                                        BitIcon {
+                                            anchors.centerIn: parent
+                                            name: "terminal"
+                                            size: 18
+                                            color: Theme.accent
+                                        }
+                                    }
+
+                                    Column {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+
+                                        Text {
+                                            text: I18n.tr("settings.terminalThemeTitle")
+                                            color: Theme.textPrimary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.bodyStrongSize
+                                            font.weight: Theme.bodyStrongWeight
+                                        }
+
+                                        Text {
+                                            text: I18n.tr("settings.terminalThemeDesc")
+                                            color: Theme.textSecondary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.captionSize
+                                            font.weight: Theme.captionWeight
+                                            wrapMode: Text.WordWrap
+                                            width: parent.width
+                                        }
+                                    }
                                 }
 
                                 Rectangle {
-                                    color: Theme.withAlpha(Theme.bgHigh, 0.65)
-                                    border.width: 1
-                                    border.color: Theme.withAlpha(Theme.outline, 0.7)
-                                    radius: 6
-                                    implicitWidth: keyText.implicitWidth + 16
-                                    implicitHeight: 24
+                                    width: parent.width
+                                    height: 1
+                                    color: Theme.separator
+                                    opacity: 0.8
+                                }
 
-                                    Text {
-                                        id: keyText
-                                        anchors.centerIn: parent
-                                        text: modelData.keys
-                                        color: Theme.textPrimary
-                                        font.family: Theme.monoFamily
-                                        font.pixelSize: Theme.captionSize
-                                        font.weight: Theme.captionStrongWeight
+                                Column {
+                                    width: parent.width
+                                    spacing: 8
+
+                                    RowLayout {
+                                        width: parent.width
+                                        spacing: 8
+
+                                        Column {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+
+                                            Text {
+                                                text: I18n.tr("settings.terminalOpacity")
+                                                color: Theme.textPrimary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.bodyStrongSize
+                                                font.weight: Theme.bodyStrongWeight
+                                            }
+
+                                            Text {
+                                                text: I18n.tr("settings.terminalOpacityDesc")
+                                                color: Theme.textSecondary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.captionSize
+                                                font.weight: Theme.captionWeight
+                                                wrapMode: Text.WordWrap
+                                                width: parent.width
+                                            }
+                                        }
+
+                                        Text {
+                                            text: String(Config.terminalOpacity) + "%"
+                                            color: Theme.accent
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.bodyStrongSize
+                                            font.weight: Theme.weightSemibold
+                                        }
+                                    }
+
+                                    BitSlider {
+                                        width: parent.width
+                                        from: Config.terminalOpacityMin
+                                        to: Config.terminalOpacityMax
+                                        stepSize: 5
+                                        value: Config.terminalOpacity
+                                        onMoved: function(v) {
+                                            Config.setTerminalOpacity(Math.round(v));
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: I18n.tr("settings.terminalNote")
+                                    color: Theme.textSecondary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.captionSize
+                                    font.weight: Theme.captionWeight
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                RowLayout {
+                                    width: parent.width
+                                    spacing: 8
+
+                                    BitButton {
+                                        kind: "outline"
+                                        icon: "sync"
+                                        label: I18n.tr("settings.terminalReapply")
+                                        buttonHeight: 32
+                                        onClicked: Quickshell.execDetached([settings.shellCli, "sync-theme"])
                                     }
                                 }
                             }

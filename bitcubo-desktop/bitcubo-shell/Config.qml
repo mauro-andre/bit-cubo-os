@@ -20,6 +20,9 @@ QtObject {
     readonly property int blurStrengthMin: 16
     readonly property int blurStrengthMax: 160
     readonly property int defaultBlurStrength: 56
+    readonly property int terminalOpacityMin: 50
+    readonly property int terminalOpacityMax: 100
+    readonly property int defaultTerminalOpacity: 85
 
     readonly property string homeDir: Quickshell.env("HOME") || "/home"
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (root.homeDir + "/.config")) + "/bit-cubo/shell"
@@ -39,6 +42,7 @@ QtObject {
         return (v === "en_US" || v === "pt_BR" || v === "auto") ? v : "auto";
     }
     readonly property bool reduceMotion: root.data.reduceMotion === true
+    readonly property bool showWebApps: !(root.data.launcher && root.data.launcher.showWebApps === false)
     readonly property bool dnd: (root.data.notifications && root.data.notifications.dnd === true)
     readonly property var pinIds: (root.data && root.data.bar && Array.isArray(root.data.bar.pins)) ? root.data.bar.pins : []
     readonly property int wideColumnPercent: {
@@ -53,6 +57,13 @@ QtObject {
         if (!isFinite(v))
             v = root.defaultBlurStrength;
         return Math.max(root.blurStrengthMin, Math.min(root.blurStrengthMax, Math.round(v)));
+    }
+    readonly property int terminalOpacity: {
+        var t = root.data && root.data.terminal ? root.data.terminal : null;
+        var v = t ? Number(t.opacity) : root.defaultTerminalOpacity;
+        if (!isFinite(v))
+            v = root.defaultTerminalOpacity;
+        return Math.max(root.terminalOpacityMin, Math.min(root.terminalOpacityMax, Math.round(v)));
     }
 
     Component.onCompleted: root.bootstrap()
@@ -69,6 +80,12 @@ QtObject {
             "reduceMotion": false,
             "appearance": {
                 "blurStrength": root.defaultBlurStrength
+            },
+            "launcher": {
+                "showWebApps": true
+            },
+            "terminal": {
+                "opacity": root.defaultTerminalOpacity
             },
             "bar": {
                 "pins": ["dev.duxlabs.files", "kitty", "bitcubo-web"],
@@ -104,6 +121,12 @@ QtObject {
             "appearance": {
                 "blurStrength": root.defaultBlurStrength
             },
+            "launcher": {
+                "showWebApps": true
+            },
+            "terminal": {
+                "opacity": root.defaultTerminalOpacity
+            },
             "bar": {
                 "pins": null,
                 "wideColumnPercent": root.defaultWideColumnPercent
@@ -126,6 +149,23 @@ QtObject {
         if (!isFinite(blur))
             blur = root.defaultBlurStrength;
         out.appearance.blurStrength = Math.max(root.blurStrengthMin, Math.min(root.blurStrengthMax, Math.round(blur)));
+
+        var srcLauncher = src.launcher && typeof src.launcher === "object" ? src.launcher : {};
+        var sysLauncher = sys.launcher && typeof sys.launcher === "object" ? sys.launcher : {};
+        var showWeb = srcLauncher.showWebApps !== undefined
+            ? srcLauncher.showWebApps
+            : (sysLauncher.showWebApps !== undefined ? sysLauncher.showWebApps : true);
+        out.launcher.showWebApps = showWeb === true;
+
+        var srcTerminal = src.terminal && typeof src.terminal === "object" ? src.terminal : {};
+        var sysTerminal = sys.terminal && typeof sys.terminal === "object" ? sys.terminal : {};
+        var top = Number(srcTerminal.opacity !== undefined
+            ? srcTerminal.opacity
+            : (sysTerminal.opacity !== undefined ? sysTerminal.opacity : root.defaultTerminalOpacity));
+        if (!isFinite(top))
+            top = root.defaultTerminalOpacity;
+        out.terminal.opacity = Math.max(root.terminalOpacityMin,
+            Math.min(root.terminalOpacityMax, Math.round(top)));
 
         var srcBar = src.bar && typeof src.bar === "object" ? src.bar : {};
         var sysBar = sys.bar && typeof sys.bar === "object" ? sys.bar : {};
@@ -237,6 +277,31 @@ QtObject {
             if (!d.appearance)
                 d.appearance = {};
             d.appearance.blurStrength = v;
+        });
+    }
+
+    function setShowWebApps(value) {
+        var v = value === true;
+        if (v === root.showWebApps)
+            return false;
+        return root.save(function(d) {
+            if (!d.launcher)
+                d.launcher = {};
+            d.launcher.showWebApps = v;
+        });
+    }
+
+    function setTerminalOpacity(value) {
+        var v = Number(value);
+        if (!isFinite(v))
+            return false;
+        v = Math.max(root.terminalOpacityMin, Math.min(root.terminalOpacityMax, Math.round(v)));
+        if (v === root.terminalOpacity)
+            return false;
+        return root.save(function(d) {
+            if (!d.terminal)
+                d.terminal = {};
+            d.terminal.opacity = v;
         });
     }
 

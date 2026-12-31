@@ -35,6 +35,9 @@ DEFAULT_WIDE = 65
 BLUR_MIN = 16
 BLUR_MAX = 160
 DEFAULT_BLUR = 56
+TERMINAL_OPACITY_MIN = 50
+TERMINAL_OPACITY_MAX = 100
+DEFAULT_TERMINAL_OPACITY = 85
 SYSTEM_DEFAULTS = Path("/usr/share/bit-cubo/shell/defaults.json")
 BRAND_THEME_JSON = Path("/usr/share/bit-cubo/themes/BitCubo.json")
 KITTY_THEME_DIR = Path("/usr/share/bit-cubo/kitty")
@@ -46,6 +49,12 @@ BUILTIN_DEFAULTS = {
     "reduceMotion": False,
     "appearance": {
         "blurStrength": DEFAULT_BLUR,
+    },
+    "launcher": {
+        "showWebApps": True,
+    },
+    "terminal": {
+        "opacity": DEFAULT_TERMINAL_OPACITY,
     },
     "bar": {
         "pins": ["dev.duxlabs.files", "kitty", "bitcubo-web"],
@@ -68,7 +77,7 @@ MESSAGES = {
         "saved": "Saved {key} = {value}",
         "unknown_key": "Unknown key: {key}",
         "bad_value": "Invalid value for {key}: {value}",
-        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
+        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
         "current": "Current settings",
         "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|osd|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
@@ -90,7 +99,7 @@ MESSAGES = {
         "saved": "Salvo {key} = {value}",
         "unknown_key": "Chave desconhecida: {key}",
         "bad_value": "Valor inválido para {key}: {value}",
-        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
+        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
         "current": "Configuração atual",
         "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|osd|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
@@ -153,6 +162,14 @@ def clamp_blur(value) -> int:
     return max(BLUR_MIN, min(BLUR_MAX, n))
 
 
+def clamp_terminal_opacity(value) -> int:
+    try:
+        n = int(round(float(value)))
+    except (TypeError, ValueError):
+        n = DEFAULT_TERMINAL_OPACITY
+    return max(TERMINAL_OPACITY_MIN, min(TERMINAL_OPACITY_MAX, n))
+
+
 def normalize(raw, system=None) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     system = system if isinstance(system, dict) else {}
@@ -181,6 +198,16 @@ def normalize(raw, system=None) -> dict:
         sys_app.get("blurStrength", base["appearance"]["blurStrength"]))
     blur_strength = clamp_blur(blur_value)
 
+    raw_launcher = raw.get("launcher") if isinstance(raw.get("launcher"), dict) else {}
+    sys_launcher = system.get("launcher") if isinstance(system.get("launcher"), dict) else {}
+    show_web_apps = raw_launcher.get("showWebApps",
+        sys_launcher.get("showWebApps", base["launcher"]["showWebApps"])) is True
+
+    raw_term = raw.get("terminal") if isinstance(raw.get("terminal"), dict) else {}
+    sys_term = system.get("terminal") if isinstance(system.get("terminal"), dict) else {}
+    terminal_opacity = clamp_terminal_opacity(raw_term.get("opacity",
+        sys_term.get("opacity", base["terminal"]["opacity"])))
+
     raw_bar = raw.get("bar") if isinstance(raw.get("bar"), dict) else {}
     sys_bar = system.get("bar") if isinstance(system.get("bar"), dict) else {}
 
@@ -204,6 +231,12 @@ def normalize(raw, system=None) -> dict:
         "reduceMotion": reduce_motion,
         "appearance": {
             "blurStrength": blur_strength,
+        },
+        "launcher": {
+            "showWebApps": show_web_apps,
+        },
+        "terminal": {
+            "opacity": terminal_opacity,
         },
         "bar": {
             "pins": pins,
@@ -472,7 +505,64 @@ def _kitty_colors(theme: str):
     return vals
 
 
-def _apply_alacritty_theme(theme: str) -> None:
+def _apply_kitty_theme(theme: str, opacity: int = DEFAULT_TERMINAL_OPACITY) -> None:
+    src = KITTY_THEME_DIR / f"bit-cubo-{theme}.conf"
+    if not src.exists():
+        return
+    opacity_val = opacity / 100.0
+    try:
+        content = src.read_text(encoding="utf-8").rstrip("\n") + (
+            f"\n\n# Bit Cubo Shell — opacidade do terminal\n"
+            f"background_opacity {opacity_val:.2f}\n"
+            f"dynamic_background_opacity yes\n"
+        )
+    except OSError:
+        return
+    cfg_dir = _user_config_dir() / "kitty"
+    theme_dst = cfg_dir / "bit-cubo-theme.conf"
+    changed = False
+    try:
+        old = theme_dst.read_text(encoding="utf-8") if theme_dst.exists() else None
+        if old != content:
+            atomic_write_text(theme_dst, content)
+            changed = True
+    except OSError:
+        pass
+    # O kitty usa o primeiro kitty.conf encontrado (usuário tem prioridade sobre
+    # /etc/xdg). Criamos um mínimo que inclui a config do sistema e aplica a
+    # opacidade; se o usuário já tiver config própria, só mexemos se for a nossa.
+    conf = cfg_dir / "kitty.conf"
+    marker = "# bitcubo-shell:opacity"
+    block = (
+        f"{marker}\n"
+        f"background_opacity {opacity_val:.2f}\n"
+        f"dynamic_background_opacity yes\n"
+    )
+    try:
+        if not conf.exists():
+            inc = ""
+            if Path("/etc/xdg/kitty/kitty.conf").exists():
+                inc = 'include /etc/xdg/kitty/kitty.conf\n\n'
+            text = "# Bit Cubo OS — config do kitty (gerenciada pelo Bit Cubo Shell)\n" + inc + block
+            atomic_write_text(conf, text)
+            changed = True
+        else:
+            text = conf.read_text(encoding="utf-8")
+            if marker in text:
+                pattern = re.compile(
+                    re.escape(marker) + r"\n(?:background_opacity [^\n]*\n)?(?:dynamic_background_opacity [^\n]*\n)?"
+                )
+                new_text = pattern.sub(block, text, count=1)
+                if new_text != text:
+                    atomic_write_text(conf, new_text)
+                    changed = True
+    except OSError:
+        pass
+    if changed:
+        _run_quiet(["pkill", "-USR1", "-x", "kitty"])
+
+
+def _apply_alacritty_theme(theme: str, opacity: int = DEFAULT_TERMINAL_OPACITY) -> None:
     vals = _kitty_colors(theme)
     if not vals:
         return
@@ -515,7 +605,7 @@ cyan    = '{c("color14")}'
 white   = '{c("color15")}'
 
 [window]
-opacity = 0.85
+opacity = {opacity / 100:.2f}
 """
     theme_path = cfg / "bit-cubo-theme.toml"
     try:
@@ -657,19 +747,11 @@ def sync_system_theme(data: dict, quiet: bool = True) -> None:
             pass
         _apply_dgop_theme(pal)
 
-    # Terminais: kitty (recarrega ao vivo via SIGUSR1) e alacritty.
-    src = KITTY_THEME_DIR / f"bit-cubo-{theme}.conf"
-    if src.exists():
-        dst = _user_config_dir() / "kitty" / "bit-cubo-theme.conf"
-        try:
-            content = src.read_text(encoding="utf-8")
-            old = dst.read_text(encoding="utf-8") if dst.exists() else None
-            if old != content:
-                atomic_write_text(dst, content)
-                _run_quiet(["pkill", "-USR1", "-x", "kitty"])
-        except OSError:
-            pass
-    _apply_alacritty_theme(theme)
+    # Terminais: kitty (recarrega ao vivo via SIGUSR1) e alacritty, com opacidade.
+    raw_term = data.get("terminal") if isinstance(data.get("terminal"), dict) else {}
+    opacity = clamp_terminal_opacity(raw_term.get("opacity", DEFAULT_TERMINAL_OPACITY))
+    _apply_kitty_theme(theme, opacity)
+    _apply_alacritty_theme(theme, opacity)
 
     # Fallback DMS/greeter: mantém o estado de tema coerente.
     _sync_dms_session(is_light)
@@ -1369,6 +1451,25 @@ def apply_setting(data: dict, key: str, value: str, lang: str) -> str:
             data["appearance"] = {}
         data["appearance"]["blurStrength"] = n
         return str(n)
+    if key in ("launcher.showWebApps", "showWebApps"):
+        parsed = parse_bool(value)
+        if parsed is None:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not isinstance(data.get("launcher"), dict):
+            data["launcher"] = {}
+        data["launcher"]["showWebApps"] = parsed
+        return "true" if parsed else "false"
+    if key in ("terminal.opacity", "terminalOpacity"):
+        try:
+            n = int(round(float(value)))
+        except ValueError:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if n < TERMINAL_OPACITY_MIN or n > TERMINAL_OPACITY_MAX:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not isinstance(data.get("terminal"), dict):
+            data["terminal"] = {}
+        data["terminal"]["opacity"] = n
+        return str(n)
     if key in ("notifications.dnd", "dnd"):
         parsed = parse_bool(value)
         if parsed is None:
@@ -1465,7 +1566,7 @@ def main(argv) -> int:
             data = normalize(data, load_system_defaults())
             atomic_write(settings_path(), data)
             print(msg(lang, "saved", key=key, value=printed))
-            if key == "theme":
+            if key == "theme" or key in ("terminal.opacity", "terminalOpacity"):
                 sync_system_theme(data)
             if key in ("appearance.blurStrength", "blurStrength", "blur"):
                 sync_blur(data)
@@ -1516,7 +1617,10 @@ def main(argv) -> int:
 
         if cmd == "sync-theme":
             if len(args) > 1 and args[1] in ("dark", "light"):
-                data = normalize({"theme": args[1]})
+                payload = {"theme": args[1]}
+                if len(args) > 2:
+                    payload["terminal"] = {"opacity": args[2]}
+                data = normalize(payload)
             else:
                 data, _lang = ensure_settings(quiet=True)
             sync_system_theme(data)

@@ -372,6 +372,20 @@ Item {
     }
 
     Process {
+        id: layoutsProc
+        command: ["niri", "msg", "--json", "keyboard-layouts"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    var parsed = JSON.parse(String(text || "{}"));
+                    if (parsed && typeof parsed === "object" && parsed.names)
+                        root.keyboardLayouts = parsed;
+                } catch (e) {}
+            }
+        }
+    }
+
+    Process {
         id: streamProc
         command: ["niri", "msg", "--json", "event-stream"]
         running: true
@@ -392,6 +406,8 @@ Item {
             root.errorText = "";
             if (!outputsProc.running)
                 outputsProc.running = true;
+            if (!layoutsProc.running)
+                layoutsProc.running = true;
         }
         onExited: {
             root.connected = false;
@@ -411,6 +427,7 @@ Item {
 
     Component.onCompleted: {
         outputsProc.running = true;
+        layoutsProc.running = true;
         streamProc.running = true;
     }
 

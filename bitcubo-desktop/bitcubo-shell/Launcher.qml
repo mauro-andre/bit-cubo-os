@@ -68,6 +68,13 @@ PanelWindow {
         }
     }
 
+    Connections {
+        target: Config
+        function onShowWebAppsChanged() {
+            launcher.rebuildAllApps();
+        }
+    }
+
     Process {
         id: webAppsProcess
         command: [launcher.pwaListCli]
@@ -247,7 +254,8 @@ PanelWindow {
         var natives = (launcher.nativeApps || []).filter(function(item) {
             return !launcher.isWebDesktopId(item.id);
         });
-        var all = natives.concat(launcher.webApps || []);
+        var webs = Config.showWebApps ? (launcher.webApps || []) : [];
+        var all = natives.concat(webs);
         all.sort(function(a, b) {
             return String(a.name || "").toLowerCase().localeCompare(String(b.name || "").toLowerCase());
         });

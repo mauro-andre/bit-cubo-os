@@ -57,6 +57,7 @@ ShellRoot {
             return;
         }
         themeSyncProc.value = Config.theme;
+        themeSyncProc.opacity = String(Config.terminalOpacity);
         themeSyncProc.running = true;
     }
 
@@ -85,6 +86,10 @@ ShellRoot {
             if (Config.loaded)
                 blurSyncDebounce.restart();
         }
+        function onTerminalOpacityChanged() {
+            if (Config.loaded)
+                themeSyncDebounce.restart();
+        }
     }
 
     Timer {
@@ -94,13 +99,21 @@ ShellRoot {
         onTriggered: root.applyBlur()
     }
 
+    Timer {
+        id: themeSyncDebounce
+        interval: 160
+        repeat: false
+        onTriggered: root.applySystemTheme()
+    }
+
     Process {
         id: themeSyncProc
         property string value: ""
+        property string opacity: ""
         command: [
             "sh", "-c",
-            "cli=\"$1\"; if [ ! -x \"$cli\" ]; then cli=$(command -v \"$cli\" 2>/dev/null || true); fi; if [ -n \"$cli\" ] && [ -x \"$cli\" ]; then \"$cli\" \"$2\" \"$3\"; fi",
-            "sh", root.shellCli, "sync-theme", value
+            "cli=\"$1\"; if [ ! -x \"$cli\" ]; then cli=$(command -v \"$cli\" 2>/dev/null || true); fi; if [ -n \"$cli\" ] && [ -x \"$cli\" ]; then \"$cli\" \"$2\" \"$3\" \"$4\"; fi",
+            "sh", root.shellCli, "sync-theme", value, opacity
         ]
         stdout: StdioCollector { onStreamFinished: {} }
         onExited: function(exitCode) {
