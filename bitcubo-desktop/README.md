@@ -120,8 +120,12 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 ## Launcher (Fase 3 inicial)
 
 - Overlay layer-shell em tela cheia com cartão de vidro central, scrim e animação de
-  entrada; busca em `DesktopEntries` (apps nativos/Flatpak), ordenada por prefixo e
-  nome, com Enter/↑↓/Esc e clique.
+  entrada; busca em `DesktopEntries` (apps nativos/Flatpak) + **web apps/PWAs** via
+  `/usr/libexec/bit-cubo/pwa-list.sh` (bitcubo-web + `chrome-*.desktop` legados),
+  ordenada por prefixo e nome, com Enter/↑↓/Esc e clique.
+- Web apps aparecem com subtítulo “App web”, deduplicadas dos desktop entries nativos;
+  abrem por `bitcubo-web app <slug>` (fonte bitcubo-web) ou `/usr/libexec/bit-cubo/pwa-open.sh`.
+  Overrides de dev: `BITCUBO_WEB_CLI`, `BITCUBO_PWA_LIST_CLI`, `BITCUBO_PWA_OPEN_CLI`.
 - Abre pelo botão de apps da barra, por `bitcubo-shell launcher toggle` ou pela tecla
   `Mod+Space` (bind do niri apontando para `bitcubo-shell launcher toggle`).
 - **Botão direito no app** abre menu de contexto em vidro: abrir app e fixar/remover da
@@ -226,8 +230,8 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 
 ## Limitações conscientes desta fase
 
-- Launcher inicial cobre apps de `DesktopEntries`; web apps (`bitcubo-web`), arquivos,
-  ações e providers ficam para a Fase 3.
+- Launcher cobre apps de `DesktopEntries` + web apps/PWAs; busca de arquivos, ações
+  (calculadora, sistema, etc.) e desinstalar web apps ficam para depois.
 - Tray: sem submenus navegáveis e sem configuração de ordem/ocultar itens ainda.
 - Notificações: histórico em memória (não persiste entre reloads/sessões); ações e
   inline reply básicas (inline reply ainda não); sem agrupamento por app na central.

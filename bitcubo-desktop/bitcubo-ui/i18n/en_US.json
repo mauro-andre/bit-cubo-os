@@ -28,7 +28,8 @@
     "notifications.empty": "No notifications",
     "notifications.clearAll": "Clear all",
     "notifications.dnd": "Do not disturb",
-    "notifications.dismiss": "Dismiss"
+    "notifications.dismiss": "Dismiss",
+    "launcher.webApp": "Web app"
   },
   "date": {
     "daysShort": [

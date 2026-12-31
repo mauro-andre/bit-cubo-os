@@ -16,7 +16,13 @@ PanelWindow {
     property string query: ""
     property int selectedIndex: 0
     property var allApps: []
+    property var nativeApps: []
+    property var webApps: []
     property var results: []
+
+    readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
+    readonly property string pwaListCli: Quickshell.env("BITCUBO_PWA_LIST_CLI") || "/usr/libexec/bit-cubo/pwa-list.sh"
+    readonly property string pwaOpenCli: Quickshell.env("BITCUBO_PWA_OPEN_CLI") || "/usr/libexec/bit-cubo/pwa-open.sh"
 
     // Menu de contexto (botão direito em um app)
     property bool menuOpen: false
@@ -43,6 +49,33 @@ PanelWindow {
         target: DesktopEntries
         function onApplicationsChanged() {
             launcher.loadApps();
+        }
+    }
+
+    Process {
+        id: webAppsProcess
+        command: [launcher.pwaListCli]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var items = [];
+                var raw = String(text || "").trim();
+                if (raw.length > 0) {
+                    try {
+                        var parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed)) {
+                            for (var i = 0; i < parsed.length; i++) {
+                                var w = parsed[i];
+                                if (w && w.name)
+                                    items.push(launcher.webResult(w));
+                            }
+                        }
+                    } catch (e) {
+                        console.warn("bitcubo-launcher: pwa-list inválido:", e);
+                    }
+                }
+                launcher.webApps = items;
+                launcher.rebuildAllApps();
+            }
         }
     }
 
@@ -93,10 +126,16 @@ PanelWindow {
         hideTimer.restart();
     }
 
+    function stripDesktopId(id) {
+        return String(id || "").replace(/\.desktop$/, "");
+    }
+
     function pinIdFor(entry) {
         if (!entry)
             return "";
-        return String(entry.id || "").replace(/\.desktop$/, "");
+        if (entry.pinId !== undefined && entry.pinId !== null && String(entry.pinId).length > 0)
+            return launcher.stripDesktopId(entry.pinId);
+        return launcher.stripDesktopId(entry.id || "");
     }
 
     function isPinned(entry) {
@@ -138,6 +177,73 @@ PanelWindow {
             launcher.open();
     }
 
+    function nativeResult(e) {
+        var id = launcher.stripDesktopId(e.id || e.execString || "");
+        return {
+            "kind": "app",
+            "id": id,
+            "pinId": id,
+            "name": String(e.name || id),
+            "genericName": String(e.genericName || ""),
+            "comment": String(e.comment || ""),
+            "icon": String(e.icon || ""),
+            "iconSource": "",
+            "entry": e,
+            "webApp": null,
+            "actions": []
+        };
+    }
+
+    function webResult(w) {
+        var id = String(w.desktop_id || w.id || w.slug || w.name || "");
+        var pid = String(w.desktop_id || w.id || w.slug || w.wm_class || w.name || "");
+        return {
+            "kind": "web",
+            "id": id,
+            "pinId": pid,
+            "name": String(w.name || id),
+            "genericName": I18n.tr("launcher.webApp"),
+            "comment": String(w.url || ""),
+            "icon": "",
+            "iconSource": String(w.icon || ""),
+            "entry": null,
+            "webApp": w,
+            "actions": []
+        };
+    }
+
+    function isWebDesktopId(id) {
+        var s = String(id || "");
+        if (s.indexOf("chrome-") === 0 || s.indexOf("bitcubo-web-app-") === 0)
+            return true;
+        var webs = launcher.webApps || [];
+        for (var i = 0; i < webs.length; i++) {
+            var w = webs[i] ? webs[i].webApp : null;
+            if (!w)
+                continue;
+            if (String(w.desktop_id || "") === s || String(w.id || "") === s || String(w.wm_class || "") === s)
+                return true;
+        }
+        return false;
+    }
+
+    function rebuildAllApps() {
+        var natives = (launcher.nativeApps || []).filter(function(item) {
+            return !launcher.isWebDesktopId(item.id);
+        });
+        var all = natives.concat(launcher.webApps || []);
+        all.sort(function(a, b) {
+            return String(a.name || "").toLowerCase().localeCompare(String(b.name || "").toLowerCase());
+        });
+        launcher.allApps = all;
+        launcher.filter();
+    }
+
+    function refreshWebApps() {
+        if (!webAppsProcess.running)
+            webAppsProcess.running = true;
+    }
+
     function loadApps() {
         var source = (typeof DesktopEntries !== "undefined" && DesktopEntries.applications)
             ? (DesktopEntries.applications.values || [])
@@ -147,16 +253,39 @@ PanelWindow {
             var e = source[i];
             if (!e || e.noDisplay === true)
                 continue;
-            var name = String(e.name || "").trim();
-            if (name.length === 0)
+            if (String(e.name || "").trim().length === 0)
                 continue;
-            out.push(e);
+            out.push(launcher.nativeResult(e));
         }
-        out.sort(function(a, b) {
-            return String(a.name || "").toLowerCase().localeCompare(String(b.name || "").toLowerCase());
-        });
-        launcher.allApps = out;
-        launcher.filter();
+        launcher.nativeApps = out;
+        launcher.rebuildAllApps();
+        launcher.refreshWebApps();
+    }
+
+    function iconSourceFor(item) {
+        if (!item)
+            return "";
+        if (item.iconSource && String(item.iconSource).length > 0) {
+            var s = String(item.iconSource);
+            if (s.indexOf("image://") === 0 || s.indexOf("file://") === 0 || s.indexOf("qrc:") === 0)
+                return s;
+            if (s.charAt(0) === "/")
+                return "file://" + s;
+            try {
+                var p0 = Quickshell.iconPath(s, true);
+                if (p0 && p0.length > 0)
+                    return p0;
+            } catch (err0) {}
+            return s;
+        }
+        var icon = item.icon && String(item.icon).length > 0 ? String(item.icon) : String(item.id || "");
+        if (icon.length === 0)
+            return "";
+        try {
+            return Quickshell.iconPath(icon, true);
+        } catch (err) {
+            return "";
+        }
     }
 
     function filter() {
@@ -203,10 +332,21 @@ PanelWindow {
             return;
         if (idx < 0 || idx >= launcher.results.length)
             return;
-        var entry = launcher.results[idx];
-        if (!entry)
+        var item = launcher.results[idx];
+        if (!item)
             return;
         launcher.close();
+        if (item.kind === "web" && item.webApp) {
+            var app = item.webApp;
+            if (app.source === "bitcubo-web" && app.slug)
+                Quickshell.execDetached([launcher.webCli, "app", String(app.slug)]);
+            else
+                Quickshell.execDetached([launcher.pwaOpenCli, String(app.desktop_id || app.id)]);
+            return;
+        }
+        var entry = item.entry;
+        if (!entry)
+            return;
         try {
             if (typeof entry.execute === "function") {
                 entry.execute();
@@ -405,17 +545,7 @@ PanelWindow {
                             }
                         }
 
-                        readonly property string iconSrc: {
-                            var e = modelData;
-                            if (!e)
-                                return "";
-                            var icon = e.icon && String(e.icon).length > 0 ? String(e.icon) : String(e.id || "");
-                            try {
-                                return Quickshell.iconPath(icon, true);
-                            } catch (err) {
-                                return "";
-                            }
-                        }
+                        readonly property string iconSrc: launcher.iconSourceFor(modelData)
 
                         RowLayout {
                             anchors.fill: parent
@@ -442,7 +572,7 @@ PanelWindow {
                                 BitIcon {
                                     anchors.centerIn: parent
                                     visible: !appIconImg.visible
-                                    name: "window"
+                                    name: modelData && modelData.kind === "web" ? "globe" : "window"
                                     size: 20
                                     color: index === launcher.selectedIndex ? Theme.accentContainerText : Theme.textSecondary
                                 }
@@ -601,17 +731,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 18
                         height: 18
-                        readonly property string iconSrc: {
-                            var e = launcher.menuEntry;
-                            if (!e)
-                                return "";
-                            var icon = e.icon && String(e.icon).length > 0 ? String(e.icon) : String(e.id || "");
-                            try {
-                                return Quickshell.iconPath(icon, true);
-                            } catch (err) {
-                                return "";
-                            }
-                        }
+                        readonly property string iconSrc: launcher.iconSourceFor(launcher.menuEntry)
 
                         Image {
                             id: entryMenuIcon
@@ -627,7 +747,7 @@ PanelWindow {
                         BitIcon {
                             anchors.centerIn: parent
                             visible: !entryMenuIcon.visible
-                            name: "window"
+                            name: launcher.menuEntry && launcher.menuEntry.kind === "web" ? "globe" : "window"
                             size: 16
                             color: Theme.textSecondary
                         }

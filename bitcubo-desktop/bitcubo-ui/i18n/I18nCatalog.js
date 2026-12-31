@@ -32,7 +32,8 @@ var catalogs = {
     "notifications.empty": "No notifications",
     "notifications.clearAll": "Clear all",
     "notifications.dnd": "Do not disturb",
-    "notifications.dismiss": "Dismiss"
+    "notifications.dismiss": "Dismiss",
+    "launcher.webApp": "Web app"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -62,7 +63,8 @@ var catalogs = {
     "notifications.empty": "Nenhuma notificação",
     "notifications.clearAll": "Limpar tudo",
     "notifications.dnd": "Não perturbar",
-    "notifications.dismiss": "Dispensar"
+    "notifications.dismiss": "Dispensar",
+    "launcher.webApp": "App web"
   }
 };
 
