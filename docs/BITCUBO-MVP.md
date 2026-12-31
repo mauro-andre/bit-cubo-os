@@ -78,8 +78,8 @@ dia a dia com **rollback simples** para o DMS enquanto a migração não estiver
     usuário;
   - adaptador niri com event-stream (sem polling contínuo) e ações;
   - IPC/CLI básico (`bitcubo-shell ipc ...`) e integração de tema;
-  - sessão de preview/entrada alternativa na VM e depois na máquina real, mantendo
-    o DMS instalado como rollback.
+  - sessão própria na VM e na imagem, com runner sem `dms qs`, niri próprio
+    (`~/.config/niri/bitcubo/`) e DMS instalado como rollback (`bitcubo-shell session-mode`).
 
 ### 2.2 Fora do MVP (fases seguintes)
 
@@ -93,8 +93,9 @@ dia a dia com **rollback simples** para o DMS enquanto a migração não estiver
   widgets, plugins de terceiros etc. só se fizerem falta no uso real.
 - **Editor completo de binds do niri**: no MVP, cheatsheet + atalhos do shell +
   layouts de teclado.
-- **Fork do DMS ou do compositor**: niri continua; runtime gráfico segue em
-  avaliação (Quickshell/dux runtime atual).
+- **Fork do DMS ou do compositor**: niri continua; o runtime do shell é o
+  `bitcubo-qt-runtime` sobre `libdux-qt-runtime` (Quickshell upstream embutido), sem
+  fork do DMS.
 
 ## 3. Decisões registradas
 
@@ -107,11 +108,18 @@ dia a dia com **rollback simples** para o DMS enquanto a migração não estiver
    de migrar). Nada de reutilizar configs internas do DMS nem sobrescrever escolhas
    do usuário.
 4. **Bilíngue desde o início**: `en_US` fonte + `pt_BR`, fallback inglês.
-5. **Migração gradual**: DMS permanece instalado e funcional como rollback; a sessão
-   Bit Cubo Shell entra como preview/alternativa até passar nos critérios da seção 5.
+5. **Migração gradual**: o Bit Cubo Shell é o shell padrão da imagem (serviço de usuário
+   próprio, runner sobre `libdux-qt-runtime`, fragmentos niri `bitcubo/`); o DMS permanece
+   instalado e funcional como rollback (`bitcubo-shell session-mode dms`).
 6. **Imagem e atualizações**: tudo empacotado na imagem bootc; atualização manual via
    Bit Cubo System continua sendo o caminho.
-7. **Web**: motor continua CEF `custom.3`; `bitcuboWebExtensions` segue estacionado.
+7. **Web**: Bit Cubo Web é um app/runtime independente com motor CEF `custom.3`
+   (sem abas unificadas no shell); `bitcuboWebExtensions` segue estacionado.
+8. **Runtime do shell**: `bitcubo-qt-runtime` chama `dqr_main()` direto da
+   `libdux-qt-runtime`, sem depender do binário `dms`; o pacote DMS fica só como rollback
+   e o Dux Greeter continua até o greeter próprio (pós-MVP).
+9. **Tema e greeter**: `bitcubo-shell sync-theme` sincroniza apps do sistema, cores do niri
+   e o cache legado do Dux Greeter/DMS (`session.json`, `dms-colors.json`).
 
 ## 4. Fases
 
@@ -122,8 +130,8 @@ dia a dia com **rollback simples** para o DMS enquanto a migração não estiver
 | 2 | Núcleo do shell: settings/config/i18n/CLI, sessão de preview, integração de tema | concluído (`08664d4`, `19aa28d`; sessão preview testada na VM) |
 | 3 | Launcher + tray/notificações + badges | concluído (launcher com apps + web apps/PWA + ações de contexto/desktop Actions + notificações com toasts/central agrupada/DND/badges + tray SNI com submenus navegáveis) |
 | 4 | Control center + painel de configurações + atalhos de teclado | em andamento (control center com Wi-Fi+senha, Bluetooth/pareamento, perfis de energia e cartão de updates + Settings agrupado com Aparência/Display/Barra/Launcher/Notificações/Atalhos/Atualizações/Terminal/Sobre + menu de energia/sessão + aplicar updates via uupd + OSD de volume/microfone/brilho/luz do teclado; falta Wallpaper, editor de binds e enterprise/EAP) |
-| 5 | Polimento: motion, multi-monitor/escala, acessibilidade, testes, dogfooding na VM e na máquina real | planejado |
-| 6 | Troca do padrão para o Bit Cubo Shell com rollback documentado para DMS | planejado |
+| 5 | Polimento: motion, multi-monitor/escala, acessibilidade, testes, dogfooding na VM e na máquina real | em andamento (multi-monitor real, wallpaper/OSD configurável, acessibilidade e dogfooding) |
+| 6 | Troca do padrão para o Bit Cubo Shell com rollback documentado para DMS | em andamento (runner próprio sem `dms qs`, fragmentos niri `bitcubo/` com migração+backup, binds DMS limpos, sessão padrão na imagem e `session-mode`, tema niri/greeter sem DMS rodando; falta validar em imagem nova/hardware real e aposentar o pacote DMS) |
 
 ## 5. Critérios de aceitação para migrar (sair do DMS no uso diário)
 

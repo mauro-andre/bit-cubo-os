@@ -5,20 +5,21 @@ A feature definidora: **PWA de primeira classe** — qualquer site vira um app i
 (busca global no launcher, janela própria, notificações), coexistindo com apps nativos
 (Flatpak) e um browser normal.
 
-**Stack 100% Dux:** [Dux Modular Shell (DMS)](https://duxlabs.dev/docs/) + suíte completa
-Dux (Greeter, Search, Calendar, Files, Edit, GOP, Icons) sobre o compositor
-[niri](https://github.com/niri-wm/niri) (Wayland, scrollable-tiling).
+**Bit Cubo Shell próprio** (Quickshell/Qt Quick) + suíte Dux (Greeter, Search, Calendar,
+Files, Edit, GOP, Icons) sobre o compositor [niri](https://github.com/niri-wm/niri)
+(Wayland, scrollable-tiling). O [DMS](https://duxlabs.dev/docs/) permanece instalado como
+rollback (`bitcubo-shell session-mode dms`).
 
 - **Base:** Fedora bootc 45 (OCI, imutável, updates OTA + rollback)
 - **Compositor:** niri (Wayland, KDL) — integração nativa com systemd (`niri.service`)
-- **Shell:** Dux Modular Shell (DMS) — tema Bit Cubo (dark + light) com vidro Lucid (blur/transparências), matugen, plugins QML
+- **Shell:** Bit Cubo Shell (`bitcubo-desktop/`) — tema Bit Cubo (dark + light), vidro Lucid (blur configurável), launcher/tray/control center/settings/OSD; runner próprio `bitcubo-qt-runtime` sobre `libdux-qt-runtime` (sem `dms qs`); DMS como rollback
 - **Suíte Dux:** `dux-greeter` (greetd), `dux-search` (`dsearch`), `dux-calendar` (`dcal`),
   `dux-files` (`dfiles`), `dux-edit` (`dedit`), `dux-gop` (`dgop`), `dux-icons`
-- **Motor PWA:** Chromium + plugin DMS **`bitcuboPwa`** (daemon + launcher, baked na imagem)
-- **Atualizações:** uupd (bootc + flatpak) + plugin DMS **`bitcuboSystem`**
+- **Web:** Bit Cubo Web independente (host CEF `custom.3` + `bitcubo-webd`/CLI; web apps/PWAs no launcher do shell, sem abas unificadas)
+- **Atualizações:** Bit Cubo System no shell (`Updates.qml` + uupd/bootc, somente manuais)
 - **Distribuição:** `ghcr.io/mauro-andre/bit-cubo-os` (assinada com cosign)
 
-> Plano mestre: [`docs/PLANO.md`](docs/PLANO.md) · Desenvolvimento/VM: [`docs/DEV.md`](docs/DEV.md) · Conceito de navegador desktop com abas unificadas: [`docs/CONCEITO-ABAS-UNIFICADAS.md`](docs/CONCEITO-ABAS-UNIFICADAS.md) · Arquitetura do Bit Cubo Shell: [`docs/BITCUBO-SHELL.md`](docs/BITCUBO-SHELL.md) · Identidade visual e design system: [`docs/BITCUBO-DESIGN.md`](docs/BITCUBO-DESIGN.md) · MVP e critérios de migração: [`docs/BITCUBO-MVP.md`](docs/BITCUBO-MVP.md)
+> Plano mestre: [`docs/PLANO.md`](docs/PLANO.md) · Desenvolvimento/VM: [`docs/DEV.md`](docs/DEV.md) · Bit Cubo Shell (uso, CLI, sessão/rollback): [`bitcubo-desktop/README.md`](bitcubo-desktop/README.md) · Arquitetura do Bit Cubo Shell: [`docs/BITCUBO-SHELL.md`](docs/BITCUBO-SHELL.md) · Identidade visual e design system: [`docs/BITCUBO-DESIGN.md`](docs/BITCUBO-DESIGN.md) · MVP e critérios de migração: [`docs/BITCUBO-MVP.md`](docs/BITCUBO-MVP.md) · Conceito de abas unificadas (arquivado): [`docs/CONCEITO-ABAS-UNIFICADAS.md`](docs/CONCEITO-ABAS-UNIFICADAS.md)
 
 ## Estrutura (segue [ublue-os/image-template](https://github.com/ublue-os/image-template))
 
@@ -57,7 +58,7 @@ scripts/vm-test-pwa.sh    # fluxo PWA end-to-end (launcher → janela → foco s
 scripts/vm-plugin-dev.sh  # sincroniza o plugin PWA pro dir de usuário do DMS + restart
 ```
 
-Alternar light/dark dentro da VM: `dms ipc call theme toggle` (ou `light` / `dark`).
+Alternar light/dark dentro da VM: `bitcubo-shell theme toggle` (ou `light` / `dark`).
 
 Ao abrir o console no **VNC** (`vnc://127.0.0.1:5900`, ex.: KRDC) dá pra acompanhar
 o boot e o desktop em tempo real; os screenshots ficam em `output/shots/`.

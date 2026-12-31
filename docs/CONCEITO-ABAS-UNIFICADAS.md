@@ -1,8 +1,10 @@
 # Conceito: Bit Cubo OS como navegador desktop com abas unificadas
 
-> **Status:** documento de conceito e decisão em aberto (31/12/2026).
-> Ainda **não** define qual motor web será adotado. Serve para preservar a visão do produto,
-> o que já está implementado, os trade-offs e os experimentos já feitos.
+> **Status:** arquivado (31/12/2026). **Direção descartada:** não seguiremos com abas
+> unificadas nem com o Bit Cubo Web como chrome do desktop. O Bit Cubo Web permanece um
+> app/runtime independente sobre CEF `custom.3`, com abas internas na própria janela; o
+> shell continua focado em barra/abas de janelas e apps nativos. Documento mantido como
+> registro histórico da visão, trade-offs e experimentos.
 
 ## 1. A visão
 

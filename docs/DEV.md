@@ -4,7 +4,32 @@
 > Toda validação é feita em **VM local** (QEMU em container rootless, sem sudo).
 > Instalação real: `docs/INSTALACAO.md` (máquina alvo com Kinoite).
 
-## Stack (100% Dux + niri)
+## Estado atual (31/12/2026): Bit Cubo Shell padrão
+
+- **Shell padrão:** Bit Cubo Shell (`bitcubo-desktop/`, QML/Quickshell) via
+  `bitcubo-shell.service` (`niri.service.wants/bitcubo-shell.service`); runtime próprio
+  `/usr/bin/bitcubo-qt-runtime` chama `dqr_main()` da `libdux-qt-runtime` (sem `dms qs`).
+  O DMS continua instalado como rollback (`bitcubo-shell session-mode dms|bitcubo|status`).
+- **Niri:** fragmentos em `~/.config/niri/bitcubo/*.kdl`; o `seed.sh` migra de `dms/`
+  preservando edições e cria backup datado (`~/.config/niri.pre-bitcubo-migracao-*`).
+  `niri-binds-cleanup` remove binds que chamam o binário `dms` (screenshots viram ações
+  nativas do niri; Task Manager vira Mission Center flatpak; cheatsheet abre
+  `bitcubo-shell settings open shortcuts`).
+- **Tema:** `bitcubo-shell sync-theme` atualiza gsettings/GTK/Qt/kitty/Alacritty/Dux/
+  VSCodium/Chromium, cores do niri (`bitcubo/colors.kdl`) e o estado legado do Dux
+  Greeter/rollback DMS (`session.json`, `~/.cache/dms/dms-colors.json`).
+- **Bit Cubo Web:** app/runtime independente (CEF `custom.3`, sem abas unificadas no shell;
+  `docs/CONCEITO-ABAS-UNIFICADAS.md` arquivado).
+- **Greeter:** continua Dux Greeter (`dms-greeter`), lendo o estado legado mantido pelo
+  `sync-theme` até o Bit Cubo Greeter (pós-MVP).
+- **Validação na VM (31/12/2026):** runner próprio ativo, migração niri `bitcubo/` com
+  backup, `session-mode` dms↔bitcubo testado ida e volta, blur/tema sincronizando em
+  `bitcubo/layout.kdl` e `bitcubo/colors.kdl`, screenshot nativo do niri gerando arquivo.
+
+> As seções seguintes preservam notas históricas da fase DMS (plugins, `dms.service`,
+> binds DMS); o estado atual do shell é o acima e o `bitcubo-desktop/README.md`.
+
+## Stack (100% Dux + niri — histórico da fase DMS)
 
 - **Compositor:** niri 26.04 (Wayland, KDL) — `niri.service` nativo do systemd.
 - **Shell:** Dux Modular Shell (DMS 2.2) — `dms.service`, iniciado por
@@ -250,16 +275,18 @@ editar repo → podman build -t localhost/bit-cubo-os:dux .
 18. **DMS What's New:** modal de release aparece no primeiro login se não houver
     `~/.config/dms/.changelog-2.2` (conteúdo `2.2\n`) e `.firstlaunch`; o seed cria os dois.
     `[shell]`/FirstLaunch: com settings já existente o DMS marca silenciosamente como não-first.
-19. **Hooks de teclado no niri:** binds do DMS em `~/.config/niri/dms/binds.kdl`; incluir os
-    fragmentos `dms/*.kdl` no `config.kdl` (o DMS regrava layout/cores/binds/input/animations).
+19. **Hooks de teclado no niri:** atualmente os fragmentos ficam em
+    `~/.config/niri/bitcubo/*.kdl` (migrados de `dms/*.kdl`; `dms/` fica para rollback).
+    `niri-binds-cleanup` limpa chamadas ao binário `dms`; o DMS regrava
+    layout/cores/input/animations na árvore `dms/` quando roda.
 20. **OnlyOffice (opcional, CEF/XWayland) no niri:** `xwayland-satellite` vem como
     dependência do niri; a regra de `open-maximized true` (KDL) fica no `config.kdl` para
     quem instalar o Flatpak manualmente (não faz parte dos Flatpaks baked da imagem).
 21. **Portal file chooser:** `niri-portals.conf` em `/etc/xdg/xdg-desktop-portal/` aponta
     `FileChooser=dfiles;gtk;` (Dux Files) e mantém GNOME pros demais/screencast.
-22. **Vidro Lucid no niri + DMS:** niri 26.04 suporta `ext-background-effect-v1`
-    (`dms blur check` → `supported`); `blurEnabled: true` + `blurStrength` geram o bloco
-    `blur { passes offset }` em `dms/layout.kdl`. A barra usa `followInterfaceStyle: false`
+22. **Vidro Lucid no niri:** niri 26.04 suporta `ext-background-effect-v1`; o Bit Cubo
+    Shell aplica `appearance.blurStrength` no bloco `blur { passes offset }` de
+    `bitcubo/layout.kdl` (via `bitcubo-shell sync-blur`; `dms/layout.kdl` só em config legada). A barra usa `followInterfaceStyle: false`
     + `transparency` própria (0.22) para não herdar `popupTransparency` (0.35);
     `foregroundLayerTransparency: 0.7` controla os cards internos dos popups.
     No terminal, `background_opacity 0.85` do kitty só ganha blur com a window-rule
@@ -417,9 +444,10 @@ Checklist para toda feature, app, plugin, pacote ou mudança de configuração:
   não está no Flathub). Sai 1 se algo faltou → marker não criado → retry na próxima sessão.
   **OnlyOffice não vem na imagem** (decisão atual); quando necessário, instalar avulso na VM:
   `flatpak install --user -y flathub org.onlyoffice.desktopeditors`.
-- Screenshot: `Super+Shift+S` no niri é scratchpad do DMS; `Print` = `dms screenshot` (região),
-  `Ctrl+Print` = tela cheia, `Alt+Print` = janela; `screenshot-annotate.sh` (`dms screenshot
-  region --stdout | satty`) fica disponível pra bind custom.
+- Screenshot: `Print` abre a UI nativa de screenshot do niri (região/tela/janela),
+  `Ctrl+Print` = tela cheia, `Alt+Print` = janela (gravam em `~/Pictures/Screenshots`);
+  `screenshot-annotate.sh` usa `grim`+`slurp`+Satty quando instalado e cai na UI nativa
+  do niri caso contrário.
 - **Corretor ortográfico:** `hunspell` com dicionários `hunspell-en` (en_US/GB/etc.) e
   `hunspell-pt-BR` (pt_BR) na imagem. O Dux Edit (`dedit`) usa um dicionário por vez
   (seletor em Configurações → Corretor, com Follow System = locale `en_US`); o Chromium

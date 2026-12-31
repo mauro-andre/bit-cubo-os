@@ -1,7 +1,8 @@
 # Bit Cubo Desktop — Shell e Design System (Fase 0/1)
 
-Implementação inicial do **Bit Cubo Shell** próprio (Quickshell/Qt Quick sobre niri) e do
-design system **bitcubo-ui**, sem substituir o DMS.
+Implementação do **Bit Cubo Shell** próprio (Quickshell/Qt Quick sobre niri) e do
+design system **bitcubo-ui**. Desde 31/12/2026 é o shell padrão da imagem, com o DMS
+mantido como rollback (`bitcubo-shell session-mode dms`).
 
 Documentos de referência:
 
@@ -85,6 +86,7 @@ bitcubo-shell set launcher.showWebApps false
 bitcubo-shell display set Virtual-1 scale 1.75 # mode|scale|transform|vrr|off (auto disponível)
 bitcubo-shell display set HDMI-A-1 mode 3840x2160@60.000
 bitcubo-shell session lock|suspend|logout|reboot|poweroff   # ações de sessão (binds/menu)
+bitcubo-shell session-mode status|bitcubo|dms                # sessão padrão do shell + rollback DMS
 bitcubo-shell osd volume up|down|mute                        # volume + OSD (PipeWire/wpctl)
 bitcubo-shell osd mic-mute toggle                            # microfone + OSD
 bitcubo-shell osd brightness up|down                         # brilho da tela (brightnessctl)
@@ -110,14 +112,18 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   opacidade, respeitando um kitty.conf próprio do usuário) e do Alacritty
   (`~/.config/alacritty/bit-cubo-theme.toml` + import se não houver config do usuário,
   com a opacidade do terminal),
-  `~/.config/dgop/colors.json` e `isLightMode` do estado DMS (fallback/greeter). Também
-  roda no início da sessão (`bitcubo-shell-session`) para o login já nascer coerente.
-  Tema GTK próprio do usuário é preservado (só `adw-gtk3*` é gerenciado).
+  `~/.config/dgop/colors.json`, as cores do niri (`~/.config/niri/bitcubo/colors.kdl` —
+  foco/bordas seguem dark/light, recarregado ao vivo) e o estado legado do greeter/rollback
+  DMS (`session.json` com `isLightMode`, `~/.cache/dms/dms-colors.json` com paletas dark/light
+  e `default` sincronizado). Também roda no início da sessão (`bitcubo-shell-session`) para
+  o login já nascer coerente. Tema GTK próprio do usuário é preservado (só `adw-gtk3*` é
+  gerenciado) e um `colors.kdl` personalizado à mão não é sobrescrito.
 - **Intensidade do blur:** `appearance.blurStrength` (16–160 px, padrão 56 = Lucid) é
   aplicada pelo `bitcubo-shell sync-blur` ao bloco global `blur { passes 3; offset N }`
   do niri (mesma conversão do DMS: `offset = round(px / 14, 1)`; 56 → 4, 112 → 8). O
-  bloco é atualizado no arquivo de layout existente (`dms/layout.kdl`) sem duplicar
-  seções, recarregado ao vivo pelo niri; vale para o shell e janelas translúcidas.
+  bloco é atualizado no arquivo de layout incluído (`bitcubo/layout.kdl`; `dms/layout.kdl`
+  em configs legadas) sem duplicar seções, recarregado ao vivo pelo niri; vale para o shell
+  e janelas translúcidas.
 - Migrações de versão fazem backup antes (`settings.json.bak-AAAAmmdd-HHMMSS`); JSON inválido
   ou versão futura bloqueiam gravação em vez de sobrescrever escolhas do usuário.
 - i18n: `en_US` é a fonte e o fallback; `pt_BR` é o catálogo traduzido. `language: auto`
@@ -262,30 +268,34 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   `$XDG_RUNTIME_DIR/bitcubo-shell.sock` (linhas de texto: `launcher toggle`,
   `theme toggle`, `language pt_BR`).
 
-## Sessão de preview (systemd user)
+## Sessão padrão e rollback (systemd user)
 
-Arquivos na imagem: `/usr/bin/bitcubo-shell-session` (script de sessão) e
-`/usr/lib/systemd/user/bitcubo-shell.service` (unidade de usuário, **não habilitada por
-padrão** — o DMS segue padrão/rollback). Ativar preview por usuário:
+- Arquivos na imagem: `/usr/bin/bitcubo-shell-session` (script de sessão) e
+  `/usr/bin/bitcubo-qt-runtime` (runner próprio: chama `dqr_main()` direto de
+  `libdux-qt-runtime.so.0`, sem depender do binário `dms`), além de
+  `/usr/lib/systemd/user/bitcubo-shell.service`.
+- A imagem cria `/usr/lib/systemd/user/niri.service.wants/bitcubo-shell.service`;
+  o DMS continua instalado, mas não é mais iniciado por padrão.
+- `bitcubo-shell-session` usa `BITCUBO_SHELL_CONFIG` (padrão `/usr/share/bit-cubo/shell`),
+  garante settings (`ensure`), aplica tema/blur (`sync-theme`/`sync-blur`), destrava o
+  keyring em autologin com senha vazia e inicia `bitcubo-qt-runtime -p <config>` com o
+  ambiente Wayland/niri da sessão.
+- `seed.sh` migra `~/.config/niri/dms/` → `~/.config/niri/bitcubo/` (backup datado em
+  `~/.config/niri.pre-bitcubo-migracao-*`), troca os includes do `config.kdl` e limpa binds
+  que chamam o binário `dms` (atalhos de screenshot viram ações nativas do niri; Task
+  Manager vira Mission Center; cheatsheet abre Settings → Atalhos).
+- Troca/rollback por usuário, sem editar unidades à mão:
 
 ```bash
-systemctl --user mask dms.service
-systemctl --user enable --now bitcubo-shell.service
+bitcubo-shell session-mode status    # mostra enabled/active de bitcubo-shell e dms
+bitcubo-shell session-mode dms       # rollback: para/mascara bitcubo, habilita/inicia dms
+bitcubo-shell session-mode bitcubo   # volta ao Bit Cubo Shell
 ```
 
-Rollback para o DMS:
-
-```bash
-systemctl --user disable --now bitcubo-shell.service
-systemctl --user unmask dms.service
-systemctl --user start dms.service
-```
-
-`bitcubo-shell-session` usa `BITCUBO_SHELL_CONFIG` (padrão `/usr/share/bit-cubo/shell`)
-e inicia `dms qs -c <config>` com o ambiente Wayland/niri da sessão. Na VM de
-desenvolvimento a unidade de usuário já está habilitada com
-`BITCUBO_SHELL_CONFIG=/home/mauro/bitcubo-desktop` — a VM entra direto no Bit Cubo Shell
-ao iniciar (DMS mascarado só no usuário da VM; rollback acima continua valendo).
+  O comando também troca os includes dos fragmentos niri (`bitcubo/` ↔ `dms/`) e recarrega
+  o niri; o backup da migração permanece intacto. Na VM de desenvolvimento a unidade de
+  usuário usa `BITCUBO_SHELL_CONFIG=/home/mauro/bitcubo-desktop` e a árvore niri já foi
+  migrada para `bitcubo/` (o rollback acima foi testado ida e volta).
 
 ## Rodar na VM de desenvolvimento
 
@@ -306,21 +316,21 @@ layer-rule {
 }
 ```
 
-Com a VM ligada (`scripts/vm-up.sh`) e o runtime do DMS/Quickshell disponível:
+Com a VM ligada (`scripts/vm-up.sh`) e o runner disponível em `~/.local/bin` (ou `/usr/bin`):
 
 ```bash
 # envia o shell para a VM (a partir do host)
 tar czf - bitcubo-desktop | scripts/vm-ssh.sh 'rm -rf ~/bitcubo-desktop && tar xzf - -C ~'
 
-# dentro da VM, parando o DMS só na sessão de preview:
-systemctl --user stop dms.service
-BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
+# dentro da VM, parando o shell atual e rodando o config de desenvolvimento:
+systemctl --user stop bitcubo-shell.service
+BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
 ```
 
 - Tema claro: `BITCUBO_SHELL_LIGHT=1`.
 - Reduzir movimento: `BITCUBO_SHELL_REDUCE_MOTION=1`.
 - Depurar/desacelerar o motion: `BITCUBO_MOTION_SCALE=4` (multiplica as durações dos tokens; padrão 1).
-- O DMS continua instalado; voltar é só reiniciar `dms.service`.
+- O DMS continua instalado como rollback; `bitcubo-shell session-mode` alterna entre os dois.
 - O runner precisa exportar `NIRI_SOCKET`, `WAYLAND_DISPLAY` e `DBUS_SESSION_BUS_ADDRESS`
   (na sessão do usuário: `systemctl --user show-environment`).
 
@@ -380,16 +390,24 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
   atualizações só consulta versão/checagem (aplicar e reiniciar/desligar dependem do
   agente polkit); ainda faltam editor de binds do niri e páginas de web apps/terminal;
   Settings é overlay do shell (não janela separada ainda).
-- Binds `Mod+X` (menu de energia/sessão), bloqueio, volume/mudo/microfone, brilho e luz
-  do teclado já apontam para `bitcubo-shell` (padrão da imagem; na VM o binds do usuário
-  foi ajustado à mão), e as teclas de mídia usam `playerctl` — sem chamadas ao DMS nesse
-  bloco. Ações de energia usam `systemctl` no contexto da sessão ativa; bloqueio usa
-  `swaylock` até o lock próprio. O OSD de teclado só aparece em hardware que exponha o
-  LED de luz de fundo via `brightnessctl`/`/sys/class/leds` (passos de ~20% e toggle).
-- O frame usa `dms qs` como runtime atual (decisão runtime x fork segue em aberto); blur
-  dos cartões usa `ext-background-effect-v1` via `BackgroundEffect` do runtime.
-- `sync-theme` cobre apps GTK/Qt via portal/gsettings, kitty, Alacritty, Dux, VSCodium e
-  Chromium; apps que ignoram o modo do sistema (ou têm tema próprio fixo) continuam
-  precisando de configuração no próprio app. O blur é global do niri (como no DMS), então
-  a intensidade também afeta janelas translúcidas de terceiros.
+- Binds: os padrões da marca foram migrados para `~/.config/niri/bitcubo/binds.kdl` e
+  não chamam mais o binário `dms` — `Mod+X`/bloqueio/volume/mudo/microfone/brilho/luz do
+  teclado apontam para `bitcubo-shell`, mídia usa `playerctl`, Task Manager abre Mission
+  Center, cheatsheet abre Settings → Atalhos e `Print`/`Ctrl+Print`/`Alt+Print` usam as
+  ações nativas de screenshot do niri (UI/região, tela cheia, janela). Recursos DMS que
+  ainda não têm equivalente (clipboard manager, night mode, idle inhibit, notepad,
+  scratchpad, color picker, dash de mídia/wallpaper, rename workspace, perfis de saída)
+  foram removidos dos binds até serem portados. Ações de energia usam `systemctl` no
+  contexto da sessão ativa; bloqueio usa `swaylock` até o lock próprio. O OSD de teclado
+  só aparece em hardware que exponha o LED de luz de fundo via
+  `brightnessctl`/`/sys/class/leds` (passos de ~20% e toggle).
+- O frame usa o runner próprio `bitcubo-qt-runtime` sobre `libdux-qt-runtime` (sem
+  `dms`); blur dos cartões usa `ext-background-effect-v1` via `BackgroundEffect` do
+  runtime. O pacote DMS permanece apenas para rollback/fallback (e o Dux Greeter segue
+  lendo seu estado legado, mantido em sincronia pelo `sync-theme`).
+- `sync-theme` cobre apps GTK/Qt via portal/gsettings, kitty, Alacritty, Dux, VSCodium,
+  Chromium, cores do niri e estado legado do greeter/DMS; apps que ignoram o modo do
+  sistema (ou têm tema próprio fixo) continuam precisando de configuração no próprio app.
+  O blur é global do niri (como no DMS), então a intensidade também afeta janelas
+  translúcidas de terceiros.
 - Ícones de app/favicon via tema XDG; fallback por letra do app.
