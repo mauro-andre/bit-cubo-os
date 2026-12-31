@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Services.SystemTray
 import "../bitcubo-ui"
 
 // Barra do Bit Cubo Shell (v0.2):
@@ -14,6 +15,15 @@ PanelWindow {
     property var niri: null
     property var now: new Date()
     property var pinsViewItem: null
+    property var trayMenu: null
+    property int trayMenuX: 6
+    property bool trayMenuVisible: false
+    property bool trayMenuOpening: false
+    property real trayMenuProgress: 0
+    readonly property int trayMenuWidth: 236
+    readonly property var trayItems: SystemTray.items ? SystemTray.items.values : []
+    readonly property int trayCount: trayItems ? trayItems.length : 0
+    readonly property var trayMenuEntries: trayMenuOpener.children ? trayMenuOpener.children.values : []
 
     signal launcherRequested()
     signal notificationsRequested()
@@ -135,6 +145,14 @@ PanelWindow {
         }
     }
 
+    Behavior on trayMenuProgress {
+        NumberAnimation {
+            duration: bar.trayMenuOpening ? Theme.effectiveDurBase : Theme.effectiveDurFast
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: bar.trayMenuOpening ? Theme.curveDecelerate : Theme.curveAccelerate
+        }
+    }
+
     Timer {
         interval: 40
         running: true
@@ -166,6 +184,16 @@ PanelWindow {
         onTriggered: {
             if (bar.menuProgress <= 0.01)
                 bar.dismissMenu();
+        }
+    }
+
+    Timer {
+        id: trayMenuHideTimer
+        interval: Math.max(120, Theme.effectiveDurFast + 30)
+        repeat: false
+        onTriggered: {
+            if (bar.trayMenuProgress <= 0.01)
+                bar.dismissTrayMenu();
         }
     }
 
@@ -679,6 +707,77 @@ PanelWindow {
         bar.launcherRequested();
     }
 
+    function openTrayMenu(item, xRight) {
+        if (!item)
+            return;
+        if (!item.hasMenu) {
+            try {
+                item.secondaryActivate();
+            } catch (e) {}
+            return;
+        }
+        var handle = item.menu;
+        if (handle && typeof handle.updateLayout === "function") {
+            try {
+                handle.updateLayout();
+            } catch (e) {}
+        }
+        trayMenuHideTimer.stop();
+        bar.trayMenu = handle;
+        bar.trayMenuX = Math.max(6, Math.min(Math.max(6, (bar.width || 1800) - bar.trayMenuWidth - 6), Math.round(xRight) - bar.trayMenuWidth));
+        bar.trayMenuOpening = true;
+        if (!bar.trayMenuVisible) {
+            bar.trayMenuProgress = 0;
+            bar.trayMenuVisible = true;
+        }
+        Qt.callLater(function() {
+            bar.trayMenuProgress = 1;
+        });
+    }
+
+    function closeTrayMenu() {
+        if (!bar.trayMenuVisible && bar.trayMenuProgress <= 0)
+            return;
+        bar.trayMenuOpening = false;
+        bar.trayMenuProgress = 0;
+        trayMenuHideTimer.restart();
+    }
+
+    function dismissTrayMenu() {
+        trayMenuHideTimer.stop();
+        bar.trayMenuVisible = false;
+        bar.trayMenuOpening = false;
+        bar.trayMenuProgress = 0;
+        bar.trayMenu = null;
+    }
+
+    function triggerTrayEntry(entry) {
+        if (!entry)
+            return;
+        bar.closeTrayMenu();
+        try {
+            entry.triggered();
+        } catch (e) {}
+    }
+
+    function activateTrayItem(item, button, xRight, yBottom) {
+        if (!item)
+            return;
+        if (button === Qt.RightButton) {
+            bar.openTrayMenu(item, xRight, yBottom);
+        } else if (button === Qt.MiddleButton) {
+            try {
+                item.secondaryActivate();
+            } catch (e) {}
+        } else if (item.onlyMenu && item.hasMenu) {
+            bar.openTrayMenu(item, xRight, yBottom);
+        } else {
+            try {
+                item.activate();
+            } catch (e) {}
+        }
+    }
+
     function openNewTab() {
         Quickshell.execDetached([bar.webCli, "open", "chrome://newtab/"]);
     }
@@ -932,6 +1031,124 @@ PanelWindow {
                 duration: Theme.effectiveDurBase
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Theme.curveStandard
+            }
+        }
+    }
+
+    QsMenuOpener {
+        id: trayMenuOpener
+        menu: bar.trayMenu
+    }
+
+    component TrayButton: Item {
+        id: trayCell
+
+        property var trayItem: null
+        property string resolvedIcon: ""
+
+        readonly property string rawIcon: trayItem && trayItem.icon ? String(trayItem.icon) : ""
+        readonly property string label: {
+            if (!trayItem)
+                return "";
+            var t = String(trayItem.tooltipTitle || "").trim();
+            if (t.length > 0)
+                return t;
+            t = String(trayItem.title || "").trim();
+            return t.length > 0 ? t : String(trayItem.id || "");
+        }
+
+        onRawIconChanged: resolvedIcon = ""
+
+        width: 28
+        height: 30
+        scale: trayMouse.pressed ? 0.9 : (trayMouse.containsMouse ? 1.06 : 1.0)
+        Accessible.name: label
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.effectiveDurFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 1
+            anchors.bottomMargin: 1
+            radius: Theme.radiusSm
+            color: trayMouse.containsMouse ? Theme.hoverBg : "transparent"
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.effectiveDurFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveStandard
+                }
+            }
+        }
+
+        Image {
+            id: trayImg
+            anchors.centerIn: parent
+            width: 18
+            height: 18
+            source: trayCell.resolvedIcon.length > 0 ? trayCell.resolvedIcon : trayCell.rawIcon
+            sourceSize.width: 36
+            sourceSize.height: 36
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            visible: status === Image.Ready
+            onStatusChanged: {
+                if (status === Image.Error && trayCell.resolvedIcon.length === 0 && trayCell.trayItem) {
+                    var iconName = String(trayCell.trayItem.icon || "");
+                    if (iconName.length > 0) {
+                        try {
+                            var p = Quickshell.iconPath(iconName, true);
+                            if (p && p.length > 0)
+                                trayCell.resolvedIcon = p;
+                        } catch (e) {}
+                    }
+                }
+            }
+        }
+
+        BitIcon {
+            anchors.centerIn: parent
+            visible: !trayImg.visible
+            name: "window"
+            size: 16
+            color: Theme.textSecondary
+        }
+
+        MouseArea {
+            id: trayMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: function(mouse) {
+                var p = mapToItem(barContent, 0, 0);
+                bar.activateTrayItem(trayCell.trayItem, mouse.button, p.x + trayCell.width, p.y + trayCell.height);
+            }
+            onWheel: function(wheel) {
+                if (!trayCell.trayItem)
+                    return;
+                try {
+                    trayCell.trayItem.scroll(wheel.angleDelta.y, false);
+                } catch (e) {}
+            }
+        }
+    }
+
+    component TrayStrip: Row {
+        visible: bar.trayCount > 0
+        spacing: 2
+
+        Repeater {
+            model: bar.trayItems
+            delegate: TrayButton {
+                trayItem: modelData
             }
         }
     }
@@ -1457,6 +1674,10 @@ PanelWindow {
             }
         }
 
+        BarSeparator { visible: bar.trayCount > 0 }
+
+        TrayStrip {}
+
         // Notificações (sino + badge + DND)
         Item {
             Layout.alignment: Qt.AlignVCenter
@@ -1746,4 +1967,81 @@ PanelWindow {
             }
         }
     }
+    // ── Menu do tray SNI (PopupWindow em vidro) ─────────────────────────
+
+    PopupWindow {
+        id: trayPopup
+
+        visible: bar.trayMenuVisible
+        anchor.window: bar
+        anchor.rect.x: Math.round(bar.trayMenuX)
+        anchor.rect.y: Theme.barHeight + 6
+        color: "transparent"
+        implicitWidth: bar.trayMenuWidth
+        implicitHeight: trayMenuColumn.implicitHeight + 10
+        grabFocus: true
+
+        onVisibleChanged: {
+            if (!visible && bar.trayMenuVisible)
+                bar.dismissTrayMenu();
+        }
+
+        Item {
+            id: trayMenuRoot
+            anchors.fill: parent
+            focus: true
+            opacity: bar.trayMenuProgress
+            transform: Scale {
+                origin.x: 0
+                origin.y: 0
+                xScale: 0.96 + 0.04 * bar.trayMenuProgress
+                yScale: 0.96 + 0.04 * bar.trayMenuProgress
+            }
+
+            Keys.onEscapePressed: bar.closeTrayMenu()
+
+            GlassSurface {
+                anchors.fill: parent
+                glassRadius: Theme.radiusLg
+                tint: Theme.glassPopup
+            }
+
+            Column {
+                id: trayMenuColumn
+                x: 5
+                y: 5
+                width: parent.width - 10
+
+                Repeater {
+                    model: bar.trayMenuEntries
+
+                    delegate: Item {
+                        width: trayMenuColumn.width
+                        height: modelData.isSeparator ? 9 : 30
+
+                        Rectangle {
+                            visible: modelData.isSeparator === true
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: 4
+                            width: parent.width - 8
+                            height: 1
+                            color: Theme.separator
+                            opacity: 0.9
+                        }
+
+                        BitMenuItem {
+                            visible: modelData.isSeparator !== true
+                            width: parent.width
+                            height: 30
+                            label: modelData.text || ""
+                            enabled: modelData.enabled !== false
+                            iconSource: modelData.icon && String(modelData.icon).length > 0 ? String(modelData.icon) : ""
+                            onClicked: bar.triggerTrayEntry(modelData)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }

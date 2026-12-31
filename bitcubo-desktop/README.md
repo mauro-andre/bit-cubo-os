@@ -88,6 +88,19 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   cima; escolha explícita `en_US`/`pt_BR` sempre prevalece. Datas da barra e menus seguem o
   idioma.
 
+## Tray SNI (Fase 3)
+
+- Itens do `org.kde.StatusNotifierItem` via `Quickshell.Services.SystemTray`, exibidos
+  como ícones na direita da barra (antes do sino), com resolução de ícone por pixmap/URL
+  ou fallback `Quickshell.iconPath(item.icon)`.
+- Clique esquerdo: `activate()` (ou abre menu quando o item é `onlyMenu`); clique do
+  meio: `secondaryActivate()`; roda: `scroll()`.
+- Botão direito: menu DBusMenu do próprio app renderizado no nosso `PopupWindow` de
+  vidro via `QsMenuOpener` (ícones, separadores, itens desabilitados, `triggered()`),
+  sem escurecer o fundo; fecha com Esc ou clique fora. Submenus ainda não são
+  navegáveis (ficam para a próxima iteração).
+- Sem itens no tray, a faixa e o separador ficam ocultos.
+
 ## Notificações (Fase 3)
 
 - Servidor `org.freedesktop.Notifications` via `Quickshell.Services.Notifications`
@@ -214,7 +227,8 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 ## Limitações conscientes desta fase
 
 - Launcher inicial cobre apps de `DesktopEntries`; web apps (`bitcubo-web`), arquivos,
-  ações e providers ficam para a Fase 3, junto com o tray SNI.
+  ações e providers ficam para a Fase 3.
+- Tray: sem submenus navegáveis e sem configuração de ordem/ocultar itens ainda.
 - Notificações: histórico em memória (não persiste entre reloads/sessões); ações e
   inline reply básicas (inline reply ainda não); sem agrupamento por app na central.
 - Painel visual de configurações ainda não existe (por enquanto settings via CLI/arquivo).

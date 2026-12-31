@@ -7,6 +7,7 @@ Item {
     id: root
 
     property string icon: ""
+    property string iconSource: ""
     property string label: ""
     property string shortcut: ""
     property bool destructive: false
@@ -52,9 +53,20 @@ Item {
             Layout.preferredHeight: 16
             Layout.alignment: Qt.AlignVCenter
 
+            Image {
+                id: customIconImg
+                anchors.fill: parent
+                source: root.iconSource
+                sourceSize.width: 32
+                sourceSize.height: 32
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                visible: root.iconSource.length > 0 && status === Image.Ready
+            }
+
             BitIcon {
                 anchors.centerIn: parent
-                visible: root.icon.length > 0
+                visible: !customIconImg.visible && root.icon.length > 0
                 name: root.icon
                 size: 16
                 color: root.destructive
