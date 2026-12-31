@@ -18,7 +18,7 @@ Dux (Greeter, Search, Calendar, Files, Edit, GOP, Icons) sobre o compositor
 - **Atualizações:** uupd (bootc + flatpak) + plugin DMS **`bitcuboSystem`**
 - **Distribuição:** `ghcr.io/mauro-andre/bit-cubo-os` (assinada com cosign)
 
-> Plano mestre: [`docs/PLANO.md`](docs/PLANO.md) · Desenvolvimento/VM: [`docs/DEV.md`](docs/DEV.md)
+> Plano mestre: [`docs/PLANO.md`](docs/PLANO.md) · Desenvolvimento/VM: [`docs/DEV.md`](docs/DEV.md) · Conceito de navegador desktop com abas unificadas: [`docs/CONCEITO-ABAS-UNIFICADAS.md`](docs/CONCEITO-ABAS-UNIFICADAS.md)
 
 ## Estrutura (segue [ublue-os/image-template](https://github.com/ublue-os/image-template))
 
