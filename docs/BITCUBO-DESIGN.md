@@ -185,6 +185,9 @@ Vidro é **profundidade**, não decoração. Só camadas flutuantes usam blur de
 - Nunca colocar texto pequeno sobre vidro sem contraste suficiente; apps não aplicam blur
   atrás do próprio conteúdo.
 - Sombras discretas e consistentes (elevação baixa); evitar “glow” decorativo.
+- **Scrim só em modais**: o escurecimento de fundo (`scrim`) é reservado para modais
+  como o launcher/diálogos. Painéis passivos/glanceáveis (central de notificações, toasts,
+  menus de contexto, popovers) não escurecem a tela; apenas fecham com Esc/clique fora.
 
 ## 5. Ícones
 

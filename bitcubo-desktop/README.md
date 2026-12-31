@@ -97,7 +97,8 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   ações inline quando o app envia ações).
 - **Central de notificações** (sino na barra ou `bitcubo-shell notifications toggle`):
   lista com ícone do app, horário, resumo, corpo, ações e dispensar individual; chip de
-  Não perturbar, limpar tudo e estado vazio; fecha com Esc ou clique fora.
+  Não perturbar, limpar tudo e estado vazio; fecha com Esc ou clique fora. Não escurece
+  o fundo (scrim é reservado para modais como o launcher, como no DMS).
 - **Badges**: sino com contagem no canto da barra (preenchido quando há notificações,
   `bell-off` dourado em DND) e badge vermelho nas abas de apps com notificações
   (casamento por desktop entry/app name/ícone, como no DMS).

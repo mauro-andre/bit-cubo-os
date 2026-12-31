@@ -87,23 +87,12 @@ PanelWindow {
         Keys.onEscapePressed: center.close()
     }
 
-    Rectangle {
+    // Sem scrim: a central de notificações é uma camada passiva/glanceable.
+    // O MouseArea transparente só fecha ao clicar fora (como o DMS; scrim fica
+    // reservado para modais como o launcher).
+    MouseArea {
         anchors.fill: parent
-        color: Theme.scrim
-        opacity: center.contentShown ? 1 : 0
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.effectiveDurBase
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Theme.curveDecelerate
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: center.close()
-        }
+        onClicked: center.close()
     }
 
     Item {
@@ -124,6 +113,12 @@ PanelWindow {
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Theme.curveDecelerate
             }
+        }
+
+        // bloqueia cliques no cartão de chegarem ao MouseArea de "clicar fora"
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
         }
 
         GlassSurface {
