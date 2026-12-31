@@ -22,6 +22,8 @@ bitcubo-desktop/
 │   ├── Notifier.qml              # NotificationServer, histórico, DND, toasts, badges
 │   ├── NotificationCenter.qml    # central de notificações (overlay à direita)
 │   ├── NotificationToasts.qml    # toasts de notificação (canto superior direito)
+│   ├── ControlCenter.qml         # control center (toggles, áudio, rede, brilho, bateria)
+│   ├── Settings.qml              # painel de configurações (aparência/barra/notificações/atalhos/sobre)
 │   ├── Background.qml            # wallpaper da marca na camada background
 │   └── qmldir
 └── bitcubo-ui/                   # design system (módulo BitCubo.UI)
@@ -38,6 +40,7 @@ bitcubo-desktop/
     ├── BitChip.qml                 # chip selecionável (pílula)
     ├── BitSwitch.qml               # interruptor on/off
     ├── BitMenuItem.qml             # item de menu/context menu
+    ├── BitSlider.qml               # slider (volume, brilho, largura da coluna)
     └── icons/                      # SVGs + icons.json + IconCatalog.js (gerado) + licença MIT
 ```
 
@@ -87,6 +90,32 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   resolve pelo locale do ambiente (`LC_ALL`/`LC_MESSAGES`/`LANG`), sem gravar escolha por
   cima; escolha explícita `en_US`/`pt_BR` sempre prevalece. Datas da barra e menus seguem o
   idioma.
+
+## Control center (Fase 4 inicial)
+
+- Painel glanceável à direita abaixo da barra (sem scrim), aberto pelo botão `options`
+  da barra, `Mod+A` (bind do niri) ou `bitcubo-shell control-center toggle`.
+- Toggles rápidos: **Wi-Fi** (`Quickshell.Networking`), **Bluetooth**
+  (`Quickshell.Bluetooth`), **Não perturbar** e **Tema**; estados indisponíveis degradam
+  com legenda “Sem adaptador” e ficam desabilitados.
+- **Áudio**: volume e mute do sink padrão via `Quickshell.Services.Pipewire`
+  (`PwObjectTracker` + `PwNodeAudio`); sem sink mostra “Sem saída de áudio”.
+- **Rede**: resumo da conexão atual (Wi-Fi/cabeada, nome e estado) via
+  `Quickshell.Networking`; **Brilho** via `brightnessctl` (somente quando há backlight);
+  **Bateria** via `Quickshell.Services.UPower` (somente em laptop com bateria).
+- Botão de engrenagem abre o painel de Configurações; fecha com Esc/clique fora.
+
+## Configurações (Fase 4 inicial)
+
+- Overlay central em vidro (sem scrim), aberto pela engrenagem do control center,
+  `bitcubo-shell settings toggle` ou IPC `settings toggle`.
+- Páginas: **Aparência** (tema, idioma, reduzir movimento), **Barra e abas**
+  (largura da coluna estendida 55–90% com `BitSlider` + lista de pins com remover),
+  **Notificações** (DND e limpar histórico), **Atalhos** (lista dos atalhos do shell) e
+  **Sobre** (versão, runtime, compositor, caminho do settings).
+- Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell.
+- Ainda não cobre: seletor de redes Wi-Fi/senha, pareamento Bluetooth, perfis de energia,
+  atualizações, web apps/terminal e editor de binds do niri.
 
 ## Tray SNI (Fase 3)
 
@@ -235,7 +264,9 @@ BITCUBO_SHELL_LIGHT=0 dms qs -c ~/bitcubo-desktop
 - Tray: sem submenus navegáveis e sem configuração de ordem/ocultar itens ainda.
 - Notificações: histórico em memória (não persiste entre reloads/sessões); ações e
   inline reply básicas (inline reply ainda não); sem agrupamento por app na central.
-- Painel visual de configurações ainda não existe (por enquanto settings via CLI/arquivo).
+- Control center/Settings: ainda sem seletor de Wi-Fi com senha, pareamento Bluetooth,
+  perfis de energia, atualizações, editor de binds do niri nem páginas de web apps/terminal;
+  Settings é overlay do shell (não janela separada ainda).
 - O launcher ainda não tem blur do compositor atrás do cartão (usa tinta de vidro sobre
   scrim); o frame usa `dms qs` como runtime atual (decisão runtime x fork segue em aberto).
 - Sem blur via `ext-background-effect` no runtime ainda; usando layer-rule do niri.

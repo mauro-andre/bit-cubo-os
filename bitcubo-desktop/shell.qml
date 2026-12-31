@@ -71,12 +71,43 @@ ShellRoot {
             if (arg === "auto" || arg === "en_US" || arg === "pt_BR")
                 Config.setLanguage(arg);
         } else if (verb === "notifications") {
-            if (arg === "open")
+            if (arg === "open") {
+                controlCenter.close();
+                settings.close();
                 notificationCenter.open();
-            else if (arg === "close")
+            } else if (arg === "close") {
                 notificationCenter.close();
-            else
+            } else {
+                controlCenter.close();
+                settings.close();
                 notificationCenter.toggle();
+            }
+        } else if (verb === "control-center" || verb === "controlcenter") {
+            if (arg === "open") {
+                notificationCenter.close();
+                settings.close();
+                controlCenter.open();
+            } else if (arg === "close") {
+                controlCenter.close();
+            } else {
+                notificationCenter.close();
+                settings.close();
+                controlCenter.toggle();
+            }
+        } else if (verb === "settings") {
+            if (arg === "open") {
+                launcher.close();
+                notificationCenter.close();
+                controlCenter.close();
+                settings.open();
+            } else if (arg === "close") {
+                settings.close();
+            } else {
+                launcher.close();
+                notificationCenter.close();
+                controlCenter.close();
+                settings.toggle();
+            }
         } else if (verb === "dnd") {
             if (arg === "on")
                 Config.setDnd(true);
@@ -115,8 +146,22 @@ ShellRoot {
     Bar {
         id: bar
         niri: niri
-        onLauncherRequested: launcher.toggle()
-        onNotificationsRequested: notificationCenter.toggle()
+        onLauncherRequested: {
+            notificationCenter.close();
+            controlCenter.close();
+            settings.close();
+            launcher.toggle();
+        }
+        onNotificationsRequested: {
+            controlCenter.close();
+            settings.close();
+            notificationCenter.toggle();
+        }
+        onControlCenterRequested: {
+            notificationCenter.close();
+            settings.close();
+            controlCenter.toggle();
+        }
     }
 
     Launcher {
@@ -125,6 +170,18 @@ ShellRoot {
 
     NotificationCenter {
         id: notificationCenter
+    }
+
+    ControlCenter {
+        id: controlCenter
+        onSettingsRequested: {
+            controlCenter.close();
+            settings.open();
+        }
+    }
+
+    Settings {
+        id: settings
     }
 
     NotificationToasts {}

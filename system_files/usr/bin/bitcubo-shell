@@ -60,7 +60,7 @@ MESSAGES = {
         "bad_value": "Invalid value for {key}: {value}",
         "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings> [args]",
         "not_found": "Key not found: {key}",
         "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -78,7 +78,7 @@ MESSAGES = {
         "bad_value": "Valor inválido para {key}: {value}",
         "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings> [args]",
         "not_found": "Chave não encontrada: {key}",
         "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -452,6 +452,34 @@ def main(argv) -> int:
                 return 2
             try:
                 send_ipc("notifications " + action)
+            except OSError:
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
+                return 1
+            return 0
+
+        if cmd == "settings":
+            action = args[1] if len(args) > 1 else "toggle"
+            if action not in ("toggle", "open", "close"):
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "bad_value", key="settings", value=action), file=sys.stderr)
+                return 2
+            try:
+                send_ipc("settings " + action)
+            except OSError:
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
+                return 1
+            return 0
+
+        if cmd == "control-center" or cmd == "controlcenter":
+            action = args[1] if len(args) > 1 else "toggle"
+            if action not in ("toggle", "open", "close"):
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "bad_value", key="control-center", value=action), file=sys.stderr)
+                return 2
+            try:
+                send_ipc("control-center " + action)
             except OSError:
                 data, lang = ensure_settings(quiet=True)
                 print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)

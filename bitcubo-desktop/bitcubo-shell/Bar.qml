@@ -27,6 +27,7 @@ PanelWindow {
 
     signal launcherRequested()
     signal notificationsRequested()
+    signal controlCenterRequested()
     property bool revealed: false
     property real revealOffset: 6
 
@@ -1723,6 +1724,16 @@ PanelWindow {
 
         ClockPill {
             Layout.alignment: Qt.AlignVCenter
+        }
+
+        IconButton {
+            icon: "options"
+            iconSize: 18
+            buttonSize: 30
+            iconColor: Theme.textSecondary
+            hoverIconColor: Theme.textPrimary
+            accessibleName: I18n.tr("controlCenter.title")
+            onClicked: bar.controlCenterRequested()
         }
     }
 

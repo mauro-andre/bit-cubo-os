@@ -37,6 +37,13 @@ var icons = {
     "window": { "regular": "window.svg", "filled": "window.svg" },
     "bell-off": { "regular": "bell-off.svg", "filled": "bell-off.svg" },
     "delete": { "regular": "delete.svg", "filled": "delete.svg" },
+    "options": { "regular": "options.svg", "filled": "options.svg" },
+    "wifi-off": { "regular": "wifi-off.svg", "filled": "wifi-off.svg" },
+    "bluetooth-off": { "regular": "bluetooth-off.svg", "filled": "bluetooth-off.svg" },
+    "speaker-mute": { "regular": "speaker-mute.svg", "filled": "speaker-mute.svg" },
+    "battery-charge": { "regular": "battery-charge.svg", "filled": "battery-charge.svg" },
+    "keyboard": { "regular": "keyboard.svg", "filled": "keyboard.svg" },
+    "info": { "regular": "info.svg", "filled": "info.svg" },
 };
 
 function resolve(name, variant, baseDir) {
