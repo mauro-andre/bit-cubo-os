@@ -187,13 +187,71 @@ Vidro é **profundidade**, não decoração. Só camadas flutuantes usam blur de
 
 ## 5. Ícones
 
-- Um único estilo coerente: traço arredondado, 1.5–2 px lógicos, versão cheia/ativa quando
-  necessário.
-- Para o MVP, avaliar uma base aberta consistente (ex.: Lucide/Fluent) e depois gerar o
-  **Bit Cubo Icons** próprio (pastas/tipos de arquivo, badges). Não misturar Papirus +
-  Material + Fluent no shell.
-- Tamanhos 16/20/24; ícones de app com padding óptico; fallback por letra (como nas abas
-  atuais) quando não houver ícone.
+### 5.1 Decisão de base
+
+- **Base do MVP: Fluent UI System Icons (MIT)** para todo o conjunto de UI do Bit Cubo
+  Shell (barra, launcher, control center, settings, notificações, lock/greeter). Tem
+  catálogo completo de sistema/status, pares **Regular** e **Filled** (estado normal ×
+  ativo/selecionado) e combina com o visual calmo de Cutefish/LordOS sem a cara de
+  Material/Google.
+- **Não misturar** Lucide, Material Symbols, Papirus e Fluent na mesma interface. O DMS
+  atual continua com Material Symbols nos plugins legados; o Bit Cubo Shell usa apenas
+  Fluent/Bit Cubo Icons.
+- **Bit Cubo Icons** (evolução própria): símbolos da marca e do produto (cubo, workspace,
+  Bucket Drive/sync/offline, tipos de arquivo/pasta, badges do Files) em `bitcubo-ui/icons/`,
+  versionados e themeáveis pelos mesmos tokens. Pode substituir/complementar Fluent onde
+  houver identidade nossa; não precisa reimplementar todo o catálogo de sistema.
+- Licença/atribuição: incluir o texto MIT do Fluent no pacote de ícones; manter catálogo
+  de nomes/procedência e permitir gerar apenas o subconjunto usado.
+
+### 5.2 Nomes semânticos e escopo
+
+O QML usa nomes **semânticos do Bit Cubo** (não nomes da biblioteca); `BitIcon` resolve
+para o SVG Regular/Filled do catálogo:
+
+```
+net.wifi / net.wifi.off / net.wifi.low|medium|high
+net.ethernet / net.vpn / net.hotspot / net.airplane
+net.bluetooth / net.bluetooth.off / net.bluetooth.searching / net.bluetooth.connected
+audio.output / audio.input / audio.mute / audio.volume.low|high
+display.brightness.low|high / display.monitor
+input.keyboard / input.mouse / input.touchpad
+power.battery.0…100 / power.battery.charging
+power.reboot / power.shutdown / power.lock
+system.settings / system.update / system.about
+theme.dark / theme.light
+notify.bell / notify.dnd
+privacy.shield / accessibility / locale / clock / calendar / files / search / apps
+bucket_drive / bucket_drive.syncing / bucket_drive.offline
+```
+
+Catálogo inicial curado (~80–120 ícones realmente usados pelo shell/Settings); expandir
+sob demanda. Categorias de Settings cobertas: Rede, Bluetooth, Aparência, Áudio,
+Teclado/Mouse, Energia, Notificações, Privacidade, Atualizações, Sistema,
+Acessibilidade, Idioma/Região, Apps, Arquivos/Bucket Drive.
+
+### 5.3 Construção, estados e uso
+
+- Grade 24 px; traço arredondado 1.5–2 px lógicos no Regular; Filled para ativo/
+  selecionado; alinhamento óptico e pixel-snapped em 1×/1.75×/2×.
+- Tamanhos: `16` (barra/status compacto), `20` (listas/configurações), `24`
+  (cabeçalhos/ações); 32/48 apenas em contextos maiores.
+- Cor sempre por papel do tema (`text.primary`, `text.secondary`, `accent`, `error`,
+  `gold`); estado nunca só por cor: usar variante (`off`, `searching`, `charging`…),
+  preenchido, badge ou indicador adicional.
+- Status na barra/control center: ícones monocromáticos compactos com variantes de estado
+  (Wi-Fi força, bateria/carregamento, Bluetooth buscando/conectado, DND, atualização);
+  tooltip/accessibleName obrigatórios quando não houver label.
+- Settings: sempre ícone + título textual (nunca só ícone em listas); subpáginas com
+  ícone de categoria.
+- Apps de terceiros/Flatpak: ícone do `.desktop`/tema XDG (Papirus fallback); não
+  recolorir nem substituir.
+- Web apps/abas/pins: favicon do site, cacheado por escala; fallback por letra.
+- Tray SNI: ícone enviado pelo próprio app, sem alteração.
+- Files/tipos de arquivo: Bit Cubo Icons (pastas, documentos, imagem, áudio, vídeo,
+  código, PDF, compactado, Bucket Drive) com badges discretos.
+- Componente `bitcubo-ui`: `BitIcon { name, size, variant: "regular"|"filled", color }`
+  com cache por escala; assets em `bitcubo-ui/icons/`.
 
 ## 6. Componentes (`bitcubo-ui`)
 
@@ -299,10 +357,9 @@ sentido. Todos leem tokens; nenhum define RGB/duração/raio hardcoded.
 1. Fonte UI final: **Inter** (empacotar) vs Noto Sans/Cantarell (já presentes).
 2. Altura exata da barra e densidade padrão (confortável vs compacta).
 3. Curvas contínuas (squircle) em cartões/janelas via Shape/Shader valem o custo?
-4. Base de ícones do MVP (Lucide vs Fluent) até o Bit Cubo Icons próprio.
-5. Preset padrão de vidro: manter exatamente os valores do Lucid atual ou ajustar
+4. Preset padrão de vidro: manter exatamente os valores do Lucid atual ou ajustar
    opacidades/contraste por modo claro/escuro.
-6. Se/quando wallpaper gera paleta derivada (matugen-like) sem descaracterizar o tema
+5. Se/quando wallpaper gera paleta derivada (matugen-like) sem descaracterizar o tema
    Bit Cubo padrão.
-7. Tipografia do greeter/lock (display maior, mesmo Inter) e presença de animação sutil
+6. Tipografia do greeter/lock (display maior, mesmo Inter) e presença de animação sutil
    no login.
