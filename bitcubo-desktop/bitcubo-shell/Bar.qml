@@ -1154,6 +1154,216 @@ PanelWindow {
         }
     }
 
+    component StatusIcon: Item {
+        id: si
+
+        property string icon: ""
+        property color iconColor: Theme.textPrimary
+        property string accessibleName: ""
+
+        signal clicked()
+        signal wheeled(real deltaY)
+
+        width: 28
+        height: 30
+        scale: siMouse.pressed ? 0.9 : (siMouse.containsMouse ? 1.06 : 1.0)
+        Accessible.name: accessibleName
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.effectiveDurFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: 7
+            color: siMouse.containsMouse ? Theme.hoverBg : "transparent"
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.effectiveDurFast
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.curveStandard
+                }
+            }
+        }
+
+        BitIcon {
+            anchors.centerIn: parent
+            name: si.icon
+            size: 17
+            color: si.iconColor
+        }
+
+        MouseArea {
+            id: siMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: si.clicked()
+            onWheel: function(wheel) {
+                si.wheeled(wheel.angleDelta.y);
+                wheel.accepted = true;
+            }
+        }
+    }
+
+    component StatusCluster: Rectangle {
+        id: cluster
+
+        Layout.alignment: Qt.AlignVCenter
+        width: clusterRow.implicitWidth + 4
+        height: 30
+        radius: Theme.radiusSm
+        color: Theme.withAlpha(Theme.textSecondary, 0.05)
+        border.width: 1
+        border.color: Theme.withAlpha(Theme.outline, 0.35)
+
+        readonly property string networkIcon: {
+            if (SystemStatus.netSummary.connected)
+                return SystemStatus.netSummary.type === "wifi" ? "wifi" : "globe";
+            return SystemStatus.wifiAvailable ? "wifi-off" : "globe";
+        }
+        readonly property color networkColor: SystemStatus.netSummary.connected ? Theme.accent : Theme.textSecondary
+
+        readonly property string volumeIcon: {
+            if (!SystemStatus.hasAudio || SystemStatus.audioMuted)
+                return "speaker-mute";
+            if (SystemStatus.volumePercent < 34)
+                return "speaker-0";
+            if (SystemStatus.volumePercent < 67)
+                return "speaker-1";
+            return "speaker";
+        }
+        readonly property color volumeColor: !SystemStatus.hasAudio
+            ? Theme.textSecondary
+            : (SystemStatus.audioMuted ? Theme.gold : Theme.textPrimary)
+
+        readonly property color batteryColor: SystemStatus.batteryCharging
+            ? Theme.success
+            : (SystemStatus.batteryLevel === 2
+                ? Theme.error
+                : (SystemStatus.batteryLevel === 1 ? Theme.gold : Theme.textPrimary))
+
+        Row {
+            id: clusterRow
+            anchors.centerIn: parent
+            spacing: 0
+
+            StatusIcon {
+                icon: cluster.networkIcon
+                iconColor: cluster.networkColor
+                accessibleName: SystemStatus.netSummary.connected
+                    ? I18n.tr("controlCenter.network") + ": " + SystemStatus.netSummary.name
+                    : I18n.tr("controlCenter.network")
+                onClicked: bar.controlCenterRequested()
+            }
+
+            StatusIcon {
+                visible: SystemStatus.btAvailable
+                icon: SystemStatus.btEnabled ? "bluetooth" : "bluetooth-off"
+                iconColor: SystemStatus.btEnabled ? Theme.accent : Theme.textSecondary
+                accessibleName: I18n.tr("controlCenter.bluetooth")
+                onClicked: bar.controlCenterRequested()
+            }
+
+            StatusIcon {
+                icon: cluster.volumeIcon
+                iconColor: cluster.volumeColor
+                accessibleName: I18n.tr("controlCenter.audio") + " " + String(SystemStatus.volumePercent) + "%"
+                onClicked: bar.controlCenterRequested()
+                onWheeled: function(deltaY) {
+                    SystemStatus.adjustVolume(deltaY > 0 ? 0.05 : -0.05);
+                }
+            }
+
+            // Bateria: ícone + percentual sempre juntos; clique abre o control center
+            Item {
+                id: batteryCell
+                visible: SystemStatus.batteryVisible
+                width: batteryRow.implicitWidth + 14
+                height: 30
+                Accessible.name: I18n.tr("controlCenter.battery") + " " + String(SystemStatus.batteryPercent) + "%"
+
+                Row {
+                    id: batteryRow
+                    anchors.centerIn: parent
+                    spacing: 4
+
+                    BitIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: SystemStatus.batteryCharging ? "battery-charge" : "battery"
+                        size: 17
+                        color: cluster.batteryColor
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: String(SystemStatus.batteryPercent) + "%"
+                        color: cluster.batteryColor
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        font.weight: Theme.captionStrongWeight
+                    }
+                }
+
+                SequentialAnimation {
+                    id: batteryPulse
+                    loops: Animation.Infinite
+                    running: SystemStatus.batteryVisible && SystemStatus.batteryLevel === 2
+                        && !SystemStatus.batteryCharging && !Theme.reduceMotion
+                    onRunningChanged: {
+                        if (!running)
+                            batteryRow.opacity = 1.0;
+                    }
+                    NumberAnimation {
+                        target: batteryRow
+                        property: "opacity"
+                        to: 0.4
+                        duration: 650
+                        easing.type: Easing.InOutSine
+                    }
+                    NumberAnimation {
+                        target: batteryRow
+                        property: "opacity"
+                        to: 1.0
+                        duration: 650
+                        easing.type: Easing.InOutSine
+                    }
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 7
+                    color: batteryMouse.containsMouse ? Theme.hoverBg : "transparent"
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.effectiveDurFast
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.curveStandard
+                        }
+                    }
+                }
+
+                MouseArea {
+                    id: batteryMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: bar.controlCenterRequested()
+                }
+            }
+        }
+    }
+
     component ClockPill: Rectangle {
         id: clock
 
@@ -1679,6 +1889,8 @@ PanelWindow {
 
         TrayStrip {}
 
+        StatusCluster {}
+
         // Notificações (sino + badge + DND)
         Item {
             Layout.alignment: Qt.AlignVCenter
@@ -1724,16 +1936,6 @@ PanelWindow {
 
         ClockPill {
             Layout.alignment: Qt.AlignVCenter
-        }
-
-        IconButton {
-            icon: "options"
-            iconSize: 18
-            buttonSize: 30
-            iconColor: Theme.textSecondary
-            hoverIconColor: Theme.textPrimary
-            accessibleName: I18n.tr("controlCenter.title")
-            onClicked: bar.controlCenterRequested()
         }
     }
 

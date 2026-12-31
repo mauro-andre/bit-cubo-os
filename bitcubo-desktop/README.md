@@ -19,6 +19,7 @@ bitcubo-desktop/
 │   ├── Niri.qml                  # adaptador niri via event-stream (tempo real)
 │   ├── Config.qml                # settings persistente (schema v1) + watchChanges
 │   ├── Launcher.qml              # launcher/spotlight overlay (busca de apps)
+│   ├── SystemStatus.qml          # estado compartilhado (áudio, Bluetooth, rede, bateria)
 │   ├── Notifier.qml              # NotificationServer, histórico, DND, toasts, badges
 │   ├── NotificationCenter.qml    # central de notificações (overlay à direita)
 │   ├── NotificationToasts.qml    # toasts de notificação (canto superior direito)
@@ -93,8 +94,16 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 
 ## Control center (Fase 4 inicial)
 
-- Painel glanceável à direita abaixo da barra (sem scrim), aberto pelo botão `options`
-  da barra, `Mod+A` (bind do niri) ou `bitcubo-shell control-center toggle`.
+- **Cluster de status na barra** (agrupado em uma pílula sutil, antes do sino):
+  rede (Wi-Fi/cabo — teal quando conectada), Bluetooth (só se houver adaptador; teal
+  quando ligado), volume (ícone por nível/mudo; neutro ou dourado quando mudo; roda do
+  mouse ajusta direto) e bateria em laptop (ícone + percentual sempre juntos; teal
+  quando carregando, dourado ≤30%, vermelho ≤15% com pulso suave respeitando
+  `reduceMotion`, e ícone `battery-charge` quando carregando). Clicar em **qualquer**
+  ícone do cluster abre o Control Center; não há mais botão de engrenagem dedicado na
+  barra.
+- Também abre por `Mod+A` (bind do niri) ou `bitcubo-shell control-center toggle`;
+  painel glanceável à direita abaixo da barra (sem scrim).
 - Toggles rápidos: **Wi-Fi** (`Quickshell.Networking`), **Bluetooth**
   (`Quickshell.Bluetooth`), **Não perturbar** e **Tema**; estados indisponíveis degradam
   com legenda “Sem adaptador” e ficam desabilitados.

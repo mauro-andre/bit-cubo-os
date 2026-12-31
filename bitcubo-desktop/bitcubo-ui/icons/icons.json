@@ -209,6 +209,16 @@
       "asset": "Info",
       "slug": "info",
       "regular": "info.svg"
+    },
+    "speaker-0": {
+      "asset": "Speaker 0",
+      "slug": "speaker_0",
+      "regular": "speaker-0.svg"
+    },
+    "speaker-1": {
+      "asset": "Speaker 1",
+      "slug": "speaker_1",
+      "regular": "speaker-1.svg"
     }
   }
 }

@@ -3,10 +3,6 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
-import Quickshell.Services.Pipewire
-import Quickshell.Services.UPower
-import Quickshell.Bluetooth
-import Quickshell.Networking
 import "../bitcubo-ui"
 
 // Central de controle do Bit Cubo Shell: toggles rápidos (Wi-Fi, Bluetooth,
@@ -36,77 +32,7 @@ PanelWindow {
     focusable: true
     exclusionMode: ExclusionMode.Ignore
 
-    // ── Backends ────────────────────────────────────────────────────────
-
-    PwObjectTracker {
-        objects: [Pipewire.defaultAudioSink]
-    }
-
-    readonly property var audioSink: Pipewire.defaultAudioSink
-    readonly property var audio: (cc.audioSink && cc.audioSink.audio) ? cc.audioSink.audio : null
-    readonly property bool hasAudio: cc.audio !== null
-    readonly property bool audioMuted: cc.audio ? cc.audio.muted === true : false
-    readonly property int volumePercent: cc.audio
-        ? Math.round(Math.max(0, Math.min(1, Number(cc.audio.volume) || 0)) * 100)
-        : 0
-
-    readonly property var btAdapter: Bluetooth.defaultAdapter
-    readonly property bool btAvailable: cc.btAdapter !== null
-    readonly property bool btEnabled: cc.btAvailable && cc.btAdapter.enabled === true
-
-    readonly property var netDevices: (Networking && Networking.devices) ? (Networking.devices.values || []) : []
-    readonly property var wifiDevice: {
-        var list = cc.netDevices || [];
-        for (var i = 0; i < list.length; i++) {
-            if (list[i] && list[i].type === DeviceType.Wifi)
-                return list[i];
-        }
-        return null;
-    }
-    readonly property bool wifiAvailable: cc.wifiDevice !== null
-    readonly property bool wifiEnabled: cc.wifiAvailable && Networking.wifiEnabled === true
-
-    readonly property var netSummary: {
-        var list = cc.netDevices || [];
-        var result = { "connected": false, "name": "", "type": "", "wifiName": "" };
-        for (var i = 0; i < list.length; i++) {
-            var d = list[i];
-            if (!d || d.connected !== true)
-                continue;
-            var isWifi = d.type === DeviceType.Wifi;
-            var iface = String(d.name || "");
-            if (iface.toLowerCase() === "lo")
-                continue;
-            var name = "";
-            if (isWifi && d.networks) {
-                var nets = d.networks.values || [];
-                for (var j = 0; j < nets.length; j++) {
-                    if (nets[j] && nets[j].connected === true) {
-                        name = String(nets[j].name || "");
-                        result.wifiName = name;
-                        break;
-                    }
-                }
-            } else if (!isWifi && d.network && d.network.name) {
-                name = String(d.network.name);
-            }
-            if (name.length === 0)
-                name = iface;
-            if (name.length === 0)
-                continue;
-            if (!result.connected || (!isWifi && result.type === "wifi")) {
-                result.connected = true;
-                result.name = name;
-                result.type = isWifi ? "wifi" : "wired";
-            }
-        }
-        return result;
-    }
-
-    readonly property var battery: UPower.displayDevice
-    readonly property bool batteryVisible: cc.battery !== null && cc.battery.isLaptopBattery === true
-    readonly property bool batteryCharging: cc.battery !== null
-        && (cc.battery.state === UPowerDeviceState.Charging || cc.battery.state === UPowerDeviceState.FullyCharged)
+    // Estado compartilhado (SystemStatus): áudio, Bluetooth, rede, bateria.
 
     Process {
         id: brightnessGet
@@ -326,29 +252,29 @@ PanelWindow {
                 ToggleTile {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 64
-                    icon: cc.wifiEnabled ? "wifi" : "wifi-off"
+                    icon: SystemStatus.wifiEnabled ? "wifi" : "wifi-off"
                     label: I18n.tr("controlCenter.wifi")
-                    subtitle: !cc.wifiAvailable
+                    subtitle: !SystemStatus.wifiAvailable
                         ? I18n.tr("controlCenter.noWifi")
-                        : (cc.wifiEnabled
-                            ? (cc.netSummary.wifiName.length > 0 ? cc.netSummary.wifiName : I18n.tr("controlCenter.on"))
+                        : (SystemStatus.wifiEnabled
+                            ? (SystemStatus.netSummary.wifiName.length > 0 ? SystemStatus.netSummary.wifiName : I18n.tr("controlCenter.on"))
                             : I18n.tr("controlCenter.off"))
-                    active: cc.wifiEnabled
-                    tileEnabled: cc.wifiAvailable
-                    onClicked: Networking.wifiEnabled = !cc.wifiEnabled
+                    active: SystemStatus.wifiEnabled
+                    tileEnabled: SystemStatus.wifiAvailable
+                    onClicked: SystemStatus.toggleWifi()
                 }
 
                 ToggleTile {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 64
-                    icon: cc.btEnabled ? "bluetooth" : "bluetooth-off"
+                    icon: SystemStatus.btEnabled ? "bluetooth" : "bluetooth-off"
                     label: I18n.tr("controlCenter.bluetooth")
-                    subtitle: !cc.btAvailable
+                    subtitle: !SystemStatus.btAvailable
                         ? I18n.tr("controlCenter.noBluetooth")
-                        : (cc.btEnabled ? I18n.tr("controlCenter.on") : I18n.tr("controlCenter.off"))
-                    active: cc.btEnabled
-                    tileEnabled: cc.btAvailable
-                    onClicked: cc.btAdapter.enabled = !cc.btEnabled
+                        : (SystemStatus.btEnabled ? I18n.tr("controlCenter.on") : I18n.tr("controlCenter.off"))
+                    active: SystemStatus.btEnabled
+                    tileEnabled: SystemStatus.btAvailable
+                    onClicked: SystemStatus.toggleBluetooth()
                 }
 
                 ToggleTile {
@@ -393,16 +319,13 @@ PanelWindow {
                         spacing: 8
 
                         IconButton {
-                            icon: cc.audioMuted ? "speaker-mute" : "speaker"
+                            icon: SystemStatus.audioMuted ? "speaker-mute" : "speaker"
                             iconSize: 16
                             buttonSize: 26
-                            enabled: cc.hasAudio
-                            iconColor: cc.hasAudio ? Theme.textPrimary : Theme.textSecondary
-                            accessibleName: cc.audioMuted ? I18n.tr("controlCenter.unmute") : I18n.tr("controlCenter.mute")
-                            onClicked: {
-                                if (cc.audio)
-                                    cc.audio.muted = !cc.audioMuted;
-                            }
+                            enabled: SystemStatus.hasAudio
+                            iconColor: SystemStatus.hasAudio ? Theme.textPrimary : Theme.textSecondary
+                            accessibleName: SystemStatus.audioMuted ? I18n.tr("controlCenter.unmute") : I18n.tr("controlCenter.mute")
+                            onClicked: SystemStatus.toggleMute()
                         }
 
                         Column {
@@ -410,12 +333,12 @@ PanelWindow {
                             spacing: 1
 
                             Text {
-                                text: cc.hasAudio
-                                    ? (String(cc.audioSink.description || cc.audioSink.nickname || cc.audioSink.name || "").length > 0
-                                        ? String(cc.audioSink.description || cc.audioSink.nickname || cc.audioSink.name)
+                                text: SystemStatus.hasAudio
+                                    ? (String(SystemStatus.audioSink.description || SystemStatus.audioSink.nickname || SystemStatus.audioSink.name || "").length > 0
+                                        ? String(SystemStatus.audioSink.description || SystemStatus.audioSink.nickname || SystemStatus.audioSink.name)
                                         : I18n.tr("controlCenter.audio"))
                                     : I18n.tr("controlCenter.noAudio")
-                                color: cc.hasAudio ? Theme.textPrimary : Theme.textSecondary
+                                color: SystemStatus.hasAudio ? Theme.textPrimary : Theme.textSecondary
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.compactStrongSize
                                 font.weight: Theme.compactStrongWeight
@@ -434,7 +357,7 @@ PanelWindow {
                         }
 
                         Text {
-                            text: cc.hasAudio ? String(cc.volumePercent) + "%" : "--"
+                            text: SystemStatus.hasAudio ? String(SystemStatus.volumePercent) + "%" : "--"
                             color: Theme.textSecondary
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.captionSize
@@ -447,11 +370,10 @@ PanelWindow {
                         from: 0
                         to: 1
                         stepSize: 0.01
-                        enabled: cc.hasAudio
-                        value: cc.hasAudio ? Number(cc.audio.volume || 0) : 0
+                        enabled: SystemStatus.hasAudio
+                        value: SystemStatus.hasAudio ? Number(SystemStatus.audio.volume || 0) : 0
                         onMoved: function(v) {
-                            if (cc.audio)
-                                cc.audio.volume = v;
+                            SystemStatus.setVolume(v);
                         }
                     }
                 }
@@ -474,9 +396,9 @@ PanelWindow {
                     spacing: 10
 
                     BitIcon {
-                        name: cc.netSummary.type === "wifi" ? "wifi" : "globe"
+                        name: SystemStatus.netSummary.type === "wifi" ? "wifi" : "globe"
                         size: 18
-                        color: cc.netSummary.connected ? Theme.accent : Theme.textSecondary
+                        color: SystemStatus.netSummary.connected ? Theme.accent : Theme.textSecondary
                     }
 
                     Column {
@@ -485,7 +407,7 @@ PanelWindow {
 
                         Text {
                             width: parent.width
-                            text: cc.netSummary.connected ? cc.netSummary.name : I18n.tr("controlCenter.disconnected")
+                            text: SystemStatus.netSummary.connected ? SystemStatus.netSummary.name : I18n.tr("controlCenter.disconnected")
                             color: Theme.textPrimary
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.compactStrongSize
@@ -498,13 +420,13 @@ PanelWindow {
                             width: parent.width
                             text: {
                                 var detail = I18n.tr("controlCenter.network");
-                                if (cc.netSummary.type === "wifi")
+                                if (SystemStatus.netSummary.type === "wifi")
                                     detail = I18n.tr("controlCenter.wifiNetwork");
-                                else if (cc.netSummary.type === "wired")
+                                else if (SystemStatus.netSummary.type === "wired")
                                     detail = I18n.tr("controlCenter.wiredNetwork");
-                                return detail + " · " + (cc.netSummary.connected ? I18n.tr("controlCenter.connected") : I18n.tr("controlCenter.disconnected"));
+                                return detail + " · " + (SystemStatus.netSummary.connected ? I18n.tr("controlCenter.connected") : I18n.tr("controlCenter.disconnected"));
                             }
-                            color: cc.netSummary.connected ? Theme.textSecondary : Theme.textSecondary
+                            color: SystemStatus.netSummary.connected ? Theme.textSecondary : Theme.textSecondary
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.captionSize
                             font.weight: Theme.captionWeight
@@ -514,7 +436,7 @@ PanelWindow {
                     }
 
                     Rectangle {
-                        visible: cc.netSummary.connected
+                        visible: SystemStatus.netSummary.connected
                         width: 8
                         height: 8
                         radius: 4
@@ -583,7 +505,7 @@ PanelWindow {
 
             // Bateria (somente em laptop com bateria)
             Rectangle {
-                visible: cc.batteryVisible
+                visible: SystemStatus.batteryVisible
                 width: parent.width
                 height: batteryRow.implicitHeight + 20
                 radius: Theme.radiusMd
@@ -599,9 +521,9 @@ PanelWindow {
                     spacing: 10
 
                     BitIcon {
-                        name: cc.batteryCharging ? "battery-charge" : "battery"
+                        name: SystemStatus.batteryCharging ? "battery-charge" : "battery"
                         size: 18
-                        color: cc.batteryCharging ? Theme.success : Theme.textPrimary
+                        color: SystemStatus.batteryCharging ? Theme.success : Theme.textPrimary
                     }
 
                     Column {
@@ -617,7 +539,7 @@ PanelWindow {
                         }
 
                         Text {
-                            text: cc.batteryCharging ? I18n.tr("controlCenter.charging") : I18n.tr("controlCenter.onBattery")
+                            text: SystemStatus.batteryCharging ? I18n.tr("controlCenter.charging") : I18n.tr("controlCenter.onBattery")
                             color: Theme.textSecondary
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.captionSize
@@ -626,7 +548,7 @@ PanelWindow {
                     }
 
                     Text {
-                        text: cc.battery ? String(Math.round(Number(cc.battery.percentage) || 0)) + "%" : "--"
+                        text: SystemStatus.battery ? String(SystemStatus.batteryPercent) + "%" : "--"
                         color: Theme.textPrimary
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.bodyStrongSize

@@ -44,6 +44,8 @@ var icons = {
     "battery-charge": { "regular": "battery-charge.svg", "filled": "battery-charge.svg" },
     "keyboard": { "regular": "keyboard.svg", "filled": "keyboard.svg" },
     "info": { "regular": "info.svg", "filled": "info.svg" },
+    "speaker-0": { "regular": "speaker-0.svg", "filled": "speaker-0.svg" },
+    "speaker-1": { "regular": "speaker-1.svg", "filled": "speaker-1.svg" },
 };
 
 function resolve(name, variant, baseDir) {
