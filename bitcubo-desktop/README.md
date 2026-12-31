@@ -94,14 +94,16 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 
 ## Control center (Fase 4 inicial)
 
-- **Cluster de status na barra** (agrupado em uma pílula sutil, antes do sino):
-  rede (Wi-Fi/cabo — teal quando conectada), Bluetooth (só se houver adaptador; teal
-  quando ligado), volume (ícone por nível/mudo; neutro ou dourado quando mudo; roda do
-  mouse ajusta direto) e bateria em laptop (ícone + percentual sempre juntos; teal
+- **Cluster de status na barra** (agrupado em uma pílula, antes do sino):
+  rede com ícone **Wi-Fi** (teal conectada, `wifi-off` desconectada) ou **cabo/ethernet**
+  (`Plug Connected`, teal quando conectada por cabo), Bluetooth (só se houver adaptador;
+  teal quando ligado), volume (ícone por nível/mudo; neutro ou dourado quando mudo; roda
+  do mouse ajusta direto) e bateria em laptop (ícone + percentual sempre juntos; teal
   quando carregando, dourado ≤30%, vermelho ≤15% com pulso suave respeitando
-  `reduceMotion`, e ícone `battery-charge` quando carregando). Clicar em **qualquer**
-  ícone do cluster abre o Control Center; não há mais botão de engrenagem dedicado na
-  barra.
+  `reduceMotion`, e ícone `battery-charge` quando carregando).
+  O cluster é **um único alvo de hover**: passar o mouse em qualquer ícone destaca a
+  pílula inteira (como um grupo do DMS); clicar em qualquer ponto do grupo abre o Control
+  Center. Não há mais botão de engrenagem dedicado na barra.
 - Também abre por `Mod+A` (bind do niri) ou `bitcubo-shell control-center toggle`;
   painel glanceável à direita abaixo da barra (sem scrim).
 - Toggles rápidos: **Wi-Fi** (`Quickshell.Networking`), **Bluetooth**

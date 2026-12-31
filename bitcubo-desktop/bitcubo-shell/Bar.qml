@@ -1166,7 +1166,7 @@ PanelWindow {
 
         width: 28
         height: 30
-        scale: siMouse.pressed ? 0.9 : (siMouse.containsMouse ? 1.06 : 1.0)
+        scale: siMouse.pressed ? 0.92 : 1.0
         Accessible.name: accessibleName
 
         Behavior on scale {
@@ -1174,21 +1174,6 @@ PanelWindow {
                 duration: Theme.effectiveDurFast
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Theme.curveStandard
-            }
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: 7
-            color: siMouse.containsMouse ? Theme.hoverBg : "transparent"
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: Theme.effectiveDurFast
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Theme.curveStandard
-                }
             }
         }
 
@@ -1220,14 +1205,45 @@ PanelWindow {
         width: clusterRow.implicitWidth + 4
         height: 30
         radius: Theme.radiusSm
-        color: Theme.withAlpha(Theme.textSecondary, 0.05)
+        color: cluster.hovered
+            ? Theme.withAlpha(Theme.textPrimary, Theme.dark ? 0.10 : 0.08)
+            : Theme.withAlpha(Theme.textSecondary, 0.05)
         border.width: 1
-        border.color: Theme.withAlpha(Theme.outline, 0.35)
+        border.color: cluster.hovered
+            ? Theme.withAlpha(Theme.outline, 0.75)
+            : Theme.withAlpha(Theme.outline, 0.35)
+        property bool hovered: false
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.effectiveDurFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
+        }
+        Behavior on border.color {
+            ColorAnimation { duration: Theme.effectiveDurFast }
+        }
+
+        HoverHandler {
+            id: clusterHover
+            onHoveredChanged: cluster.hovered = hovered
+        }
+
+        // Clicar em qualquer ponto do grupo (inclusive vãos) abre o Control Center.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: bar.controlCenterRequested()
+        }
 
         readonly property string networkIcon: {
             if (SystemStatus.netSummary.connected)
-                return SystemStatus.netSummary.type === "wifi" ? "wifi" : "globe";
-            return SystemStatus.wifiAvailable ? "wifi-off" : "globe";
+                return SystemStatus.netSummary.type === "wifi" ? "wifi" : "cable";
+            if (SystemStatus.wifiAvailable)
+                return "wifi-off";
+            return "cable";
         }
         readonly property color networkColor: SystemStatus.netSummary.connected ? Theme.accent : Theme.textSecondary
 
@@ -1334,21 +1350,6 @@ PanelWindow {
                         to: 1.0
                         duration: 650
                         easing.type: Easing.InOutSine
-                    }
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: 7
-                    color: batteryMouse.containsMouse ? Theme.hoverBg : "transparent"
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Theme.effectiveDurFast
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Theme.curveStandard
-                        }
                     }
                 }
 

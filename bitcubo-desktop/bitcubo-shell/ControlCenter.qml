@@ -396,7 +396,9 @@ PanelWindow {
                     spacing: 10
 
                     BitIcon {
-                        name: SystemStatus.netSummary.type === "wifi" ? "wifi" : "globe"
+                        name: SystemStatus.netSummary.connected
+                            ? (SystemStatus.netSummary.type === "wifi" ? "wifi" : "cable")
+                            : (SystemStatus.wifiAvailable ? "wifi-off" : "cable")
                         size: 18
                         color: SystemStatus.netSummary.connected ? Theme.accent : Theme.textSecondary
                     }

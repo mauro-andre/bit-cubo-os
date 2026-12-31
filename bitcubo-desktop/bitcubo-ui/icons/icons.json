@@ -219,6 +219,11 @@
       "asset": "Speaker 1",
       "slug": "speaker_1",
       "regular": "speaker-1.svg"
+    },
+    "cable": {
+      "asset": "Plug Connected",
+      "slug": "plug_connected",
+      "regular": "cable.svg"
     }
   }
 }
