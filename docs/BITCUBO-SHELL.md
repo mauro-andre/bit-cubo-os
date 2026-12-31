@@ -143,6 +143,9 @@ ser tratado como infraestrutura versionada, com atualização acompanhando Qt/Fe
 
 ### 5.2 Bit Cubo UI (design system QML)
 
+Tokens, paleta, tipografia, movement, vidro e specs de componentes estão detalhados em
+[`BITCUBO-DESIGN.md`](BITCUBO-DESIGN.md).
+
 Pacote QML compartilhado (`bitcubo-ui` ou equivalente), usado pelo shell e pelos apps:
 
 - **Tokens:** cores Material 3 (dark/light), tipografia, spacing, raios, elevação,
