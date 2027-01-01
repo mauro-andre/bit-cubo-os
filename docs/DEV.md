@@ -41,6 +41,18 @@
   testado ao vivo com Enter vazio, Caps Lock e senha errada/certa).
 - **Greeter:** continua Dux Greeter (`dms-greeter`), lendo o estado legado mantido pelo
   `sync-theme` até o Bit Cubo Greeter (pós-MVP).
+- **Bit Cubo Lock (01/01/2027):** lock próprio em `bitcubo-desktop/lock.qml` usando
+  `WlSessionLock`/`WlSessionLockSurface` + `Quickshell.Services.Pam` (`config: "login"`),
+  com a tela compartilhada `bitcubo-auth/AuthScreen.qml` (mesmo código que o futuro
+  Greeter vai usar). Relógio/data/localização, wallpaper desfocado, cartão de vidro,
+  avatar/inicial, Caps Lock dourado via LED sysfs, layout ativo via
+  `niri msg --json keyboard-layouts`, tentativas falhas e Enter vazio ignorado. Roda em
+  scope transitório `systemd-run --user --scope` com `flock` (`bitcubo-lock.lock`), então
+  sobrevive a restart do shell; `swaylock` permanece só como fallback legado. Validado na
+  VM em tema dark/light e idioma pt_BR/en_US, senha errada (erro + tentativa), vazio,
+  desbloqueio correto, sobrevivência a restart do `bitcubo-shell.service` e saída limpa
+  do processo. Próximo passo: aprovação do visual e Greeter próprio reutilizando o mesmo
+  AuthScreen, depois aposentar DMS/legado.
 - **Ajustes pós-migração no laptop (01/01/2027):** `seed.sh` restaura binds de
   mídia/brilho/touchpad perdidos na migração antiga DMS→bitcubo (marcador
   `bit-cubo-binds-media`), o `niri-binds-cleanup` mapeia esses blocos no REPL, o layout

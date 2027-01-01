@@ -1,0 +1,2 @@
+module BitCubo.Auth
+AuthScreen 1.0 AuthScreen.qml

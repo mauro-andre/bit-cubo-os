@@ -21,6 +21,9 @@ bitcubo-desktop/
 │   ├── Config.qml                # settings persistente (schema v1) + watchChanges
 │   ├── Launcher.qml              # launcher/spotlight overlay (busca de apps)
 │   ├── Clipboard.qml             # histórico da área de transferência (cliphist)
+├── bitcubo-auth/
+│   └── AuthScreen.qml            # tela de autenticação compartilhada Lock/Greeter
+├── lock.qml                      # Bit Cubo Lock (WlSessionLock + PAM, mesmo AuthScreen)
 │   ├── SystemStatus.qml          # estado compartilhado (áudio, Bluetooth, rede, bateria)
 │   ├── Notifier.qml              # NotificationServer, histórico, DND, toasts, badges
 │   ├── NotificationCenter.qml    # central de notificações (overlay à direita)
@@ -88,7 +91,7 @@ bitcubo-shell display set Virtual-1 scale 1.75 # mode|scale|transform|vrr|off|po
 bitcubo-shell display set HDMI-A-1 mode 3840x2160@60.000
 bitcubo-shell display set HDMI-A-1 position 1920 0   # posição lógica x y (ou auto)
 bitcubo-shell display layout "eDP-1=0,0;HDMI-A-1=1920,0" # arranjo completo em uma reload do niri
-bitcubo-shell session lock|suspend|logout|reboot|poweroff   # ações de sessão (binds/menu)
+bitcubo-shell session lock|suspend|logout|reboot|poweroff   # ações de sessão (binds/menu; lock = Bit Cubo Lock QML/PAM)
 bitcubo-shell session-mode status|bitcubo|dms                # sessão padrão do shell + rollback DMS
 bitcubo-shell osd volume up|down|mute                        # volume + OSD (PipeWire/wpctl)
 bitcubo-shell osd mic-mute toggle                            # microfone + OSD
@@ -198,8 +201,8 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Atualizações**: cartão de resumo (em dia / disponível / preparada / erro / progresso)
   que abre Configurações > Atualizações.
 - **Energia e sessão**: botão de energia no cabeçalho abre o `SessionMenu` (bloquear via
-  swaylock com wallpaper/tema, suspender, sair, reiniciar, desligar com confirmação
-  inline); também em `Mod+X` ou `bitcubo-shell ipc session-menu toggle`.
+  Bit Cubo Lock próprio com wallpaper/tema, suspender, sair, reiniciar, desligar com
+  confirmação inline); também em `Mod+X` ou `bitcubo-shell ipc session-menu toggle`.
 - **OSD de vidro** (pill 320×50, blur real, respeita `reduceMotion`): posição, duração
   e tipos são configuráveis em Configurações → OSD (`osd.position`, `osd.durationMs`,
   `osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake/showColor`). Padrão no centro
@@ -257,7 +260,7 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   (`appearance.wallpaperDark/wallpaperLight`), com miniaturas do catálogo do sistema
   (`/usr/share/bit-cubo/wallpapers/{dark,light}`) e do usuário
   (`~/.local/share/bit-cubo/wallpapers/{dark,light}`), aplicação ao vivo no
-  `Background.qml`, no `swaylock` (`session lock`) e no estado legado do Dux Greeter
+  `Background.qml`, no Bit Cubo Lock (`session lock`) e no estado legado do Dux Greeter
   (`session.json`); escolhas atuais aparecem mesmo fora do catálogo.
 - **OSD**: cartão de posição (`BitSelect`: centro inferior/superior, canto inferior
   direito/esquerdo), slider de duração (800–5000 ms) e switches por tipo (volume,
@@ -272,22 +275,26 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   teclado** informados pelo niri (chips clicáveis para trocar via `switch-layout`).
 - **Sessão e bloqueio**: bloqueio automático por inatividade com `IdleMonitor` do
   Quickshell (`ext-idle-notify-v1` do niri) chamando `bitcubo-shell session lock`
-  (`swaylock` com wallpaper/tema); chips **Nunca / 5 / 10 / 15 / 30 / 1 h** (padrão
+  (Bit Cubo Lock próprio com wallpaper/tema); chips **Nunca / 5 / 10 / 15 / 30 / 1 h** (padrão
   15 min, persistido em `session.idleLockMinutes`, `0` = nunca) e aviso quando o Manter
   acordado está pausando o temporizador. O lock manual segue em `Mod+Alt+L`.
-  O `swaylock` roda num scope transitório do `systemd --user` (`systemd-run --scope`),
-  então sobrevive a restart/crash do `bitcubo-shell.service` (antes o lock podia morrer
-  e deixar a sessão travada sem superfície de desbloqueio), com `flock` contra locks
-  duplicados. O anel fica sempre visível (`--indicator-idle-visible`), `Enter` vazio é
-  ignorado (`-e`), tentativas falhas são contadas (`-F`) e **Caps Lock** aparece em
-  dourado no anel/texto (`-l` + cores do tema), com anel/linha vermelhos em senha errada
-  e a caixa de layout estilizada — feedback claro para não ficar preso no bloqueio.
+  O bloqueio usa o **Bit Cubo Lock** próprio (`lock.qml` + `bitcubo-auth/AuthScreen.qml`):
+  `WlSessionLock`/`WlSessionLockSurface` do Quickshell + PAM (`login`), com a mesma tela
+  que o Bit Cubo Greeter usará. O processo roda num scope transitório do `systemd --user`
+  (`systemd-run --scope`) com `flock` em `bitcubo-lock.lock`, então sobrevive a
+  restart/crash do `bitcubo-shell.service`; `swaylock` fica apenas como fallback legado
+  se o runtime/config QML não existir. A tela mostra relógio + data locale, wallpaper
+  desfocado, cartão de vidro com avatar/inicial, campo de senha, **Caps Lock em dourado**
+  (LED do teclado), layout ativo no canto (pílula igual à do greeter), tentativas falhas
+  com feedback e botão Desbloquear/Enter; `Enter` vazio é ignorado. A autenticação usa
+  PAM (`login`), limpa o campo e devolve foco após erro.
 - **Sobre** (versão, runtime, compositor, caminho do settings).
 - Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell (display
   persiste no niri).
 - Ainda não cobre: HDR/custom modelines, acervo/criador de wallpapers (hoje há os dois
-  da marca + imagens colocadas nas pastas do usuário), lock screen próprio (hoje usa
-  swaylock) e editor de binds do niri. O arranjo usa posições lógicas do niri; não há
+  da marca + imagens colocadas nas pastas do usuário), greeter próprio (hoje usa Dux
+  Greeter; o lock já é o Bit Cubo Lock) e editor de binds do niri. O arranjo usa
+  posições lógicas do niri; não há
   espelhamento de monitores (o niri não suporta mirror).
 
 ## Tray SNI (Fase 3)
@@ -515,7 +522,8 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   ainda não têm equivalente (night mode — adiado a pedido do usuário —, notepad,
   scratchpad, dash de mídia/wallpaper, rename workspace, perfis de saída) foram
   removidos dos binds até serem portados. Ações de energia usam `systemctl` no
-  contexto da sessão ativa; bloqueio usa `swaylock` até o lock próprio. O OSD de teclado
+  contexto da sessão ativa; bloqueio usa o Bit Cubo Lock próprio (fallback legado:
+  `swaylock`). O OSD de teclado
   só aparece em hardware que exponha o LED de luz de fundo via
   `brightnessctl`/`/sys/class/leds` (passos de ~20% e toggle).
 - O frame usa o runner próprio `bitcubo-qt-runtime` sobre `libdux-qt-runtime` (sem

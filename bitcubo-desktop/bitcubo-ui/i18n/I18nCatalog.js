@@ -326,7 +326,17 @@ var catalogs = {
     "settings.kbdBrOnly": "Portuguese (Brazil) (ABNT2)",
     "settings.kbdBrOnlyDesc": "Brazilian layout only.",
     "settings.kbdUsOnly": "English (US)",
-    "settings.kbdUsOnlyDesc": "US layout only."
+    "settings.kbdUsOnlyDesc": "US layout only.",
+    "auth.unlock": "Unlock",
+    "auth.signIn": "Sign in",
+    "auth.passwordPlaceholder": "Password",
+    "auth.promptLock": "Enter your password to unlock",
+    "auth.promptGreeter": "Enter your password to sign in",
+    "auth.verifying": "Verifying…",
+    "auth.wrongPassword": "Incorrect password · attempt %1",
+    "auth.tooManyAttempts": "Too many incorrect attempts",
+    "auth.pamError": "Could not authenticate. Try again.",
+    "auth.capsLock": "Caps Lock is on"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -650,7 +660,17 @@ var catalogs = {
     "settings.kbdBrOnly": "Português (Brasil) (ABNT2)",
     "settings.kbdBrOnlyDesc": "Somente layout brasileiro.",
     "settings.kbdUsOnly": "English (US)",
-    "settings.kbdUsOnlyDesc": "Somente layout americano."
+    "settings.kbdUsOnlyDesc": "Somente layout americano.",
+    "auth.unlock": "Desbloquear",
+    "auth.signIn": "Entrar",
+    "auth.passwordPlaceholder": "Senha",
+    "auth.promptLock": "Digite sua senha para desbloquear",
+    "auth.promptGreeter": "Digite sua senha para entrar",
+    "auth.verifying": "Verificando…",
+    "auth.wrongPassword": "Senha incorreta · tentativa %1",
+    "auth.tooManyAttempts": "Muitas tentativas incorretas",
+    "auth.pamError": "Não foi possível autenticar. Tente novamente.",
+    "auth.capsLock": "Caps Lock ativado"
   }
 };
 

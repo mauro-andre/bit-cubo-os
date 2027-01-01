@@ -1709,18 +1709,36 @@ def run_keyboard_action(action: str, value: str, lang: str) -> int:
 def run_session_action(action: str, lang: str) -> int:
     action = action.strip().lower()
     if action == "lock":
+        runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+        lock_file = str(Path(runtime_dir) / "bitcubo-lock.lock")
+        shell_cfg = Path(os.environ.get("BITCUBO_SHELL_CONFIG") or "/usr/share/bit-cubo/shell")
+        lock_qml = shell_cfg / "lock.qml"
+        if not lock_qml.is_file():
+            lock_qml = Path("/usr/share/bit-cubo/shell/lock.qml")
+        qt_rt = os.environ.get("BITCUBO_QT_RUNTIME") or shutil.which("bitcubo-qt-runtime") or "/usr/bin/bitcubo-qt-runtime"
+        if lock_qml.is_file() and Path(qt_rt).is_file() and os.access(qt_rt, os.X_OK):
+            # Bit Cubo Lock próprio: Quickshell (WlSessionLock) + PAM, UI
+            # compartilhada com o greeter. O scope transitório do systemd --user
+            # mantém o lock vivo mesmo se o bitcubo-shell.service reiniciar.
+            lock_cmd = [qt_rt, "-p", str(lock_qml)]
+            if shutil.which("flock"):
+                lock_cmd = ["flock", "-n", lock_file] + lock_cmd
+            env = _niri_env()
+            env.setdefault("QT_QPA_PLATFORM", "wayland")
+            if shutil.which("systemd-run") and not env.get("BITCUBO_LOCK_SCOPED"):
+                env["BITCUBO_LOCK_SCOPED"] = "1"
+                os.execvpe("systemd-run",
+                           ["systemd-run", "--user", "--scope", "--quiet", "--"] + lock_cmd,
+                           env)
+            os.execvpe(lock_cmd[0], lock_cmd, env)
+        # Fallback legado (imagem antiga/sem runtime): swaylock.
         if shutil.which("swaylock"):
             data, _ = ensure_settings(quiet=True)
             theme = "light" if data.get("theme") == "light" else "dark"
             args = _swaylock_args(theme, data)
             lock_cmd = args
             if shutil.which("flock"):
-                runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-                lock_file = str(Path(runtime) / "bitcubo-lock.lock")
                 lock_cmd = ["flock", "-n", lock_file] + args
-            # Roda o locker num scope transitório do systemd --user para sobreviver
-            # a restart/crash do bitcubo-shell.service (senão o swaylock morre e o
-            # niri fica travado em lock sem superfície de desbloqueio).
             if shutil.which("systemd-run") and not os.environ.get("BITCUBO_LOCK_SCOPED"):
                 env = _runtime_env()
                 env["BITCUBO_LOCK_SCOPED"] = "1"
