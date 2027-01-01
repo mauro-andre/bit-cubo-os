@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 import Quickshell.Services.SystemTray
 import "../bitcubo-ui"
 
@@ -79,6 +80,17 @@ PanelWindow {
     focusable: false
 
     readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
+    // Janelas do Bit Cubo Web (app_id -> metadados/favicon), atualizadas pelo
+    // CLI enquanto houver abas web; o host CEF grava o favicon em PNG no cache.
+    property var webWindowMap: ({})
+    readonly property bool hasWebTabs: {
+        var cols = bar.columns || [];
+        for (var i = 0; i < cols.length; i++) {
+            if (String(cols[i].appId || "").indexOf("bitcubo-web") === 0)
+                return true;
+        }
+        return false;
+    }
     // Ícones neutros da barra usam textPrimary (contraste sólido no vidro claro);
     // estados ativos usam accent no dark e info (teal mais escuro) no light.
     readonly property color barIconIdle: Theme.textPrimary
@@ -160,6 +172,16 @@ PanelWindow {
         focusRevealTimer.restart();
     }
 
+    onHasWebTabsChanged: {
+        if (bar.hasWebTabs) {
+            bar.refreshWebWindows();
+        } else {
+            bar.webWindowMap = ({});
+            if (webWindowsProc.running)
+                webWindowsProc.running = false;
+        }
+    }
+
     Behavior on revealOffset {
         NumberAnimation {
             duration: Theme.effectiveDurSlow
@@ -199,6 +221,23 @@ PanelWindow {
         running: true
         repeat: true
         onTriggered: bar.now = new Date()
+    }
+
+    Timer {
+        id: webWindowsTimer
+        interval: 1000
+        running: bar.hasWebTabs
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: bar.refreshWebWindows()
+    }
+
+    Process {
+        id: webWindowsProc
+        command: [bar.webCli, "windows", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: bar.applyWebWindows(String(text || ""))
+        }
     }
 
     Timer {
@@ -627,12 +666,35 @@ PanelWindow {
             if (row.appId === appId)
                 return row.title || appId;
         }
-        if (appId === "bitcubo-web")
+        if (String(appId || "").indexOf("bitcubo-web") === 0)
             return "Bit Cubo Web";
         return String(appId || "?");
     }
 
-    function appIconSource(appId) {
+    function localFileUrl(path) {
+        var p = String(path || "").trim();
+        if (p.length === 0)
+            return "";
+        if (p.indexOf("file://") === 0)
+            return p;
+        if (p.charAt(0) !== "/")
+            p = "/" + p;
+        var parts = p.split("/");
+        for (var i = 0; i < parts.length; i++)
+            parts[i] = encodeURIComponent(parts[i]);
+        return "file://" + parts.join("/");
+    }
+
+    function brandIconSource() {
+        try {
+            var p = Quickshell.iconPath("bitcubo-web", true);
+            if (p && p.length > 0)
+                return p;
+        } catch (e) {}
+        return "file:///usr/share/icons/hicolor/scalable/apps/bitcubo-web.svg";
+    }
+
+    function desktopIconSource(appId) {
         try {
             var e = bar.appEntry(appId);
             var icon = e && e.icon ? String(e.icon) : "";
@@ -645,9 +707,17 @@ PanelWindow {
             if (p2 && p2.length > 0)
                 return p2;
         } catch (e) {}
+        return "";
+    }
+
+    function appIconSource(appId) {
+        var id = String(appId || "");
+        var direct = bar.desktopIconSource(id);
+        if (direct.length > 0)
+            return direct;
         for (var i = 0; i < pinsModel.count; i++) {
             var row = pinsModel.get(i);
-            if (row.appId === appId && row.icon) {
+            if (row.appId === id && row.icon) {
                 try {
                     var p3 = Quickshell.iconPath(String(row.icon), true);
                     if (p3 && p3.length > 0)
@@ -655,7 +725,64 @@ PanelWindow {
                 } catch (e2) {}
             }
         }
+        if (id.indexOf("bitcubo-web") === 0)
+            return bar.brandIconSource();
         return "";
+    }
+
+    function refreshWebWindows() {
+        if (!bar.hasWebTabs)
+            return;
+        if (webWindowsProc.running)
+            return;
+        webWindowsProc.running = true;
+    }
+
+    function applyWebWindows(raw) {
+        var arr = [];
+        try {
+            var parsed = JSON.parse(String(raw || "[]"));
+            if (Array.isArray(parsed))
+                arr = parsed;
+        } catch (e) {}
+        var next = {};
+        for (var i = 0; i < arr.length; i++) {
+            var w = arr[i];
+            if (!w)
+                continue;
+            var id = String(w.app_id || "");
+            if (id.length === 0)
+                continue;
+            next[id] = {
+                "id": w.id,
+                "url": String(w.url || ""),
+                "title": String(w.title || ""),
+                "favicon": String(w.favicon_path || ""),
+                "appMode": w.app_mode === true
+            };
+        }
+        bar.webWindowMap = next;
+    }
+
+    function webWindowFor(appId) {
+        var map = bar.webWindowMap || ({});
+        return map[String(appId || "")] || null;
+    }
+
+    // Ícone da aba: favicon do site (PNG em alta resolução gravado pelo host
+    // CEF), com o ícone do app/instalado ou a marca Bit Cubo Web como fallback.
+    function tabIconSource(appId) {
+        var id = String(appId || "");
+        var w = bar.webWindowFor(id);
+        if (w && w.favicon.length > 0) {
+            if (w.appMode) {
+                var di = bar.desktopIconSource(id);
+                if (di.length > 0)
+                    return di;
+            }
+            return bar.localFileUrl(w.favicon);
+        }
+        return bar.appIconSource(id);
     }
 
     function launchApp(appId) {
@@ -957,6 +1084,10 @@ PanelWindow {
 
         readonly property var win: bar.windowForApp(pin.appId)
         readonly property string iconSrc: bar.appIconSource(pin.appId)
+        readonly property real pixelRatio: {
+            var s = bar.screen ? Number(bar.screen.devicePixelRatio) : 1.0;
+            return (isFinite(s) && s > 0) ? s : 1.0;
+        }
         readonly property string fallback: {
             var label = pin.title && pin.title.length > 0 ? pin.title : bar.appDisplayName(pin.appId);
             return label.length > 0 ? label.charAt(0).toUpperCase() : "?";
@@ -1002,10 +1133,11 @@ PanelWindow {
             width: 18
             height: 18
             source: pin.iconSrc
-            sourceSize.width: 36
-            sourceSize.height: 36
+            sourceSize.width: Math.ceil(18 * pin.pixelRatio)
+            sourceSize.height: Math.ceil(18 * pin.pixelRatio)
             fillMode: Image.PreserveAspectFit
             smooth: true
+            mipmap: true
             visible: pin.iconSrc.length > 0 && status === Image.Ready
         }
 
@@ -1578,7 +1710,11 @@ PanelWindow {
         required property bool columnMax
         required property bool wide
 
-        readonly property string iconSrc: bar.appIconSource(tab.appId)
+        readonly property string iconSrc: bar.tabIconSource(tab.appId)
+        readonly property real pixelRatio: {
+            var s = bar.screen ? Number(bar.screen.devicePixelRatio) : 1.0;
+            return (isFinite(s) && s > 0) ? s : 1.0;
+        }
         readonly property string displayTitle: {
             var t = String(tab.title || "");
             if (t.length > 0)
@@ -1659,10 +1795,11 @@ PanelWindow {
                 id: tabIconImg
                 anchors.fill: parent
                 source: tab.iconSrc
-                sourceSize.width: 32
-                sourceSize.height: 32
+                sourceSize.width: Math.ceil(Theme.tabIconPx * tab.pixelRatio)
+                sourceSize.height: Math.ceil(Theme.tabIconPx * tab.pixelRatio)
                 fillMode: Image.PreserveAspectFit
                 smooth: true
+                mipmap: true
                 visible: tab.iconSrc.length > 0 && status === Image.Ready
             }
 

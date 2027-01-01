@@ -19,7 +19,10 @@
   VSCodium/Chromium, cores do niri (`bitcubo/colors.kdl`) e o estado legado do Dux
   Greeter/rollback DMS (`session.json`, `~/.cache/dms/dms-colors.json`).
 - **Bit Cubo Web:** app/runtime independente (CEF `custom.3`, sem abas unificadas no shell;
-  `docs/CONCEITO-ABAS-UNIFICADAS.md` arquivado). O host CEF é instância única: o CLI
+  `docs/CONCEITO-ABAS-UNIFICADAS.md` arquivado). Abas da barra mostram o favicon PNG do
+  site (via `bitcubo-web windows --json`, atualizado ao vivo) e a marca Bit Cubo Web como
+  fallback (New Tab), renderizados em resolução proporcional ao DPR da saída. O host CEF é
+  instância única: o CLI
   serializa a criação com `flock` (`host.spawn.lock`) e o host segura um lock de vida
   (`host.sock.lock`), então cliques/lançamentos concorrentes abrem janelas no mesmo host
   sem disputar o perfil ("Profile error occurred") nem deixar host órfão; se o IPC não

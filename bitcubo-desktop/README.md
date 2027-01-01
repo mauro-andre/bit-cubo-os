@@ -437,7 +437,12 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   (clique foca/abre; botão do meio abre nova janela), abas = colunas do workspace ativo do
   niri (incluindo janelas flutuantes).
 - Abas: ícone do app + título + contagem de janelas empilhadas; aba focada expande com
-  container em acento, indicador inferior e ações inline:
+  container em acento, indicador inferior e ações inline. Janelas do Bit Cubo Web usam o
+  favicon PNG do site gravado pelo host CEF em `~/.cache/bit-cubo/web/favicons/`
+  (`bitcubo-web windows --json`, atualizado ao vivo enquanto há abas web) e, sem favicon
+  (ex.: New Tab) ou em apps instalados, o ícone do app/marca Bit Cubo Web — nunca só a
+  letra inicial. Abas e pins renderizam os ícones em `sourceSize` proporcional ao
+  `devicePixelRatio` da saída (`smooth` + `mipmap`), sem serrilhado em HiDPI:
   - ciclo de 3 modos (normal 50% → coluna 65% → maximizado → normal) com ícone/ação
     contextual (expandir / maximizar / restaurar);
   - fechar (também no botão do meio da aba).
@@ -502,4 +507,5 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   sistema (ou têm tema próprio fixo) continuam precisando de configuração no próprio app.
   O blur é global do niri (como no DMS), então a intensidade também afeta janelas
   translúcidas de terceiros.
-- Ícones de app/favicon via tema XDG; fallback por letra do app.
+- Ícones de app/favicon via tema XDG (favicons das janelas do Bit Cubo Web vêm do host
+  CEF); fallback por letra do app só quando não há ícone algum.
