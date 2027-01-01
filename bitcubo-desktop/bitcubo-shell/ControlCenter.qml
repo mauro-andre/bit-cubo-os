@@ -346,6 +346,8 @@ PanelWindow {
             boundsBehavior: Flickable.StopAtBounds
             z: 1
 
+            KineticScroll { flickable: ccFlick }
+
         Column {
             id: bodyColumn
             width: ccFlick.width
@@ -868,6 +870,7 @@ PanelWindow {
                             model: SystemStatus.wifiNetworks
                             spacing: 0
                             boundsBehavior: Flickable.StopAtBounds
+                            KineticScroll { flickable: wifiList }
 
                             delegate: Rectangle {
                                 width: wifiList.width
@@ -1052,6 +1055,7 @@ PanelWindow {
                             model: SystemStatus.btDevices
                             spacing: 0
                             boundsBehavior: Flickable.StopAtBounds
+                            KineticScroll { flickable: btList }
 
                             delegate: Rectangle {
                                 width: btList.width

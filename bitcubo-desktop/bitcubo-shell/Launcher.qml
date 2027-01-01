@@ -568,6 +568,7 @@ PanelWindow {
                     model: launcher.results
                     spacing: 2
                     boundsBehavior: Flickable.StopAtBounds
+                    KineticScroll { flickable: resultsView }
 
                     delegate: Rectangle {
                         id: row

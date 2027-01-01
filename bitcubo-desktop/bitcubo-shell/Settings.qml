@@ -1000,6 +1000,8 @@ PanelWindow {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
+                KineticScroll { flickable: sidebarFlick }
+
                 Column {
                     id: sidebarNav
                     width: sidebarFlick.width
@@ -1156,6 +1158,8 @@ PanelWindow {
                 contentWidth: width
                 contentHeight: pageColumn.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
+
+                KineticScroll { flickable: pageFlick }
 
                 Column {
                     id: pageColumn
@@ -3168,6 +3172,7 @@ PanelWindow {
                                         model: SystemStatus.wifiNetworks
                                         spacing: 0
                                         boundsBehavior: Flickable.StopAtBounds
+                                        KineticScroll { flickable: wifiSettingsList }
 
                                         delegate: Rectangle {
                                             width: wifiSettingsList.width
@@ -3375,6 +3380,7 @@ PanelWindow {
                                         model: SystemStatus.btDevices
                                         spacing: 0
                                         boundsBehavior: Flickable.StopAtBounds
+                                        KineticScroll { flickable: btSettingsList }
 
                                         delegate: Rectangle {
                                             width: btSettingsList.width

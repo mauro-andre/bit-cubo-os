@@ -8,5 +8,6 @@ BitChip 1.0 BitChip.qml
 BitSwitch 1.0 BitSwitch.qml
 BitSlider 1.0 BitSlider.qml
 BitSelect 1.0 BitSelect.qml
+KineticScroll 1.0 KineticScroll.qml
 BitMenuItem 1.0 BitMenuItem.qml
 singleton I18n 1.0 I18n.qml

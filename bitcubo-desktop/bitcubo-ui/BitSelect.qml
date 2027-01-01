@@ -128,6 +128,8 @@ Item {
             clip: true
             interactive: contentHeight > height
 
+            KineticScroll { flickable: listFlick }
+
             Column {
                 id: listColumn
                 width: listFlick.width

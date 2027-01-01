@@ -294,6 +294,7 @@ PanelWindow {
                     spacing: 6
                     model: center.groupedItems
                     boundsBehavior: Flickable.StopAtBounds
+                    KineticScroll { flickable: notifList }
 
                     delegate: Column {
                         id: groupCol

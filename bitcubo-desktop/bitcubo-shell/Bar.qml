@@ -2223,15 +2223,11 @@ PanelWindow {
 
                     onCountChanged: Qt.callLater(bar.revealFocusedTab)
 
-                    WheelHandler {
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.Touchpad
-                        onWheel: function(event) {
-                            tabScrollAnim.stop();
-                            var maxX = Math.max(0, tabsView.contentWidth - tabsView.width);
-                            var delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
-                            tabsView.contentX = Math.max(0, Math.min(maxX, tabsView.contentX - delta * 0.6));
-                            event.accepted = true;
-                        }
+                    KineticScroll {
+                        flickable: tabsView
+                        scrollHorizontal: true
+                        scrollVertical: false
+                        onScrollStarted: tabScrollAnim.stop()
                     }
                 }
 
