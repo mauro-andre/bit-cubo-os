@@ -19,6 +19,12 @@
   VSCodium/Chromium, cores do niri (`bitcubo/colors.kdl`) e o estado legado do Dux
   Greeter/rollback DMS (`session.json`, `~/.cache/dms/dms-colors.json`).
 - **Bit Cubo Web:** app/runtime independente (CEF `custom.3`, sem abas unificadas no shell;
+- **Instalar como app nas abas (01/01/2027):** menu de contexto da aba do Bit Cubo Web
+  ganhou "Instalar como app" (`bitcubo-web install-window --name <título> --json`),
+  visível apenas para janelas de navegador (`bitcubo-web-browser-*`) com URL http/https
+  (não aparece em apps já instalados nem em `chrome://`); cria desktop entry/ícone no
+  launcher via daemon e notifica sucesso/erro. Validado na VM (Example Domain instalado
+  e notificação exibida).
   `docs/CONCEITO-ABAS-UNIFICADAS.md` arquivado). Abas da barra mostram o favicon PNG do
   site (via `bitcubo-web windows --json`, atualizado ao vivo) e a marca Bit Cubo Web como
   fallback (New Tab), renderizados em resolução proporcional ao DPR da saída. O host CEF é

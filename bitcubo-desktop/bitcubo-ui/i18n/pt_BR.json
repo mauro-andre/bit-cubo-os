@@ -332,7 +332,12 @@
     "auth.wrongPassword": "Senha incorreta · tentativa %1",
     "auth.tooManyAttempts": "Muitas tentativas incorretas",
     "auth.pamError": "Não foi possível autenticar. Tente novamente.",
-    "auth.capsLock": "Caps Lock ativado"
+    "auth.capsLock": "Caps Lock ativado",
+    "actions.installWebApp": "Instalar como app",
+    "webapp.installedTitle": "App instalado",
+    "webapp.installedBody": "%1 agora está disponível no launcher",
+    "webapp.installFailedTitle": "Não foi possível instalar o app",
+    "webapp.installFailedBody": "Bit Cubo Web: %1"
   },
   "date": {
     "daysShort": [

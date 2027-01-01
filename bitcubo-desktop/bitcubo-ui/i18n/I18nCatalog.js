@@ -336,7 +336,12 @@ var catalogs = {
     "auth.wrongPassword": "Incorrect password · attempt %1",
     "auth.tooManyAttempts": "Too many incorrect attempts",
     "auth.pamError": "Could not authenticate. Try again.",
-    "auth.capsLock": "Caps Lock is on"
+    "auth.capsLock": "Caps Lock is on",
+    "actions.installWebApp": "Install as app",
+    "webapp.installedTitle": "App installed",
+    "webapp.installedBody": "%1 is now available in the launcher",
+    "webapp.installFailedTitle": "Could not install app",
+    "webapp.installFailedBody": "Bit Cubo Web: %1"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -670,7 +675,12 @@ var catalogs = {
     "auth.wrongPassword": "Senha incorreta · tentativa %1",
     "auth.tooManyAttempts": "Muitas tentativas incorretas",
     "auth.pamError": "Não foi possível autenticar. Tente novamente.",
-    "auth.capsLock": "Caps Lock ativado"
+    "auth.capsLock": "Caps Lock ativado",
+    "actions.installWebApp": "Instalar como app",
+    "webapp.installedTitle": "App instalado",
+    "webapp.installedBody": "%1 agora está disponível no launcher",
+    "webapp.installFailedTitle": "Não foi possível instalar o app",
+    "webapp.installFailedBody": "Bit Cubo Web: %1"
   }
 };
 

@@ -83,6 +83,8 @@ PanelWindow {
     // Janelas do Bit Cubo Web (app_id -> metadados/favicon), atualizadas pelo
     // CLI enquanto houver abas web; o host CEF grava o favicon em PNG no cache.
     property var webWindowMap: ({})
+    property string webInstallName: ""
+    property bool webInstallBusy: false
     readonly property bool hasWebTabs: {
         var cols = bar.columns || [];
         for (var i = 0; i < cols.length; i++) {
@@ -237,6 +239,37 @@ PanelWindow {
         command: [bar.webCli, "windows", "--json"]
         stdout: StdioCollector {
             onStreamFinished: bar.applyWebWindows(String(text || ""))
+        }
+    }
+
+    Process {
+        id: webInstallProc
+        command: []
+        stdout: StdioCollector {
+            id: webInstallOut
+            onStreamFinished: {}
+        }
+        stderr: StdioCollector {
+            id: webInstallErr
+            onStreamFinished: {}
+        }
+        onExited: function(exitCode) {
+            var name = bar.webInstallName;
+            if (exitCode === 0) {
+                var installed = name;
+                try {
+                    var doc = JSON.parse(String(webInstallOut.text || "{}"));
+                    if (doc && String(doc.name || "").length > 0)
+                        installed = String(doc.name);
+                } catch (e) {}
+                bar.showWebInstallNotification(true, installed);
+            } else {
+                var raw = String(webInstallErr.text || "").trim();
+                var lines = raw.split("\n");
+                var detail = lines.length > 0 ? String(lines[lines.length - 1] || "") : "";
+                bar.showWebInstallNotification(false, detail);
+            }
+            bar.webInstallBusy = false;
         }
     }
 
@@ -637,6 +670,7 @@ PanelWindow {
             "cycleIcon": row.cycleIcon,
             "cycleLabel": row.cycleLabel
         };
+        bar.refreshWebWindows();
         bar.showMenuAt(pointerX);
     }
 
@@ -767,6 +801,55 @@ PanelWindow {
     function webWindowFor(appId) {
         var map = bar.webWindowMap || ({});
         return map[String(appId || "")] || null;
+    }
+
+    function isWebBrowserTab(appId) {
+        var id = String(appId || "");
+        return id.indexOf("bitcubo-web-browser-") === 0;
+    }
+
+    function canInstallWebTab(appId) {
+        if (!bar.isWebBrowserTab(appId))
+            return false;
+        var w = bar.webWindowFor(appId);
+        if (!w || w.appMode === true)
+            return false;
+        var url = String(w.url || "");
+        return url.indexOf("http://") === 0 || url.indexOf("https://") === 0;
+    }
+
+    function webAppNameFor(appId) {
+        var w = bar.webWindowFor(appId);
+        if (!w)
+            return "";
+        var t = String(w.title || "").trim().replace(/\s+/g, " ");
+        if (t.length > 0 && t.length <= 48)
+            return t;
+        return "";
+    }
+
+    function showWebInstallNotification(ok, detail) {
+        var title = I18n.tr(ok ? "webapp.installedTitle" : "webapp.installFailedTitle");
+        var body = ok
+            ? I18n.tr("webapp.installedBody", detail)
+            : I18n.tr("webapp.installFailedBody", detail.length > 0 ? detail : "bitcubo-web");
+        Quickshell.execDetached(["notify-send", "-a", "Bit Cubo Web", "-i", "bitcubo-web", title, body]);
+    }
+
+    function installWebTab(appId) {
+        if (bar.webInstallBusy || !bar.canInstallWebTab(appId))
+            return;
+        var id = String(appId || "");
+        var w = bar.webWindowFor(id);
+        var name = bar.webAppNameFor(id);
+        var cmd = [bar.webCli, "install-window", id];
+        if (name.length > 0)
+            cmd.push("--name", name);
+        cmd.push("--json");
+        bar.webInstallName = name.length > 0 ? name : String(w && w.title ? w.title : "");
+        bar.webInstallBusy = true;
+        webInstallProc.command = cmd;
+        webInstallProc.running = true;
     }
 
     // Ícone da aba: favicon do site (PNG em alta resolução gravado pelo host
@@ -2351,6 +2434,22 @@ PanelWindow {
                         var t = bar.menuTarget;
                         bar.closeMenu();
                         bar.niri.toggleFloating(t.activeWindowId);
+                    }
+                }
+
+                BitMenuItem {
+                    width: menuColumn.width
+                    visible: bar.menuKind === "tab"
+                        && bar.menuTarget !== null
+                        && bar.canInstallWebTab(bar.menuTarget.appId)
+                    enabled: !bar.webInstallBusy
+                    icon: "apps"
+                    label: I18n.tr("actions.installWebApp")
+                    onClicked: {
+                        var t = bar.menuTarget;
+                        bar.closeMenu();
+                        if (t)
+                            bar.installWebTab(t.appId);
                     }
                 }
 

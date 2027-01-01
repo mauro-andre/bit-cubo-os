@@ -478,7 +478,10 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   são arrastadas.
 - **Menu de contexto** (botão direito, `PopupWindow` em vidro):
   - na aba: expandir para 65%, largura normal (50%), maximizar/restaurar, fullscreen,
-    flutuar/tile, mover para outro workspace, fechar aba;
+    flutuar/tile, **Instalar como app** (somente em abas do navegador Bit Cubo Web com
+    URL http/https: chama `bitcubo-web install-window`, usando o título e o favicon da
+    janela; o app entra no launcher/Configurações e mostra notificação de sucesso/erro),
+    mover para outro workspace, fechar aba;
   - no pin: focar janela aberta, abrir nova janela;
   - abre com fade/scale a partir do ponteiro, fecha ao clicar fora (ou Escape).
 - Botão `+` abre nova aba do Bit Cubo Web (`BITCUBO_WEB_CLI`, padrão `bitcubo-web`).
