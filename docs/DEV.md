@@ -23,12 +23,13 @@
 - **Clipboard e Color Picker:** histórico `cliphist` (texto/imagem) em overlay modal
   (`Mod+V`) alimentado por `bitcubo-clipboard.service`/`clipboard-watch.sh`; seletor de
   cor (`Mod+Shift+C`) via `slurp -p` + `grim -t ppm` + `wl-copy` com OSD de cor
-  (`osd.showColor`). Validado ao vivo na VM com `cliphist` estático em `~/.local/bin` e
-  QML de `~/bitcubo-desktop` (copiar por Enter/clique, remover com Delete, limpar,
-  busca/foco, OSD colorido, switch do OSD e atalhos no Settings); `cliphist`, serviço e
-  binds entram na imagem no próximo rebuild. O lock (`session lock`) agora roda em scope
+  (`osd.showColor`). Validado ao vivo na VM de dev e de novo em imagem limpa (qcow2 de
+  01/01/2027): `cliphist 0.7.0` incluso, `bitcubo-clipboard.service` ativo já no login,
+  binds `Mod+V`/`Mod+Shift+C` no niri, clipboard abrindo pela tecla com copiar/remover,
+  color picker copiando `#RRGGBB` e mostrando OSD, Settings com switch do OSD e atalhos,
+  e `seed.sh` criando o marcador dos binds novos. O lock (`session lock`) roda em scope
   transitório do `systemd --user` para o `swaylock` sobreviver a restart do shell, com
-  `flock` contra locks duplicados.
+  `flock` contra locks duplicados (testado na imagem limpa).
 - **Greeter:** continua Dux Greeter (`dms-greeter`), lendo o estado legado mantido pelo
   `sync-theme` até o Bit Cubo Greeter (pós-MVP).
 - **Validação na VM (31/12/2026):** runner próprio ativo, migração niri `bitcubo/` com
