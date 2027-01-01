@@ -36,7 +36,9 @@
   color picker copiando `#RRGGBB` e mostrando OSD, Settings com switch do OSD e atalhos,
   e `seed.sh` criando o marcador dos binds novos. O lock (`session lock`) roda em scope
   transitório do `systemd --user` para o `swaylock` sobreviver a restart do shell, com
-  `flock` contra locks duplicados (testado na imagem limpa).
+  `flock` contra locks duplicados e feedback claro no `swaylock` (`-e` ignora Enter vazio,
+  `-F` conta tentativas falhas, `-l` destaca Caps Lock em dourado, anel sempre visível;
+  testado ao vivo com Enter vazio, Caps Lock e senha errada/certa).
 - **Greeter:** continua Dux Greeter (`dms-greeter`), lendo o estado legado mantido pelo
   `sync-theme` até o Bit Cubo Greeter (pós-MVP).
 - **Validação na VM (31/12/2026):** runner próprio ativo, migração niri `bitcubo/` com

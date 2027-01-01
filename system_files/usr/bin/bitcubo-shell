@@ -1475,6 +1475,10 @@ def _swaylock_args(theme: str, data: dict | None = None):
         wall = Path(default_wall)
     args = [
         "swaylock", "-f",
+        # Enter vazio não gera tentativa de autenticação (evita "falha" acidental
+        # ao acordar/tocar teclado); -F mostra a contagem de tentativas erradas;
+        # -l destaca Caps Lock no anel para não confundir senha maiúscula.
+        "-e", "-F", "-l",
         "-c", hexc("surface", "#060c11"),
         "-k",
         "--indicator-idle-visible",
@@ -1484,15 +1488,27 @@ def _swaylock_args(theme: str, data: dict | None = None):
         "--indicator-thickness", "6",
         "--inside-color", hexc("surfaceContainerHigh", "#1a2b3d", "f2"),
         "--inside-ver-color", hexc("surfaceContainerHigh", "#1a2b3d", "f2"),
+        "--inside-wrong-color", hexc("error", "#d64545", "f2"),
+        "--inside-caps-lock-color", hexc("tertiaryContainer", "#463612", "f2"),
         "--ring-color", hexc("primary", "#1ecdbc", "99"),
         "--ring-ver-color", hexc("primary", "#1ecdbc"),
         "--ring-wrong-color", hexc("error", "#d64545"),
+        "--ring-caps-lock-color", hexc("tertiary", "#e0a82e"),
         "--key-hl-color", hexc("primary", "#1ecdbc"),
+        "--caps-lock-key-hl-color", hexc("tertiary", "#e0a82e"),
+        "--caps-lock-bs-hl-color", hexc("tertiary", "#e0a82e"),
         "--text-color", hexc("surfaceText", "#d7e3ec"),
         "--text-ver-color", hexc("surfaceText", "#d7e3ec"),
         "--text-wrong-color", hexc("error", "#d64545"),
+        "--text-caps-lock-color", hexc("tertiary", "#e0a82e"),
         "--line-color", hexc("outline", "#263646", "cc"),
+        "--line-ver-color", hexc("primary", "#1ecdbc", "cc"),
+        "--line-wrong-color", hexc("error", "#d64545", "cc"),
+        "--line-caps-lock-color", hexc("tertiary", "#e0a82e", "cc"),
         "--separator-color", hexc("outline", "#263646", "80"),
+        "--layout-bg-color", hexc("surfaceContainerHigh", "#1a2b3d", "f2"),
+        "--layout-border-color", hexc("outline", "#263646", "cc"),
+        "--layout-text-color", hexc("surfaceText", "#d7e3ec"),
     ]
     if wall.exists():
         args += ["-i", str(wall), "-s", "fill"]

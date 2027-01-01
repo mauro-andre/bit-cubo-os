@@ -261,7 +261,10 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   O `swaylock` roda num scope transitório do `systemd --user` (`systemd-run --scope`),
   então sobrevive a restart/crash do `bitcubo-shell.service` (antes o lock podia morrer
   e deixar a sessão travada sem superfície de desbloqueio), com `flock` contra locks
-  duplicados.
+  duplicados. O anel fica sempre visível (`--indicator-idle-visible`), `Enter` vazio é
+  ignorado (`-e`), tentativas falhas são contadas (`-F`) e **Caps Lock** aparece em
+  dourado no anel/texto (`-l` + cores do tema), com anel/linha vermelhos em senha errada
+  e a caixa de layout estilizada — feedback claro para não ficar preso no bloqueio.
 - **Sobre** (versão, runtime, compositor, caminho do settings).
 - Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell (display
   persiste no niri).
