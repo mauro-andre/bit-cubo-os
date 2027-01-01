@@ -1,6 +1,8 @@
 // Bit Cubo Shell — fragmento inicial (migrado do DMS; edite conforme necessário).
 
 input {
+    // Layout de teclado (xkb) é inserido pelo seed.sh no primeiro login,
+    // detectando o layout do KDE/locale; edite livremente depois.
     mouse {
         accel-speed 0.0
     }

@@ -48,6 +48,56 @@ if grep -qsE 'include.*"dms/' "$niri_cfg"; then
   fi
   echo "bit-cubo seed: niri migrado dms/ -> bitcubo/ (backup em $backup)"
 fi
+# Layout de teclado no niri: em instalação/rebase nova (sem xkb no input.kdl)
+# usa o layout primário do KDE (~/.config/kxkbrcfgrc) ou do locale (pt -> br) e
+# deixa o outro como secundário, com Alt+Shift para alternar.
+kbd_marker="$state/bit-cubo-keyboard-layout"
+if [ ! -e "$kbd_marker" ]; then
+  inf="$cfg/niri/bitcubo/input.kdl"
+  if [ -f "$inf" ] && ! grep -qs 'xkb' "$inf" && command -v python3 >/dev/null 2>&1; then
+    primary=""
+    if [ -f "$cfg/kxkbrcfgrc" ]; then
+      primary="$(sed -n 's/^[[:space:]]*LayoutList=//p' "$cfg/kxkbrcfgrc" | head -n1 | cut -d, -f1 | tr -d '[:space:]')"
+    fi
+    if [ -z "$primary" ]; then
+      loc="${LANG:-}"
+      [ -n "$loc" ] || loc="$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | head -n1 | tr -d '\"')"
+      case "$loc" in
+        pt*) primary="br" ;;
+        *) primary="us" ;;
+      esac
+    fi
+    layouts="us,br"
+    [ "$primary" = "br" ] && layouts="br,us"
+    python3 - "$inf" "$layouts" <<'PY' || true
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+if "xkb" in s:
+    sys.exit(0)
+block = (
+    "    keyboard {\n"
+    "        xkb {\n"
+    f'            layout "{sys.argv[2]}"\n'
+    '            options "grp:alt_shift_toggle"\n'
+    "        }\n"
+    "    }\n"
+)
+marker = "input {\n"
+idx = s.find(marker)
+if idx < 0:
+    s = "input {\n" + block + "}\n" + s
+else:
+    at = idx + len(marker)
+    s = s[:at] + block + s[at:]
+p.write_text(s, encoding="utf-8")
+PY
+  fi
+  mkdir -p "$state"
+  : > "$kbd_marker"
+fi
+
 # Binds novos do clipboard/color picker em configs existentes: adiciona só as
 # teclas ausentes, uma única vez (respeita binds/remoções do usuário depois).
 binds_marker="$state/bit-cubo-binds-clipboard-color"
