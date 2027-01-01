@@ -20,13 +20,14 @@ bitcubo-desktop/
 │   ├── Niri.qml                  # adaptador niri via event-stream (tempo real)
 │   ├── Config.qml                # settings persistente (schema v1) + watchChanges
 │   ├── Launcher.qml              # launcher/spotlight overlay (busca de apps)
+│   ├── Clipboard.qml             # histórico da área de transferência (cliphist)
 │   ├── SystemStatus.qml          # estado compartilhado (áudio, Bluetooth, rede, bateria)
 │   ├── Notifier.qml              # NotificationServer, histórico, DND, toasts, badges
 │   ├── NotificationCenter.qml    # central de notificações (overlay à direita)
 │   ├── NotificationToasts.qml    # toasts de notificação (canto superior direito)
 │   ├── Updates.qml               # atualizações nativas (bootc/uupd, progresso, pós-update)
 │   ├── SessionMenu.qml           # menu de energia/sessão (bloquear/suspender/sair/reiniciar/desligar)
-│   ├── Osd.qml                   # OSD de volume/microfone/brilho/teclado (pill de vidro no centro inferior)
+│   ├── Osd.qml                   # OSD de volume/microfone/brilho/teclado/manter acordado/cor (pill de vidro)
 │   ├── ControlCenter.qml         # control center (toggles, áudio, rede, brilho, bateria)
 │   ├── Settings.qml              # painel de configurações (aparência/display/barra/notificações/atalhos/atualizações/sobre)
 │   ├── Background.qml            # wallpaper da marca na camada background
@@ -102,10 +103,12 @@ bitcubo-shell set appearance.wallpaperDark /caminho/wall.png    # wallpaper do m
 bitcubo-shell set appearance.wallpaperLight default             # wallpaper do modo claro
 bitcubo-shell set osd.position top-center                       # bottom-center|top-center|bottom-right|bottom-left
 bitcubo-shell set osd.durationMs 2400                           # 800..5000 ms
-bitcubo-shell set osd.showKeepAwake false                       # volume/mic/brightness/keyboard/keepAwake
+bitcubo-shell set osd.showKeepAwake false                       # volume/mic/brightness/keyboard/keepAwake/color
 bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
 bitcubo-shell launcher toggle       # abre/fecha o launcher via IPC local
 bitcubo-shell notifications toggle  # abre/fecha a central de notificações via IPC
+bitcubo-shell clipboard toggle|open|close # histórico da área de transferência via IPC (Mod+V)
+bitcubo-shell color-pick            # seletor de cor (slurp -p + grim + wl-copy + OSD; Mod+Shift+C)
 bitcubo-shell set notifications.dnd true
 bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo-shell.sock)
 ```
@@ -192,12 +195,12 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   inline); também em `Mod+X` ou `bitcubo-shell ipc session-menu toggle`.
 - **OSD de vidro** (pill 320×50, blur real, respeita `reduceMotion`): posição, duração
   e tipos são configuráveis em Configurações → OSD (`osd.position`, `osd.durationMs`,
-  `osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake`). Padrão no centro
+  `osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake/showColor`). Padrão no centro
   inferior, 1,9 s: volume (ícone por nível, barra e %, dourado quando mudo), microfone
   (mudo/ativo), brilho da tela (ícone `sun`), **brilho do teclado retroiluminado**
   (ícone `keyboard`) quando o laptop expõe um LED `*kbd*backlight*` e feedback de
-  **manter acordado** (ligado/desligado/timer). Cada tipo pode ser desligado
-  individualmente.
+  **manter acordado** (ligado/desligado/timer) e **cor copiada** (amostra da cor +
+  `Copiado #RRGGBB`). Cada tipo pode ser desligado individualmente.
 - Botão de engrenagem abre o painel de Configurações; fecha com Esc/clique fora.
 
 ## Configurações (Fase 4 inicial)
@@ -241,7 +244,7 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   (`session.json`); escolhas atuais aparecem mesmo fora do catálogo.
 - **OSD**: cartão de posição (`BitSelect`: centro inferior/superior, canto inferior
   direito/esquerdo), slider de duração (800–5000 ms) e switches por tipo (volume,
-  microfone, brilho, luz do teclado e Manter acordado), tudo ao vivo.
+  microfone, brilho, luz do teclado, Manter acordado e seletor de cor), tudo ao vivo.
 - **Launcher**: switch “mostrar apps web no launcher” (`launcher.showWebApps`, aplica
   ao vivo no launcher) e lista de PWAs instalados (via `pwa-list.sh`) com abrir e
   fixar/remover da barra.
@@ -255,6 +258,10 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   (`swaylock` com wallpaper/tema); chips **Nunca / 5 / 10 / 15 / 30 / 1 h** (padrão
   15 min, persistido em `session.idleLockMinutes`, `0` = nunca) e aviso quando o Manter
   acordado está pausando o temporizador. O lock manual segue em `Mod+Alt+L`.
+  O `swaylock` roda num scope transitório do `systemd --user` (`systemd-run --scope`),
+  então sobrevive a restart/crash do `bitcubo-shell.service` (antes o lock podia morrer
+  e deixar a sessão travada sem superfície de desbloqueio), com `flock` contra locks
+  duplicados.
 - **Sobre** (versão, runtime, compositor, caminho do settings).
 - Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell (display
   persiste no niri).
@@ -295,6 +302,32 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   `bell-off` dourado em DND) e badge vermelho nas abas de apps com notificações
   (casamento por desktop entry/app name/ícone, como no DMS).
 - Com DND ativo, novas notificações continuam no histórico mas não geram toast.
+
+## Clipboard e Color Picker
+
+- **Histórico da área de transferência** (`Mod+V`, `bitcubo-shell clipboard toggle`):
+  overlay modal em vidro com scrim, busca incremental, lista de entradas de texto e
+  imagem do `cliphist` (até 120 itens recentes), navegação `↑`/`↓`, `Enter` copia de
+  volta via `cliphist decode | wl-copy`, `Delete` remove a entrada, botão **Limpar
+  tudo** (`cliphist wipe`), `Esc`/clique fora fecha. O ícone de lixeira aparece na
+  linha selecionada ou sob o mouse.
+- O histórico é alimentado pelo `bitcubo-clipboard.service` (systemd user, habilitado em
+  `graphical-session.target.wants`), que executa
+  `/usr/libexec/bit-cubo/clipboard-watch.sh` com dois watchers
+  `wl-paste --type text|image --watch cliphist store`; se um watcher sair, o serviço
+  reinicia os dois. Os dados ficam em `~/.cache/cliphist/db` (o pacote `cliphist` entra
+  na imagem).
+- **Color Picker** (`Mod+Shift+C`, `bitcubo-shell color-pick`): `slurp -p` seleciona o
+  ponto (clique ou Esc para cancelar), `grim -g <ponto> -t ppm -` captura o pixel, a CLI
+  parseia o PPM P6 e copia `#RRGGBB` (maiúsculo) via `wl-copy`; em seguida envia
+  `osd color #RRGGBB` ao shell, que mostra o OSD com amostra da cor e `Copiado #RRGGBB`
+  (controlado por Configurações → OSD → Seletor de cor / `osd.showColor`). A CLI resolve
+  `WAYLAND_DISPLAY`/`NIRI_SOCKET` também pelo ambiente do `systemd --user`, então
+  funciona a partir dos binds do niri e de terminais.
+- Atalhos listados em Configurações → Atalhos; binds em
+  `system_files/usr/share/bit-cubo/niri/bitcubo/binds.kdl` e no `niri-binds-cleanup`.
+  Em instalações existentes, o `seed.sh` adiciona `Mod+V`/`Mod+Shift+C` uma única vez
+  quando essas teclas ainda não estão definidas, sem sobrescrever binds do usuário.
 
 ## Launcher (Fase 3 inicial)
 
@@ -454,9 +487,9 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   teclado apontam para `bitcubo-shell`, mídia usa `playerctl`, Task Manager abre Mission
   Center, cheatsheet abre Settings → Atalhos e `Print`/`Ctrl+Print`/`Alt+Print` usam as
   ações nativas de screenshot do niri (UI/região, tela cheia, janela). Recursos DMS que
-  ainda não têm equivalente (clipboard manager, night mode, notepad, scratchpad,
-  color picker, dash de mídia/wallpaper, rename workspace, perfis de saída)
-  foram removidos dos binds até serem portados. Ações de energia usam `systemctl` no
+  ainda não têm equivalente (night mode — adiado a pedido do usuário —, notepad,
+  scratchpad, dash de mídia/wallpaper, rename workspace, perfis de saída) foram
+  removidos dos binds até serem portados. Ações de energia usam `systemctl` no
   contexto da sessão ativa; bloqueio usa `swaylock` até o lock próprio. O OSD de teclado
   só aparece em hardware que exponha o LED de luz de fundo via
   `brightnessctl`/`/sys/class/leds` (passos de ~20% e toggle).

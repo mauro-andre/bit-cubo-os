@@ -286,7 +286,21 @@ var catalogs = {
     "settings.displayArrangementEmpty": "No monitors detected.",
     "settings.displayArrangeAuto": "Automatic",
     "settings.displayArrangeHorizontal": "Side by side",
-    "settings.displayArrangeVertical": "Stacked"
+    "settings.displayArrangeVertical": "Stacked",
+    "clipboard.search": "Search clipboard…",
+    "clipboard.empty": "Clipboard history is empty",
+    "clipboard.noResults": "No matching entries",
+    "clipboard.loading": "Loading clipboard history…",
+    "clipboard.hint": "↑↓ Navigate · Enter Copy · Delete Remove · Esc Close",
+    "clipboard.itemCount": "%1 entries",
+    "clipboard.clearAll": "Clear all",
+    "clipboard.image": "Image",
+    "clipboard.remove": "Remove entry",
+    "shortcuts.clipboard": "Clipboard history",
+    "shortcuts.colorPicker": "Color picker",
+    "osd.colorCopied": "Copied %1",
+    "settings.osdShowColor": "Color picker",
+    "settings.osdShowColorDesc": "Copied color feedback"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -570,7 +584,21 @@ var catalogs = {
     "settings.displayArrangementEmpty": "Nenhum monitor detectado.",
     "settings.displayArrangeAuto": "Automático",
     "settings.displayArrangeHorizontal": "Lado a lado",
-    "settings.displayArrangeVertical": "Empilhados"
+    "settings.displayArrangeVertical": "Empilhados",
+    "clipboard.search": "Buscar no histórico…",
+    "clipboard.empty": "Histórico da área de transferência vazio",
+    "clipboard.noResults": "Nenhuma entrada encontrada",
+    "clipboard.loading": "Carregando histórico…",
+    "clipboard.hint": "↑↓ Navegar · Enter Copiar · Delete Remover · Esc Fechar",
+    "clipboard.itemCount": "%1 itens",
+    "clipboard.clearAll": "Limpar tudo",
+    "clipboard.image": "Imagem",
+    "clipboard.remove": "Remover entrada",
+    "shortcuts.clipboard": "Histórico da área de transferência",
+    "shortcuts.colorPicker": "Seletor de cor",
+    "osd.colorCopied": "Copiado %1",
+    "settings.osdShowColor": "Seletor de cor",
+    "settings.osdShowColorDesc": "Feedback da cor copiada"
   }
 };
 

@@ -282,7 +282,21 @@
     "settings.displayArrangementEmpty": "Nenhum monitor detectado.",
     "settings.displayArrangeAuto": "Automático",
     "settings.displayArrangeHorizontal": "Lado a lado",
-    "settings.displayArrangeVertical": "Empilhados"
+    "settings.displayArrangeVertical": "Empilhados",
+    "clipboard.search": "Buscar no histórico…",
+    "clipboard.empty": "Histórico da área de transferência vazio",
+    "clipboard.noResults": "Nenhuma entrada encontrada",
+    "clipboard.loading": "Carregando histórico…",
+    "clipboard.hint": "↑↓ Navegar · Enter Copiar · Delete Remover · Esc Fechar",
+    "clipboard.itemCount": "%1 itens",
+    "clipboard.clearAll": "Limpar tudo",
+    "clipboard.image": "Imagem",
+    "clipboard.remove": "Remover entrada",
+    "shortcuts.clipboard": "Histórico da área de transferência",
+    "shortcuts.colorPicker": "Seletor de cor",
+    "osd.colorCopied": "Copiado %1",
+    "settings.osdShowColor": "Seletor de cor",
+    "settings.osdShowColorDesc": "Feedback da cor copiada"
   },
   "date": {
     "daysShort": [

@@ -282,7 +282,21 @@
     "settings.displayArrangementEmpty": "No monitors detected.",
     "settings.displayArrangeAuto": "Automatic",
     "settings.displayArrangeHorizontal": "Side by side",
-    "settings.displayArrangeVertical": "Stacked"
+    "settings.displayArrangeVertical": "Stacked",
+    "clipboard.search": "Search clipboard…",
+    "clipboard.empty": "Clipboard history is empty",
+    "clipboard.noResults": "No matching entries",
+    "clipboard.loading": "Loading clipboard history…",
+    "clipboard.hint": "↑↓ Navigate · Enter Copy · Delete Remove · Esc Close",
+    "clipboard.itemCount": "%1 entries",
+    "clipboard.clearAll": "Clear all",
+    "clipboard.image": "Image",
+    "clipboard.remove": "Remove entry",
+    "shortcuts.clipboard": "Clipboard history",
+    "shortcuts.colorPicker": "Color picker",
+    "osd.colorCopied": "Copied %1",
+    "settings.osdShowColor": "Color picker",
+    "settings.osdShowColorDesc": "Copied color feedback"
   },
   "date": {
     "daysShort": [

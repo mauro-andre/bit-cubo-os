@@ -55,6 +55,7 @@ var icons = {
     "mic-mute": { "regular": "mic-mute.svg", "filled": "mic-mute.svg" },
     "eye": { "regular": "eye.svg", "filled": "eye-filled.svg" },
     "image": { "regular": "image.svg", "filled": "image-filled.svg" },
+    "clipboard": { "regular": "clipboard.svg", "filled": "clipboard-filled.svg" },
 };
 
 function resolve(name, variant, baseDir) {

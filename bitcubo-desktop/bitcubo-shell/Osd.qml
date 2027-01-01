@@ -16,9 +16,11 @@ PanelWindow {
     property bool muted: false
     property bool keepAwakeEnabled: false
     property int keepAwakeMinutes: 0
+    property string colorHex: "#000000"
 
     readonly property bool isMic: osd.kind === "mic"
     readonly property bool isKeepAwake: osd.kind === "keep-awake"
+    readonly property bool isColor: osd.kind === "color"
     readonly property string keepAwakeText: {
         if (!osd.keepAwakeEnabled)
             return I18n.tr("osd.keepAwakeOff");
@@ -99,6 +101,8 @@ PanelWindow {
             return Config.osdShowKeyboard;
         if (kind === "keep-awake")
             return Config.osdShowKeepAwake;
+        if (kind === "color")
+            return Config.osdShowColor;
         return true;
     }
 
@@ -127,6 +131,16 @@ PanelWindow {
 
     function showMic(muted) {
         show("mic", muted ? 0 : 100, muted === true);
+    }
+
+    function showColor(hex) {
+        if (!osd.kindEnabled("color"))
+            return;
+        var h = String(hex || "").trim().toUpperCase();
+        if (!/^#[0-9A-F]{6}$/.test(h))
+            return;
+        osd.colorHex = h;
+        osd.show("color", 100, false);
     }
 
     function showKeepAwake(enabled, minutes) {
@@ -187,6 +201,7 @@ PanelWindow {
             spacing: 12
 
             BitIcon {
+                visible: !osd.isColor
                 name: osd.osdIcon
                 size: 20
                 color: osd.osdColor
@@ -196,10 +211,23 @@ PanelWindow {
                 }
             }
 
+            Rectangle {
+                visible: osd.isColor
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                Layout.alignment: Qt.AlignVCenter
+                radius: 6
+                color: osd.colorHex
+                border.width: 1
+                border.color: Theme.glassBorder
+            }
+
             Text {
-                visible: osd.isMic || osd.isKeepAwake
+                visible: osd.isMic || osd.isKeepAwake || osd.isColor
                 Layout.fillWidth: true
-                text: osd.isKeepAwake ? osd.keepAwakeText : osd.micText
+                text: osd.isColor
+                    ? I18n.tr("osd.colorCopied", osd.colorHex)
+                    : (osd.isKeepAwake ? osd.keepAwakeText : osd.micText)
                 color: Theme.textPrimary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.compactStrongSize
@@ -209,7 +237,7 @@ PanelWindow {
             }
 
             Rectangle {
-                visible: !osd.isMic && !osd.isKeepAwake
+                visible: !osd.isMic && !osd.isKeepAwake && !osd.isColor
                 Layout.fillWidth: true
                 height: 6
                 radius: 3
@@ -236,7 +264,7 @@ PanelWindow {
             }
 
             Text {
-                visible: !osd.isMic && !osd.isKeepAwake
+                visible: !osd.isMic && !osd.isKeepAwake && !osd.isColor
                 Layout.preferredWidth: 40
                 horizontalAlignment: Text.AlignRight
                 text: String(osd.value) + "%"

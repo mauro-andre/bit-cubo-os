@@ -24,6 +24,16 @@ REPL = {
         '        spawn "bitcubo-shell" "ipc" "keep-awake" "toggle";\n'
         '    }'
     ),
+    "Mod+V": (
+        '    Mod+V hotkey-overlay-title="Clipboard History" {\n'
+        '        spawn "bitcubo-shell" "clipboard" "toggle";\n'
+        '    }'
+    ),
+    "Mod+Shift+C": (
+        '    Mod+Shift+C hotkey-overlay-title="Color Picker" {\n'
+        '        spawn "bitcubo-shell" "color-pick";\n'
+        '    }'
+    ),
     "Ctrl+Alt+M": (
         '    Ctrl+Alt+M hotkey-overlay-title="Task Manager" {\n'
         '        spawn "flatpak" "run" "io.missioncenter.MissionCenter";\n'

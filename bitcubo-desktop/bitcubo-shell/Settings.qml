@@ -199,6 +199,7 @@ PanelWindow {
             "label": I18n.tr("settings.sectionShortcutsShell"),
             "items": [
                 { "label": I18n.tr("shortcuts.launcher"), "keys": "Mod+Space" },
+                { "label": I18n.tr("shortcuts.clipboard"), "keys": "Mod+V" },
                 { "label": I18n.tr("shortcuts.controlCenter"), "keys": "Mod+A" },
                 { "label": I18n.tr("shortcuts.notifications"), "keys": "Mod+Ctrl+N" },
                 { "label": I18n.tr("shortcuts.settings"), "keys": "Mod+Comma" },
@@ -210,6 +211,7 @@ PanelWindow {
             "items": [
                 { "label": I18n.tr("shortcuts.lock"), "keys": "Mod+Alt+L" },
                 { "label": I18n.tr("shortcuts.keepAwake"), "keys": "Mod+Alt+I" },
+                { "label": I18n.tr("shortcuts.colorPicker"), "keys": "Mod+Shift+C" },
                 { "label": I18n.tr("shortcuts.overview"), "keys": "Mod+O" },
                 { "label": I18n.tr("shortcuts.terminal"), "keys": "Mod+T" },
                 { "label": I18n.tr("shortcuts.quit"), "keys": "Mod+Shift+E" }
@@ -342,6 +344,8 @@ PanelWindow {
             return Config.osdShowKeyboard;
         if (kind === "keepAwake")
             return Config.osdShowKeepAwake;
+        if (kind === "color")
+            return Config.osdShowColor;
         return true;
     }
 
@@ -808,7 +812,7 @@ PanelWindow {
         id: panel
         anchors.centerIn: parent
         width: Math.min(800, settings.width - 60)
-        height: Math.min(570, settings.height - 100)
+        height: Math.min(650, settings.height - 80)
         opacity: settings.contentShown ? 1 : 0
         scale: settings.contentShown ? 1 : 0.97
 
@@ -2044,7 +2048,8 @@ PanelWindow {
                                         { "kind": "mic", "title": I18n.tr("settings.osdShowMic"), "desc": I18n.tr("settings.osdShowMicDesc") },
                                         { "kind": "brightness", "title": I18n.tr("settings.osdShowBrightness"), "desc": I18n.tr("settings.osdShowBrightnessDesc") },
                                         { "kind": "keyboard", "title": I18n.tr("settings.osdShowKeyboard"), "desc": I18n.tr("settings.osdShowKeyboardDesc") },
-                                        { "kind": "keepAwake", "title": I18n.tr("settings.osdShowKeepAwake"), "desc": I18n.tr("settings.osdShowKeepAwakeDesc") }
+                                        { "kind": "keepAwake", "title": I18n.tr("settings.osdShowKeepAwake"), "desc": I18n.tr("settings.osdShowKeepAwakeDesc") },
+                                        { "kind": "color", "title": I18n.tr("settings.osdShowColor"), "desc": I18n.tr("settings.osdShowColorDesc") }
                                     ]
 
                                     delegate: RowLayout {

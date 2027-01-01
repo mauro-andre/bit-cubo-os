@@ -4,7 +4,7 @@
 > Toda validação é feita em **VM local** (QEMU em container rootless, sem sudo).
 > Instalação real: `docs/INSTALACAO.md` (máquina alvo com Kinoite).
 
-## Estado atual (31/12/2026): Bit Cubo Shell padrão
+## Estado atual (01/01/2027): Bit Cubo Shell padrão
 
 - **Shell padrão:** Bit Cubo Shell (`bitcubo-desktop/`, QML/Quickshell) via
   `bitcubo-shell.service` (`niri.service.wants/bitcubo-shell.service`); runtime próprio
@@ -20,6 +20,15 @@
   Greeter/rollback DMS (`session.json`, `~/.cache/dms/dms-colors.json`).
 - **Bit Cubo Web:** app/runtime independente (CEF `custom.3`, sem abas unificadas no shell;
   `docs/CONCEITO-ABAS-UNIFICADAS.md` arquivado).
+- **Clipboard e Color Picker:** histórico `cliphist` (texto/imagem) em overlay modal
+  (`Mod+V`) alimentado por `bitcubo-clipboard.service`/`clipboard-watch.sh`; seletor de
+  cor (`Mod+Shift+C`) via `slurp -p` + `grim -t ppm` + `wl-copy` com OSD de cor
+  (`osd.showColor`). Validado ao vivo na VM com `cliphist` estático em `~/.local/bin` e
+  QML de `~/bitcubo-desktop` (copiar por Enter/clique, remover com Delete, limpar,
+  busca/foco, OSD colorido, switch do OSD e atalhos no Settings); `cliphist`, serviço e
+  binds entram na imagem no próximo rebuild. O lock (`session lock`) agora roda em scope
+  transitório do `systemd --user` para o `swaylock` sobreviver a restart do shell, com
+  `flock` contra locks duplicados.
 - **Greeter:** continua Dux Greeter (`dms-greeter`), lendo o estado legado mantido pelo
   `sync-theme` até o Bit Cubo Greeter (pós-MVP).
 - **Validação na VM (31/12/2026):** runner próprio ativo, migração niri `bitcubo/` com

@@ -1,0 +1,14 @@
+[Unit]
+Description=Bit Cubo OS — clipboard history (cliphist)
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/bit-cubo/clipboard-watch.sh
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

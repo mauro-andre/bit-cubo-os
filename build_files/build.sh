@@ -78,6 +78,7 @@ ln -sf ../dsearch.service /usr/lib/systemd/user/default.target.wants/dsearch.ser
 mkdir -p /usr/lib/systemd/user/graphical-session.target.wants
 ln -sf ../dcal.service /usr/lib/systemd/user/graphical-session.target.wants/dcal.service
 ln -sf ../dfiles.service /usr/lib/systemd/user/graphical-session.target.wants/dfiles.service
+ln -sf ../bitcubo-clipboard.service /usr/lib/systemd/user/graphical-session.target.wants/bitcubo-clipboard.service
 
 ### Greeter: Dux Greeter (greetd + niri)
 # /etc/greetd/config.toml e niri.kdl vêm do system_files.

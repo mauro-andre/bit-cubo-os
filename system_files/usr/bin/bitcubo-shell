@@ -13,6 +13,8 @@ Comandos:
   bitcubo-shell theme [dark|light|toggle|get]
   bitcubo-shell language [auto|en_US|pt_BR|get]
   bitcubo-shell session-mode [status|bitcubo|dms]
+  bitcubo-shell clipboard [toggle|open|close]
+  bitcubo-shell color-pick
 """
 
 from __future__ import annotations
@@ -87,6 +89,7 @@ BUILTIN_DEFAULTS = {
         "showBrightness": True,
         "showKeyboard": True,
         "showKeepAwake": True,
+        "showColor": True,
     },
 }
 
@@ -102,9 +105,9 @@ MESSAGES = {
         "saved": "Saved {key} = {value}",
         "unknown_key": "Unknown key: {key}",
         "bad_value": "Invalid value for {key}: {value}",
-        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (image path or 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids), session.idleLockMinutes (0..1440; 0=never), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake (true|false)",
+        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (image path or 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids), session.idleLockMinutes (0..1440; 0=never), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake/showColor (true|false)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|session-mode|osd|sync-theme|sync-blur> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|clipboard|notifications|control-center|settings|display|session|session-mode|osd|color-pick|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
         "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -116,6 +119,8 @@ MESSAGES = {
         "session_mode_status": "Shell session: bitcubo-shell enabled={bitcubo_enabled}, active={bitcubo_active}; dms enabled={dms_enabled}, active={dms_active}",
         "session_mode_done": "Default shell session switched to {mode} (rollback: bitcubo-shell session-mode {other})",
         "session_mode_failed": "Failed to run 'systemctl --user {step}': {error}",
+        "color_missing": "Color picker requires slurp, grim and wl-copy",
+        "color_failed": "Could not capture the selected pixel",
     },
     "pt_BR": {
         "seeded": "Configuração padrão criada em {path}",
@@ -128,9 +133,9 @@ MESSAGES = {
         "saved": "Salvo {key} = {value}",
         "unknown_key": "Chave desconhecida: {key}",
         "bad_value": "Valor inválido para {key}: {value}",
-        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (caminho de imagem ou 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula), session.idleLockMinutes (0..1440; 0=nunca), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake (true|false)",
+        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (caminho de imagem ou 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula), session.idleLockMinutes (0..1440; 0=nunca), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake/showColor (true|false)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|session-mode|osd|sync-theme|sync-blur> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|clipboard|notifications|control-center|settings|display|session|session-mode|osd|color-pick|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
         "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -142,6 +147,8 @@ MESSAGES = {
         "session_mode_status": "Sessão do shell: bitcubo-shell enabled={bitcubo_enabled}, active={bitcubo_active}; dms enabled={dms_enabled}, active={dms_active}",
         "session_mode_done": "Sessão padrão do shell trocada para {mode} (rollback: bitcubo-shell session-mode {other})",
         "session_mode_failed": "Falha ao executar 'systemctl --user {step}': {error}",
+        "color_missing": "O seletor de cor requer slurp, grim e wl-copy",
+        "color_failed": "Não foi possível capturar o pixel selecionado",
     },
 }
 
@@ -346,6 +353,7 @@ def normalize(raw, system=None) -> dict:
             "showBrightness": pick_osd("showBrightness", base_osd["showBrightness"]) is True,
             "showKeyboard": pick_osd("showKeyboard", base_osd["showKeyboard"]) is True,
             "showKeepAwake": pick_osd("showKeepAwake", base_osd["showKeepAwake"]) is True,
+            "showColor": pick_osd("showColor", base_osd.get("showColor", True)) is True,
         },
     }
 
@@ -982,13 +990,16 @@ def sync_system_theme(data: dict, quiet: bool = True) -> None:
 
 def _niri_env() -> dict:
     env = _runtime_env()
-    if not env.get("NIRI_SOCKET"):
+    need = [k for k in ("NIRI_SOCKET", "WAYLAND_DISPLAY") if not env.get(k)]
+    if need:
         r = _run_quiet(["systemctl", "--user", "show-environment"], env=env)
         if r and r.returncode == 0:
             for line in r.stdout.splitlines():
-                if line.startswith("NIRI_SOCKET="):
-                    env["NIRI_SOCKET"] = line.split("=", 1)[1]
-                    break
+                if "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                if k in need and not env.get(k):
+                    env[k] = v
     return env
 
 
@@ -1569,11 +1580,21 @@ def run_session_action(action: str, lang: str) -> int:
             data, _ = ensure_settings(quiet=True)
             theme = "light" if data.get("theme") == "light" else "dark"
             args = _swaylock_args(theme, data)
+            lock_cmd = args
             if shutil.which("flock"):
                 runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
                 lock_file = str(Path(runtime) / "bitcubo-lock.lock")
-                os.execvp("flock", ["flock", "-n", lock_file] + args)
-            os.execvp("swaylock", args)
+                lock_cmd = ["flock", "-n", lock_file] + args
+            # Roda o locker num scope transitório do systemd --user para sobreviver
+            # a restart/crash do bitcubo-shell.service (senão o swaylock morre e o
+            # niri fica travado em lock sem superfície de desbloqueio).
+            if shutil.which("systemd-run") and not os.environ.get("BITCUBO_LOCK_SCOPED"):
+                env = _runtime_env()
+                env["BITCUBO_LOCK_SCOPED"] = "1"
+                os.execvpe("systemd-run",
+                           ["systemd-run", "--user", "--scope", "--quiet", "--"] + lock_cmd,
+                           env)
+            os.execvp(lock_cmd[0], lock_cmd)
         if shutil.which("loginctl"):
             os.execvp("loginctl", ["loginctl", "lock-session"])
         raise SettingsError(msg(lang, "session_usage"))
@@ -1586,6 +1607,94 @@ def run_session_action(action: str, lang: str) -> int:
     if action == "poweroff":
         os.execvp("systemctl", ["systemctl", "poweroff"])
     raise SettingsError(msg(lang, "session_usage"))
+
+
+def _ppm_first_pixel(data: bytes):
+    if not data.startswith(b"P6"):
+        return None
+    i = 0
+    n = len(data)
+    tokens = []
+    while len(tokens) < 4:
+        while i < n:
+            c = data[i:i + 1]
+            if c == b"#":
+                while i < n and data[i:i + 1] not in (b"\n", b"\r"):
+                    i += 1
+            elif c in (b" ", b"\t", b"\r", b"\n"):
+                i += 1
+            else:
+                break
+        if i >= n:
+            return None
+        j = i
+        while j < n and data[j:j + 1] not in (b" ", b"\t", b"\r", b"\n"):
+            j += 1
+        tokens.append(data[i:j])
+        i = j
+    if tokens[0] != b"P6":
+        return None
+    try:
+        maxval = int(tokens[3])
+    except (TypeError, ValueError):
+        return None
+    if data[i:i + 2] == b"\r\n":
+        i += 2
+    elif i < n and data[i:i + 1] in (b" ", b"\t", b"\r", b"\n"):
+        i += 1
+    if i + 3 > n or maxval <= 0:
+        return None
+    scale = 255.0 / maxval
+    rgb = [min(255, max(0, int(round(v * scale)))) for v in data[i:i + 3]]
+    return rgb[0], rgb[1], rgb[2]
+
+
+def run_color_pick(lang: str) -> int:
+    for tool in ("slurp", "grim", "wl-copy"):
+        if not shutil.which(tool):
+            raise SettingsError(msg(lang, "color_missing"))
+    env = _niri_env()
+    try:
+        p = subprocess.run(
+            ["slurp", "-p"], env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, timeout=120,
+        )
+    except Exception:
+        return 0
+    geom = (p.stdout or "").strip()
+    if p.returncode != 0 or not geom:
+        return 0  # cancelado pelo usuário
+    if " " not in geom:
+        geom = geom + " 1x1"
+    try:
+        g = subprocess.run(
+            ["grim", "-g", geom, "-t", "ppm", "-"], env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+    except Exception:
+        raise SettingsError(msg(lang, "color_failed"))
+    if g.returncode != 0:
+        raise SettingsError(msg(lang, "color_failed"))
+    rgb = _ppm_first_pixel(g.stdout or b"")
+    if not rgb:
+        raise SettingsError(msg(lang, "color_failed"))
+    hexv = "#{:02X}{:02X}{:02X}".format(*rgb)
+    try:
+        subprocess.run(
+            ["wl-copy"], env=env, input=hexv.encode("ascii"),
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=5,
+        )
+    except Exception:
+        pass
+    try:
+        send_ipc("osd color " + hexv)
+    except OSError:
+        pass
+    print(hexv)
+    return 0
 
 
 def _send_osd(message: str) -> None:
@@ -1843,7 +1952,7 @@ def apply_setting(data: dict, key: str, value: str, lang: str) -> str:
         return str(n)
     if key.startswith("osd.show"):
         field = key.split(".", 1)[1]
-        if field not in ("showVolume", "showMic", "showBrightness", "showKeyboard", "showKeepAwake"):
+        if field not in ("showVolume", "showMic", "showBrightness", "showKeyboard", "showKeepAwake", "showColor"):
             raise SettingsError(msg(lang, "bad_value", key=key, value=value))
         parsed = parse_bool(value)
         if parsed is None:
@@ -2098,6 +2207,25 @@ def main(argv) -> int:
                 print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
                 return 1
             return 0
+
+        if cmd == "clipboard":
+            action = args[1] if len(args) > 1 else "toggle"
+            if action not in ("toggle", "open", "close"):
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "bad_value", key="clipboard", value=action), file=sys.stderr)
+                return 2
+            try:
+                send_ipc("clipboard " + action)
+            except OSError:
+                data, lang = ensure_settings(quiet=True)
+                print(msg(lang, "ipc_unavailable", path=ipc_socket_path()), file=sys.stderr)
+                return 1
+            return 0
+
+        if cmd == "color-pick":
+            env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()
+            lang = "pt_BR" if env_lang.startswith("pt") else "en_US"
+            return run_color_pick(lang)
 
         if cmd == "notifications":
             action = args[1] if len(args) > 1 else "toggle"

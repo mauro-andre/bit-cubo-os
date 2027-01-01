@@ -266,6 +266,12 @@
       "slug": "image",
       "regular": "image.svg",
       "filled": "image-filled.svg"
+    },
+    "clipboard": {
+      "asset": "Clipboard",
+      "slug": "clipboard",
+      "regular": "clipboard.svg",
+      "filled": "clipboard-filled.svg"
     }
   }
 }

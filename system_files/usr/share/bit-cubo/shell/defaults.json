@@ -35,6 +35,7 @@
     "showMic": true,
     "showBrightness": true,
     "showKeyboard": true,
-    "showKeepAwake": true
+    "showKeepAwake": true,
+    "showColor": true
   }
 }

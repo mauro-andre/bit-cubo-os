@@ -48,6 +48,40 @@ if grep -qsE 'include.*"dms/' "$niri_cfg"; then
   fi
   echo "bit-cubo seed: niri migrado dms/ -> bitcubo/ (backup em $backup)"
 fi
+# Binds novos do clipboard/color picker em configs existentes: adiciona só as
+# teclas ausentes, uma única vez (respeita binds/remoções do usuário depois).
+binds_marker="$state/bit-cubo-binds-clipboard-color"
+if [ ! -e "$binds_marker" ]; then
+  bf="$cfg/niri/bitcubo/binds.kdl"
+  if [ -f "$bf" ] && command -v python3 >/dev/null 2>&1; then
+    python3 - "$bf" <<'PY' || true
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8", errors="replace")
+adds = [
+    ("Mod+V", '    Mod+V hotkey-overlay-title="Clipboard History" {\n'
+              '        spawn "bitcubo-shell" "clipboard" "toggle";\n'
+              '    }\n'),
+    ("Mod+Shift+C", '    Mod+Shift+C hotkey-overlay-title="Color Picker" {\n'
+                    '        spawn "bitcubo-shell" "color-pick";\n'
+                    '    }\n'),
+]
+missing = [block for key, block in adds
+           if not re.search(r'^\s*' + re.escape(key) + r'(\s|$|\{)', s, re.M)]
+if missing:
+    idx = s.find('binds {')
+    if idx >= 0:
+        nl = s.find('\n', idx)
+        at = (nl + 1) if nl >= 0 else idx + len('binds {')
+        s = s[:at] + ''.join(missing) + s[at:]
+        p.write_text(s, encoding="utf-8")
+PY
+  fi
+  mkdir -p "$state"
+  : > "$binds_marker"
+fi
+
 # Regras do Bit Cubo Web em configs niri existentes (aditivo, não sobrescreve).
 if [ ! -e "$cfg/niri/bitcubo-web.kdl" ]; then
   cp "$share/niri/bitcubo-web.kdl" "$cfg/niri/bitcubo-web.kdl"

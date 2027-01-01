@@ -176,6 +176,7 @@ ShellRoot {
                 controlCenter.close();
                 settings.close();
                 sessionMenu.close();
+                clipboard.close();
                 launcher.open();
             } else if (arg === "close") {
                 launcher.close();
@@ -184,7 +185,26 @@ ShellRoot {
                 controlCenter.close();
                 settings.close();
                 sessionMenu.close();
+                clipboard.close();
                 launcher.toggle();
+            }
+        } else if (verb === "clipboard") {
+            if (arg === "open") {
+                launcher.close();
+                notificationCenter.close();
+                controlCenter.close();
+                settings.close();
+                sessionMenu.close();
+                clipboard.open();
+            } else if (arg === "close") {
+                clipboard.close();
+            } else {
+                launcher.close();
+                notificationCenter.close();
+                controlCenter.close();
+                settings.close();
+                sessionMenu.close();
+                clipboard.toggle();
             }
         } else if (verb === "theme") {
             if (arg === "dark" || arg === "light")
@@ -199,6 +219,7 @@ ShellRoot {
                 controlCenter.close();
                 settings.close();
                 sessionMenu.close();
+                clipboard.close();
                 notificationCenter.open();
             } else if (arg === "close") {
                 notificationCenter.close();
@@ -206,6 +227,7 @@ ShellRoot {
                 controlCenter.close();
                 settings.close();
                 sessionMenu.close();
+                clipboard.close();
                 notificationCenter.toggle();
             }
         } else if (verb === "control-center" || verb === "controlcenter") {
@@ -213,6 +235,7 @@ ShellRoot {
                 notificationCenter.close();
                 settings.close();
                 sessionMenu.close();
+                clipboard.close();
                 controlCenter.open();
             } else if (arg === "close") {
                 controlCenter.close();
@@ -220,6 +243,7 @@ ShellRoot {
                 notificationCenter.close();
                 settings.close();
                 sessionMenu.close();
+                clipboard.close();
                 controlCenter.toggle();
             }
         } else if (verb === "settings") {
@@ -229,6 +253,7 @@ ShellRoot {
                 notificationCenter.close();
                 controlCenter.close();
                 sessionMenu.close();
+                clipboard.close();
                 settings.open(page);
             } else if (arg === "close") {
                 settings.close();
@@ -237,6 +262,7 @@ ShellRoot {
                 notificationCenter.close();
                 controlCenter.close();
                 sessionMenu.close();
+                clipboard.close();
                 settings.toggle();
             }
         } else if (verb === "session-menu" || verb === "powermenu") {
@@ -245,6 +271,7 @@ ShellRoot {
                 notificationCenter.close();
                 controlCenter.close();
                 settings.close();
+                clipboard.close();
                 sessionMenu.open();
             } else if (arg === "close") {
                 sessionMenu.close();
@@ -253,6 +280,7 @@ ShellRoot {
                 notificationCenter.close();
                 controlCenter.close();
                 settings.close();
+                clipboard.close();
                 sessionMenu.toggle();
             }
         } else if (verb === "osd") {
@@ -264,6 +292,8 @@ ShellRoot {
                 osd.showKbdBrightness(Number(parts[2] || 0));
             else if (arg === "mic")
                 osd.showMic(String(parts[2] || "0") === "1");
+            else if (arg === "color")
+                osd.showColor(String(parts[2] || ""));
             else if (arg === "hide")
                 osd.hide();
         } else if (verb === "dnd") {
@@ -404,6 +434,11 @@ ShellRoot {
 
     Launcher {
         id: launcher
+        screen: root.focusedScreen
+    }
+
+    Clipboard {
+        id: clipboard
         screen: root.focusedScreen
     }
 

@@ -108,6 +108,7 @@ QtObject {
     readonly property bool osdShowBrightness: root._osdFlag("showBrightness")
     readonly property bool osdShowKeyboard: root._osdFlag("showKeyboard")
     readonly property bool osdShowKeepAwake: root._osdFlag("showKeepAwake")
+    readonly property bool osdShowColor: root._osdFlag("showColor")
 
     function _osdFlag(key) {
         var o = root.data && root.data.osd ? root.data.osd : null;
@@ -156,7 +157,8 @@ QtObject {
                 "showMic": true,
                 "showBrightness": true,
                 "showKeyboard": true,
-                "showKeepAwake": true
+                "showKeepAwake": true,
+                "showColor": true
             }
         };
     }
@@ -210,7 +212,8 @@ QtObject {
                 "showMic": true,
                 "showBrightness": true,
                 "showKeyboard": true,
-                "showKeepAwake": true
+                "showKeepAwake": true,
+                "showColor": true
             }
         };
         if (out.theme !== "dark" && out.theme !== "light")
@@ -288,7 +291,7 @@ QtObject {
         if (!isFinite(dur))
             dur = root.defaultOsdDurationMs;
         out.osd.durationMs = Math.max(root.osdDurationMin, Math.min(root.osdDurationMax, Math.round(dur)));
-        var osdFlags = ["showVolume", "showMic", "showBrightness", "showKeyboard", "showKeepAwake"];
+        var osdFlags = ["showVolume", "showMic", "showBrightness", "showKeyboard", "showKeepAwake", "showColor"];
         for (var oi = 0; oi < osdFlags.length; oi++) {
             var fk = osdFlags[oi];
             var fv = srcOsd[fk] !== undefined ? srcOsd[fk] : (sysOsd[fk] !== undefined ? sysOsd[fk] : true);
@@ -469,7 +472,7 @@ QtObject {
 
     function setOsdShow(kind, value) {
         var field = "show" + String(kind || "").charAt(0).toUpperCase() + String(kind || "").slice(1);
-        if (["showVolume", "showMic", "showBrightness", "showKeyboard", "showKeepAwake"].indexOf(field) < 0)
+        if (["showVolume", "showMic", "showBrightness", "showKeyboard", "showKeepAwake", "showColor"].indexOf(field) < 0)
             return false;
         var v = value === true;
         if (root._osdFlag(field) === v)
