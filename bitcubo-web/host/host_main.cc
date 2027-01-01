@@ -1,3 +1,7 @@
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -44,21 +48,47 @@ int main(int argc, char* argv[]) {
   CefString(&settings.cache_path) = profile_path + "/cache";
 
   const std::string socket_path = bitcubo::DefaultSocketPath();
+  // Instância única: segura um flock durante toda a vida do processo para que
+  // dois hosts nunca abram o mesmo perfil CEF (em corrida com o CLI antigo ou
+  // lançamento manual). O lock é liberado automaticamente pelo kernel na saída.
+  const std::string lock_path = socket_path + ".lock";
+  std::error_code lock_ec;
+  std::filesystem::create_directories(
+      std::filesystem::path(lock_path).parent_path(), lock_ec);
+  int lock_fd = open(lock_path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+  if (lock_fd < 0) {
+    std::fprintf(stderr, "bitcubo-web-host: cannot open lock %s\n",
+                 lock_path.c_str());
+    return 1;
+  }
+  if (flock(lock_fd, LOCK_EX | LOCK_NB) != 0) {
+    std::fprintf(stderr,
+                 "bitcubo-web-host: another host is already running (%s)\n",
+                 socket_path.c_str());
+    close(lock_fd);
+    return 1;
+  }
+
   if (bitcubo::IsSocketActive(socket_path)) {
     std::fprintf(stderr,
                  "bitcubo-web-host: another host is already running (%s)\n",
                  socket_path.c_str());
+    close(lock_fd);
     return 1;
   }
 
   CefRefPtr<bitcubo::HostApp> app(new bitcubo::HostApp);
 
   if (!CefInitialize(main_args, settings, app.get(), nullptr)) {
+    close(lock_fd);
     return CefGetExitCode();
   }
 
-  CefRunMessageLoop();
+  if (!app->IpcFailed()) {
+    CefRunMessageLoop();
+  }
   bitcubo::StopHostIpc();
   CefShutdown();
-  return 0;
+  close(lock_fd);
+  return app->IpcFailed() ? 1 : 0;
 }

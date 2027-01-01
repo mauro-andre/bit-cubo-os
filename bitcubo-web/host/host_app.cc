@@ -7,9 +7,19 @@
 #include "host_window.h"
 #include "include/base/cef_logging.h"
 #include "include/cef_command_line.h"
+#include "include/cef_task.h"
 #include "include/wrapper/cef_helpers.h"
 
 namespace bitcubo {
+namespace {
+
+class QuitHostTask : public CefTask {
+ public:
+  void Execute() override { CefQuitMessageLoop(); }
+  IMPLEMENT_REFCOUNTING(QuitHostTask);
+};
+
+}  // namespace
 
 HostApp::HostApp() = default;
 
@@ -19,6 +29,11 @@ void HostApp::OnContextInitialized() {
   std::string error;
   if (!StartHostIpc(&error)) {
     LOG(ERROR) << "[bitcubo-web] failed to start IPC server: " << error;
+    ipc_failed_.store(true);
+    // Sem IPC não há como abrir janelas: sai em vez de ficar vivo em segundo
+    // plano segurando o perfil CEF (o que causaria "Profile error" no próximo
+    // lançamento).
+    CefPostTask(TID_UI, new QuitHostTask());
     return;
   }
 

@@ -1,6 +1,7 @@
 use std::env;
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
+use std::os::unix::io::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
@@ -75,6 +76,45 @@ fn ensure_parent(path: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Serializa a verificação/criação do host CEF entre processos concorrentes
+/// (`bitcubo-web open` chamado duas vezes em rápida sucessão). Sem isso, dois
+/// hosts disputam o socket e o perfil CEF, gerando janelas de "Profile error"
+/// e um host órfão sem IPC.
+struct SpawnLock {
+    file: File,
+}
+
+impl Drop for SpawnLock {
+    fn drop(&mut self) {
+        unsafe {
+            libc::flock(self.file.as_raw_fd(), libc::LOCK_UN);
+        }
+    }
+}
+
+fn acquire_spawn_lock(paths: &Paths) -> Result<SpawnLock, String> {
+    let lock_path = paths.socket_path.with_extension("spawn.lock");
+    ensure_parent(&lock_path)?;
+    let file = OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .open(&lock_path)
+        .map_err(|e| format!("open spawn lock {}: {}", lock_path.display(), e))?;
+    let fd = file.as_raw_fd();
+    loop {
+        if unsafe { libc::flock(fd, libc::LOCK_EX) } == 0 {
+            break;
+        }
+        let err = std::io::Error::last_os_error();
+        if err.kind() == std::io::ErrorKind::Interrupted {
+            continue;
+        }
+        return Err(format!("flock {}: {}", lock_path.display(), err));
+    }
+    Ok(SpawnLock { file })
+}
+
 fn spawn_host(paths: &Paths) -> Result<std::process::Child, String> {
     if !paths.host_bin.exists() {
         return Err(format!(
@@ -136,12 +176,15 @@ fn spawn_host(paths: &Paths) -> Result<std::process::Child, String> {
 }
 
 pub fn ensure_host(paths: &Paths) -> Result<(), String> {
+    let _lock = acquire_spawn_lock(paths)?;
     if is_socket_active(paths) {
         return Ok(());
     }
 
     let mut child = spawn_host(paths)?;
-    let deadline = Instant::now() + Duration::from_secs(10);
+    // O primeiro CEF da sessão (perfil frio, cache vazio) pode levar alguns
+    // segundos para subir; espera folgada para não deixar host sem janela.
+    let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline {
         if is_socket_active(paths) {
             return Ok(());
