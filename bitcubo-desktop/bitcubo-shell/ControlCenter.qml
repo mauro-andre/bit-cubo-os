@@ -23,6 +23,9 @@ PanelWindow {
     // Wi-Fi: rede aguardando senha (quando desconhecida e protegida)
     property var wifiPromptTarget: null
     property string wifiPassword: ""
+    // Seção expandida no painel: "" | "wifi" | "bluetooth".
+    // Wi-Fi/Bluetooth só escaneiam enquanto a respectiva seção está aberta.
+    property string expandedSection: ""
 
     // Perfis de energia (power-profiles-daemon)
     property bool powerProfilesAvailable: false
@@ -229,20 +232,42 @@ PanelWindow {
             SystemStatus.connectWifi(target, psk);
     }
 
+    function syncNetworkScanning() {
+        var wifiOn = cc.opened && cc.expandedSection === "wifi"
+            && SystemStatus.wifiAvailable && SystemStatus.wifiEnabled;
+        var btOn = cc.opened && cc.expandedSection === "bluetooth"
+            && SystemStatus.btAvailable && SystemStatus.btEnabled;
+        SystemStatus.scanWifi(wifiOn);
+        SystemStatus.scanBluetooth(btOn);
+    }
+
+    function toggleSection(section) {
+        var sec = String(section || "");
+        if (cc.expandedSection === sec) {
+            cc.expandedSection = "";
+            if (sec === "wifi")
+                cc.cancelWifiPrompt();
+        } else {
+            cc.expandedSection = sec;
+            if (sec === "bluetooth")
+                cc.cancelWifiPrompt();
+        }
+        cc.syncNetworkScanning();
+    }
+
     function open() {
         hideTimer.stop();
         cc.opened = true;
         cc.contentShown = false;
         cc.slide = 16;
+        cc.expandedSection = "";
         cc.wifiPromptTarget = null;
         cc.wifiPassword = "";
+        cc.syncNetworkScanning();
         cc.refreshBrightness();
         Updates.refreshStatus();
         if (!powerProfilesDetect.running)
             powerProfilesDetect.running = true;
-        SystemStatus.scanWifi(true);
-        if (SystemStatus.btAvailable && SystemStatus.btEnabled)
-            SystemStatus.scanBluetooth(true);
         Qt.callLater(function() {
             if (cc.opened) {
                 cc.contentShown = true;
@@ -255,10 +280,10 @@ PanelWindow {
     function close() {
         if (!cc.opened)
             return;
+        cc.expandedSection = "";
         cc.wifiPromptTarget = null;
         cc.wifiPassword = "";
-        SystemStatus.scanWifi(false);
-        SystemStatus.scanBluetooth(false);
+        cc.syncNetworkScanning();
         cc.contentShown = false;
         cc.slide = 16;
         hideTimer.restart();
@@ -396,7 +421,9 @@ PanelWindow {
                 ToggleTile {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 64
-                    icon: SystemStatus.wifiEnabled ? "wifi" : "wifi-off"
+                    icon: !SystemStatus.wifiEnabled
+                        ? "wifi-off"
+                        : (SystemStatus.connectedWifi ? SystemStatus.connectedWifiIcon : "wifi")
                     label: I18n.tr("controlCenter.wifi")
                     subtitle: !SystemStatus.wifiAvailable
                         ? I18n.tr("controlCenter.noWifi")
@@ -406,11 +433,13 @@ PanelWindow {
                     active: SystemStatus.wifiEnabled
                     tileEnabled: SystemStatus.wifiAvailable
                     onClicked: {
+                        var willBeOn = !SystemStatus.wifiEnabled;
                         SystemStatus.toggleWifi();
-                        Qt.callLater(function() {
-                            if (cc.opened && SystemStatus.wifiAvailable && SystemStatus.wifiEnabled)
-                                SystemStatus.scanWifi(true);
-                        });
+                        if (!willBeOn && cc.expandedSection === "wifi") {
+                            cc.expandedSection = "";
+                            cc.cancelWifiPrompt();
+                        }
+                        cc.syncNetworkScanning();
                     }
                 }
 
@@ -425,11 +454,11 @@ PanelWindow {
                     active: SystemStatus.btEnabled
                     tileEnabled: SystemStatus.btAvailable
                     onClicked: {
+                        var willBeOn = !SystemStatus.btEnabled;
                         SystemStatus.toggleBluetooth();
-                        Qt.callLater(function() {
-                            if (cc.opened && SystemStatus.btAvailable && SystemStatus.btEnabled)
-                                SystemStatus.scanBluetooth(true);
-                        });
+                        if (!willBeOn && cc.expandedSection === "bluetooth")
+                            cc.expandedSection = "";
+                        cc.syncNetworkScanning();
                     }
                 }
 
@@ -607,7 +636,7 @@ PanelWindow {
 
                     BitIcon {
                         name: SystemStatus.netSummary.connected
-                            ? (SystemStatus.netSummary.type === "wifi" ? "wifi" : "cable")
+                            ? (SystemStatus.netSummary.type === "wifi" ? SystemStatus.connectedWifiIcon : "cable")
                             : (SystemStatus.wifiAvailable ? "wifi-off" : "cable")
                         size: 18
                         color: SystemStatus.netSummary.connected ? Theme.accent : Theme.textSecondary
@@ -674,38 +703,74 @@ PanelWindow {
                     width: parent.width - 20
                     spacing: 6
 
-                    RowLayout {
+                    Rectangle {
                         width: parent.width
-                        spacing: 8
+                        height: 30
+                        radius: 7
+                        color: wifiHeaderMouse.containsMouse ? Theme.hoverBg : "transparent"
 
-                        BitIcon {
-                            name: "wifi"
-                            size: 16
-                            color: Theme.textPrimary
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 2
+                            anchors.rightMargin: 2
+                            spacing: 8
+
+                            BitIcon {
+                                name: SystemStatus.connectedWifi ? SystemStatus.connectedWifiIcon : "wifi"
+                                size: 16
+                                color: SystemStatus.netSummary.type === "wifi" && SystemStatus.netSummary.connected
+                                    ? Theme.accent
+                                    : Theme.textPrimary
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: I18n.tr("controlCenter.wifiNetworks")
+                                color: Theme.textPrimary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.compactStrongSize
+                                font.weight: Theme.compactStrongWeight
+                            }
+
+                            Text {
+                                visible: cc.expandedSection === "wifi"
+                                    && SystemStatus.wifiDevice
+                                    && SystemStatus.wifiDevice.scannerEnabled === true
+                                text: I18n.tr("controlCenter.scanning")
+                                color: Theme.textSecondary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.captionSize
+                                font.weight: Theme.captionWeight
+                            }
+
+                            BitIcon {
+                                name: "chevron-down"
+                                size: 14
+                                color: Theme.textSecondary
+                                rotation: cc.expandedSection === "wifi" ? 180 : 0
+
+                                Behavior on rotation {
+                                    NumberAnimation {
+                                        duration: Theme.effectiveDurFast
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: Theme.curveStandard
+                                    }
+                                }
+                            }
                         }
 
-                        Text {
-                            Layout.fillWidth: true
-                            text: I18n.tr("controlCenter.wifiNetworks")
-                            color: Theme.textPrimary
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.compactStrongSize
-                            font.weight: Theme.compactStrongWeight
-                        }
-
-                        Text {
-                            visible: SystemStatus.wifiDevice && SystemStatus.wifiDevice.scannerEnabled === true
-                            text: I18n.tr("controlCenter.scanning")
-                            color: Theme.textSecondary
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.captionSize
-                            font.weight: Theme.captionWeight
+                        MouseArea {
+                            id: wifiHeaderMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: cc.toggleSection("wifi")
                         }
                     }
 
                     // Prompt de senha para rede desconhecida/protegida
                     Column {
-                        visible: cc.wifiPromptTarget !== null
+                        visible: cc.expandedSection === "wifi" && cc.wifiPromptTarget !== null
                         width: parent.width
                         spacing: 6
 
@@ -787,7 +852,7 @@ PanelWindow {
 
                     // Lista de redes disponíveis
                     Item {
-                        visible: cc.wifiPromptTarget === null
+                        visible: cc.expandedSection === "wifi" && cc.wifiPromptTarget === null
                         width: parent.width
                         height: {
                             var n = SystemStatus.wifiNetworks.length;
@@ -819,7 +884,7 @@ PanelWindow {
                                     spacing: 8
 
                                     BitIcon {
-                                        name: "wifi"
+                                        name: SystemStatus.wifiIconFor(modelData ? modelData.signalStrength : 0)
                                         size: 16
                                         color: modelData.connected === true
                                             ? Theme.accent
@@ -907,37 +972,71 @@ PanelWindow {
                     width: parent.width - 20
                     spacing: 6
 
-                    RowLayout {
+                    Rectangle {
                         width: parent.width
-                        spacing: 8
+                        height: 30
+                        radius: 7
+                        color: btHeaderMouse.containsMouse ? Theme.hoverBg : "transparent"
 
-                        BitIcon {
-                            name: "bluetooth"
-                            size: 16
-                            color: Theme.textPrimary
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 2
+                            anchors.rightMargin: 2
+                            spacing: 8
+
+                            BitIcon {
+                                name: "bluetooth"
+                                size: 16
+                                color: Theme.textPrimary
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: I18n.tr("controlCenter.bluetoothDevices")
+                                color: Theme.textPrimary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.compactStrongSize
+                                font.weight: Theme.compactStrongWeight
+                            }
+
+                            Text {
+                                visible: cc.expandedSection === "bluetooth"
+                                    && SystemStatus.btAvailable && SystemStatus.btAdapter
+                                    && SystemStatus.btAdapter.discovering === true
+                                text: I18n.tr("controlCenter.scanning")
+                                color: Theme.textSecondary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.captionSize
+                                font.weight: Theme.captionWeight
+                            }
+
+                            BitIcon {
+                                name: "chevron-down"
+                                size: 14
+                                color: Theme.textSecondary
+                                rotation: cc.expandedSection === "bluetooth" ? 180 : 0
+
+                                Behavior on rotation {
+                                    NumberAnimation {
+                                        duration: Theme.effectiveDurFast
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: Theme.curveStandard
+                                    }
+                                }
+                            }
                         }
 
-                        Text {
-                            Layout.fillWidth: true
-                            text: I18n.tr("controlCenter.bluetoothDevices")
-                            color: Theme.textPrimary
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.compactStrongSize
-                            font.weight: Theme.compactStrongWeight
-                        }
-
-                        Text {
-                            visible: SystemStatus.btAvailable && SystemStatus.btAdapter
-                                && SystemStatus.btAdapter.discovering === true
-                            text: I18n.tr("controlCenter.scanning")
-                            color: Theme.textSecondary
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.captionSize
-                            font.weight: Theme.captionWeight
+                        MouseArea {
+                            id: btHeaderMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: cc.toggleSection("bluetooth")
                         }
                     }
 
                     Item {
+                        visible: cc.expandedSection === "bluetooth"
                         width: parent.width
                         height: {
                             var n = SystemStatus.btDevices.length;

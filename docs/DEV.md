@@ -41,6 +41,15 @@
   testado ao vivo com Enter vazio, Caps Lock e senha errada/certa).
 - **Greeter:** continua Dux Greeter (`dms-greeter`), lendo o estado legado mantido pelo
   `sync-theme` até o Bit Cubo Greeter (pós-MVP).
+- **Ajustes pós-migração no laptop (01/01/2027):** `seed.sh` restaura binds de
+  mídia/brilho/touchpad perdidos na migração antiga DMS→bitcubo (marcador
+  `bit-cubo-binds-media`), o `niri-binds-cleanup` mapeia esses blocos no REPL, o layout
+  de teclado é configurável em Configurações → Teclado (`bitcubo-shell keyboard set`,
+  recarrega o niri ao vivo), o Control Center recolhe Wi-Fi/Bluetooth e só escaneia ao
+  expandir, há páginas de Wi-Fi/Bluetooth nas Configurações, ícones de sinal Wi-Fi em 4
+  níveis (`wifi-1`…`wifi-4`) na barra/lista e a bateria usa `percentage` normalizado do
+  Quickshell (corrige 1% fixo). Validado ao vivo na VM (páginas, troca de layout ao vivo,
+  OSD por IPC, seed/cleanup com binds DMS legados).
 - **Validação na VM (31/12/2026):** runner próprio ativo, migração niri `bitcubo/` com
   backup, `session-mode` dms↔bitcubo testado ida e volta, blur/tema sincronizando em
   `bitcubo/layout.kdl` e `bitcubo/colors.kdl`, screenshot nativo do niri gerando arquivo.

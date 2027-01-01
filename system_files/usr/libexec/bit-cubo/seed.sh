@@ -98,6 +98,98 @@ PY
   : > "$kbd_marker"
 fi
 
+# Binds essenciais de mídia/brilho/touchpad: a migração DMS->bitcubo antiga
+# removia blocos que chamavam "dms" sem equivalente no REPL do cleanup; garante
+# esses atalhos (uma vez) copiando os blocos canônicos se a tecla não existir.
+media_marker="$state/bit-cubo-binds-media"
+if [ ! -e "$media_marker" ]; then
+  uf="$cfg/niri/bitcubo/binds.kdl"
+  sf="$share/niri/bitcubo/binds.kdl"
+  if [ -f "$uf" ] && [ -f "$sf" ] && command -v python3 >/dev/null 2>&1; then
+    python3 - "$uf" "$sf" <<'PY' || true
+import re, sys
+from pathlib import Path
+
+user_path, sys_path = Path(sys.argv[1]), Path(sys.argv[2])
+wanted = [
+    "XF86AudioRaiseVolume", "XF86AudioLowerVolume", "XF86AudioMute",
+    "XF86AudioMicMute", "XF86AudioPause", "XF86AudioPlay",
+    "XF86AudioPrev", "XF86AudioNext", "XF86AudioStop",
+    "Ctrl+XF86AudioRaiseVolume", "Ctrl+XF86AudioLowerVolume",
+    "XF86MonBrightnessUp", "XF86MonBrightnessDown",
+    "XF86KbdBrightnessUp", "XF86KbdBrightnessDown",
+    "XF86KbdLightOnOff", "XF86TouchpadToggle",
+]
+
+def parse_blocks(text):
+    lines = text.splitlines()
+    blocks = {}
+    in_binds = False
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not in_binds:
+            if line.strip() == "binds {":
+                in_binds = True
+            i += 1
+            continue
+        if line.startswith("}"):
+            break
+        stripped = line.strip()
+        if not stripped or stripped.startswith("//"):
+            i += 1
+            continue
+        if "{" in line and line.startswith("    ") and not line.startswith("        "):
+            block = [line]
+            depth = line.count("{") - line.count("}")
+            j = i + 1
+            while depth > 0 and j < len(lines):
+                block.append(lines[j])
+                depth += lines[j].count("{") - lines[j].count("}")
+                j += 1
+            key = stripped.split()[0]
+            blocks[key] = "\n".join(block)
+            i = j
+            continue
+        i += 1
+    return blocks
+
+user_text = user_path.read_text(encoding="utf-8", errors="replace")
+sys_blocks = parse_blocks(sys_path.read_text(encoding="utf-8", errors="replace"))
+missing = []
+for key in wanted:
+    if re.search(r'^\s*' + re.escape(key) + r'(?=\s|\{)', user_text, re.M):
+        continue
+    blk = sys_blocks.get(key)
+    if blk:
+        missing.append(blk)
+if missing:
+    lines = user_text.splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        if line.strip() == "binds {":
+            start = i
+            break
+    if start is not None:
+        depth = 0
+        close_idx = None
+        for i in range(start, len(lines)):
+            depth += lines[i].count("{") - lines[i].count("}")
+            if depth <= 0:
+                close_idx = i
+                break
+        if close_idx is not None:
+            block_lines = []
+            for blk in missing:
+                block_lines.extend(blk.splitlines())
+            lines[close_idx:close_idx] = block_lines
+            user_path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+PY
+  fi
+  mkdir -p "$state"
+  : > "$media_marker"
+fi
+
 # Binds novos do clipboard/color picker em configs existentes: adiciona só as
 # teclas ausentes, uma única vez (respeita binds/remoções do usuário depois).
 binds_marker="$state/bit-cubo-binds-clipboard-color"

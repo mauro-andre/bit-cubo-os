@@ -1455,7 +1455,9 @@ PanelWindow {
 
         readonly property string networkIcon: {
             if (SystemStatus.netSummary.connected)
-                return SystemStatus.netSummary.type === "wifi" ? "wifi" : "cable";
+                return SystemStatus.netSummary.type === "wifi"
+                    ? SystemStatus.connectedWifiIcon
+                    : "cable";
             if (SystemStatus.wifiAvailable)
                 return "wifi-off";
             return "cable";

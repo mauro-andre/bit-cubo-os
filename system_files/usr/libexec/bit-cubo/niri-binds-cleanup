@@ -39,6 +39,81 @@ REPL = {
         '        spawn "flatpak" "run" "io.missioncenter.MissionCenter";\n'
         '    }'
     ),
+    "XF86AudioRaiseVolume": (
+        '    XF86AudioRaiseVolume allow-when-locked=true {\n'
+        '        spawn "bitcubo-shell" "osd" "volume" "up";\n'
+        '    }'
+    ),
+    "XF86AudioLowerVolume": (
+        '    XF86AudioLowerVolume allow-when-locked=true {\n'
+        '        spawn "bitcubo-shell" "osd" "volume" "down";\n'
+        '    }'
+    ),
+    "XF86AudioMute": (
+        '    XF86AudioMute allow-when-locked=true {\n'
+        '        spawn "bitcubo-shell" "osd" "volume" "mute";\n'
+        '    }'
+    ),
+    "XF86AudioMicMute": (
+        '    XF86AudioMicMute allow-when-locked=true {\n'
+        '        spawn "bitcubo-shell" "osd" "mic-mute" "toggle";\n'
+        '    }'
+    ),
+    "XF86AudioPause": (
+        '    XF86AudioPause allow-when-locked=true { spawn "playerctl" "play-pause"; }'
+    ),
+    "XF86AudioPlay": (
+        '    XF86AudioPlay allow-when-locked=true { spawn "playerctl" "play-pause"; }'
+    ),
+    "XF86AudioPrev": (
+        '    XF86AudioPrev allow-when-locked=true { spawn "playerctl" "previous"; }'
+    ),
+    "XF86AudioNext": (
+        '    XF86AudioNext allow-when-locked=true { spawn "playerctl" "next"; }'
+    ),
+    "XF86AudioStop": (
+        '    XF86AudioStop allow-when-locked=true { spawn "playerctl" "stop"; }'
+    ),
+    "Ctrl+XF86AudioRaiseVolume": (
+        '    Ctrl+XF86AudioRaiseVolume allow-when-locked=true {\n'
+        '        spawn "playerctl" "volume" "0.03+";\n'
+        '    }'
+    ),
+    "Ctrl+XF86AudioLowerVolume": (
+        '    Ctrl+XF86AudioLowerVolume allow-when-locked=true {\n'
+        '        spawn "playerctl" "volume" "0.03-";\n'
+        '    }'
+    ),
+    "XF86MonBrightnessUp": (
+        '    XF86MonBrightnessUp allow-when-locked=true {\n'
+        '        spawn "bitcubo-shell" "osd" "brightness" "up";\n'
+        '    }'
+    ),
+    "XF86MonBrightnessDown": (
+        '    XF86MonBrightnessDown allow-when-locked=true {\n'
+        '        spawn "bitcubo-shell" "osd" "brightness" "down";\n'
+        '    }'
+    ),
+    "XF86KbdBrightnessUp": (
+        '    XF86KbdBrightnessUp allow-when-locked=true {\n'
+        '        spawn "bitcubo-shell" "osd" "kbd-brightness" "up";\n'
+        '    }'
+    ),
+    "XF86KbdBrightnessDown": (
+        '    XF86KbdBrightnessDown allow-when-locked=true {\n'
+        '        spawn "bitcubo-shell" "osd" "kbd-brightness" "down";\n'
+        '    }'
+    ),
+    "XF86KbdLightOnOff": (
+        '    XF86KbdLightOnOff allow-when-locked=true repeat=false {\n'
+        '        spawn "bitcubo-shell" "osd" "kbd-brightness" "toggle";\n'
+        '    }'
+    ),
+    "XF86TouchpadToggle": (
+        '    XF86TouchpadToggle allow-when-locked=true repeat=false {\n'
+        '        spawn "niri" "msg" "action" "toggle-touchpad";\n'
+        '    }'
+    ),
     "Print": '    Print hotkey-overlay-title="Screenshot" { screenshot; }',
     "Ctrl+Print": (
         '    Ctrl+Print hotkey-overlay-title="Screenshot: Full Screen" {\n'

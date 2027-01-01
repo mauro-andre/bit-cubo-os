@@ -145,6 +145,26 @@
       "slug": "wifi_1",
       "regular": "wifi.svg"
     },
+    "wifi-4": {
+      "asset": "WiFi 1",
+      "slug": "wifi_1",
+      "regular": "wifi-4.svg"
+    },
+    "wifi-3": {
+      "asset": "WiFi 2",
+      "slug": "wifi_2",
+      "regular": "wifi-3.svg"
+    },
+    "wifi-2": {
+      "asset": "WiFi 3",
+      "slug": "wifi_3",
+      "regular": "wifi-2.svg"
+    },
+    "wifi-1": {
+      "asset": "WiFi 4",
+      "slug": "wifi_4",
+      "regular": "wifi-1.svg"
+    },
     "window-new": {
       "asset": "Window New",
       "slug": "window_new",

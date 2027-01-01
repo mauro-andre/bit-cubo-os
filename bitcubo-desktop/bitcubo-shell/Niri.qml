@@ -397,6 +397,11 @@ Item {
         }
     }
 
+    function refreshKeyboardLayouts() {
+        if (!layoutsProc.running)
+            layoutsProc.running = true;
+    }
+
     Process {
         id: layoutsProc
         command: ["niri", "msg", "--json", "keyboard-layouts"]

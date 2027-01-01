@@ -16,6 +16,10 @@ PanelWindow {
     property string currentPage: "appearance"
     property var niri: null
 
+    // Wi-Fi/Bluetooth nas configurações (escaneiam só enquanto a página está aberta)
+    property var wifiPromptTarget: null
+    property string wifiPassword: ""
+
     WlrLayershell.namespace: "bitcubo-shell-settings"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: settings.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -44,6 +48,7 @@ PanelWindow {
                 { "id": "wallpaper", "icon": "image", "label": I18n.tr("settings.wallpaper") },
                 { "id": "display", "icon": "display", "label": I18n.tr("settings.display") },
                 { "id": "bar", "icon": "column", "label": I18n.tr("settings.bar") },
+                { "id": "keyboard", "icon": "keyboard", "label": I18n.tr("settings.keyboard") },
                 { "id": "osd", "icon": "eye", "label": I18n.tr("settings.osd") }
             ]
         },
@@ -54,6 +59,14 @@ PanelWindow {
                 { "id": "launcher", "icon": "apps", "label": I18n.tr("settings.launcher") },
                 { "id": "notifications", "icon": "bell", "label": I18n.tr("settings.notifications") },
                 { "id": "shortcuts", "icon": "keyboard", "label": I18n.tr("settings.shortcuts") }
+            ]
+        },
+        {
+            "id": "connectivity",
+            "label": I18n.tr("settings.groupConnectivity"),
+            "pages": [
+                { "id": "wifi", "icon": "wifi", "label": I18n.tr("settings.wifi") },
+                { "id": "bluetooth", "icon": "bluetooth", "label": I18n.tr("settings.bluetooth") }
             ]
         },
         {
@@ -237,6 +250,103 @@ PanelWindow {
         var kl = settings.niri ? settings.niri.keyboardLayouts : null;
         var i = kl ? Number(kl.current_idx) : 0;
         return isFinite(i) ? Math.max(0, Math.round(i)) : 0;
+    }
+
+    readonly property var keyboardLayoutOptions: [
+        {
+            "value": "br,us",
+            "label": I18n.tr("settings.kbdBrUs"),
+            "desc": I18n.tr("settings.kbdBrUsDesc")
+        },
+        {
+            "value": "us,br",
+            "label": I18n.tr("settings.kbdUsBr"),
+            "desc": I18n.tr("settings.kbdUsBrDesc")
+        },
+        {
+            "value": "br",
+            "label": I18n.tr("settings.kbdBrOnly"),
+            "desc": I18n.tr("settings.kbdBrOnlyDesc")
+        },
+        {
+            "value": "us",
+            "label": I18n.tr("settings.kbdUsOnly"),
+            "desc": I18n.tr("settings.kbdUsOnlyDesc")
+        }
+    ]
+
+    function keyboardLayoutCode(name) {
+        var n = String(name || "").toLowerCase();
+        if (n.indexOf("portug") >= 0 || n === "br" || n.indexOf("brazil") >= 0)
+            return "br";
+        if (n.indexOf("english") >= 0 || n === "us" || n.indexOf("united states") >= 0)
+            return "us";
+        return "";
+    }
+
+    function keyboardLayoutCodes() {
+        var names = settings.keyboardLayoutNames || [];
+        var codes = [];
+        for (var i = 0; i < names.length; i++) {
+            var c = settings.keyboardLayoutCode(names[i]);
+            if (c.length > 0)
+                codes.push(c);
+        }
+        return codes.join(",");
+    }
+
+    function refreshKeyboardLayouts() {
+        if (settings.niri && typeof settings.niri.refreshKeyboardLayouts === "function")
+            settings.niri.refreshKeyboardLayouts();
+    }
+
+    function setKeyboardLayouts(codes) {
+        var value = String(codes || "").trim();
+        if (value.length === 0)
+            return;
+        Quickshell.execDetached([settings.shellCli, "keyboard", "set", value]);
+        keyboardReloadTimer.restart();
+    }
+
+    function syncNetworkScanning() {
+        var wifiOn = settings.opened && settings.currentPage === "wifi"
+            && SystemStatus.wifiAvailable && SystemStatus.wifiEnabled;
+        var btOn = settings.opened && settings.currentPage === "bluetooth"
+            && SystemStatus.btAvailable && SystemStatus.btEnabled;
+        SystemStatus.scanWifi(wifiOn);
+        SystemStatus.scanBluetooth(btOn);
+    }
+
+    function connectNetwork(network) {
+        if (!network || network.stateChanging === true || network.connected === true)
+            return;
+        if (SystemStatus.wifiNeedsPassword(network)) {
+            settings.wifiPromptTarget = network;
+            settings.wifiPassword = "";
+            return;
+        }
+        SystemStatus.connectWifi(network, "");
+    }
+
+    function cancelWifiPrompt() {
+        settings.wifiPromptTarget = null;
+        settings.wifiPassword = "";
+    }
+
+    function submitWifiPassword() {
+        var target = settings.wifiPromptTarget;
+        var psk = settings.wifiPassword;
+        settings.wifiPromptTarget = null;
+        settings.wifiPassword = "";
+        if (target && psk.length > 0)
+            SystemStatus.connectWifi(target, psk);
+    }
+
+    onOpenedChanged: {
+        if (!settings.opened) {
+            SystemStatus.scanWifi(false);
+            SystemStatus.scanBluetooth(false);
+        }
     }
 
     function loadWebApps() {
@@ -751,6 +861,13 @@ PanelWindow {
         }
     }
 
+    Timer {
+        id: keyboardReloadTimer
+        interval: 550
+        repeat: false
+        onTriggered: settings.refreshKeyboardLayouts()
+    }
+
     function open(page) {
         hideTimer.stop();
         settings.opened = true;
@@ -763,6 +880,9 @@ PanelWindow {
             settings.loadWebApps();
         if (settings.currentPage === "wallpaper")
             settings.loadWallpapers();
+        if (settings.currentPage === "keyboard")
+            settings.refreshKeyboardLayouts();
+        settings.syncNetworkScanning();
         Qt.callLater(function() {
             if (settings.opened) {
                 settings.contentShown = true;
@@ -774,6 +894,10 @@ PanelWindow {
     function close() {
         if (!settings.opened)
             return;
+        settings.wifiPromptTarget = null;
+        settings.wifiPassword = "";
+        SystemStatus.scanWifi(false);
+        SystemStatus.scanBluetooth(false);
         settings.contentShown = false;
         hideTimer.restart();
     }
@@ -794,6 +918,9 @@ PanelWindow {
             settings.loadWebApps();
         else if (settings.currentPage === "wallpaper")
             settings.loadWallpapers();
+        else if (settings.currentPage === "keyboard")
+            settings.refreshKeyboardLayouts();
+        settings.syncNetworkScanning();
     }
 
     Item {
@@ -2683,6 +2810,663 @@ PanelWindow {
                             font.weight: Theme.captionWeight
                             wrapMode: Text.WordWrap
                             width: parent.width
+                        }
+                    }
+
+                    // ── Teclado (layouts xkb do niri) ──────────────────
+                    Column {
+                        visible: settings.currentPage === "keyboard"
+                        width: parent.width
+                        spacing: 14
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionKeyboardLayouts")
+                        }
+
+                        Text {
+                            text: I18n.tr("settings.keyboardDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactSize
+                            font.weight: Theme.compactWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        Text {
+                            text: I18n.tr("settings.keyboardLayoutSet")
+                            color: Theme.textPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.bodyStrongSize
+                            font.weight: Theme.bodyStrongWeight
+                        }
+
+                        Column {
+                            width: parent.width
+                            spacing: 6
+
+                            Repeater {
+                                model: settings.keyboardLayoutOptions
+
+                                delegate: Rectangle {
+                                    id: kbdOption
+                                    property bool selected: modelData.value === settings.keyboardLayoutCodes()
+                                    width: parent.width
+                                    height: kbdOptionCol.implicitHeight + 20
+                                    radius: Theme.radiusMd
+                                    color: selected
+                                        ? Theme.accentContainer
+                                        : (kbdOptionMouse.containsMouse ? Theme.hoverBg : Theme.withAlpha(Theme.bgHigh, 0.35))
+                                    border.width: 1
+                                    border.color: selected
+                                        ? Theme.tabActiveBorder
+                                        : Theme.withAlpha(Theme.outline, 0.5)
+
+                                    Behavior on color {
+                                        ColorAnimation {
+                                            duration: Theme.effectiveDurFast
+                                            easing.type: Easing.BezierSpline
+                                            easing.bezierCurve: Theme.curveStandard
+                                        }
+                                    }
+
+                                    Column {
+                                        id: kbdOptionCol
+                                        x: 14
+                                        y: 10
+                                        width: parent.width - 28
+                                        spacing: 2
+
+                                        RowLayout {
+                                            width: parent.width
+                                            spacing: 8
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.label
+                                                color: kbdOption.selected ? Theme.accentContainerText : Theme.textPrimary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.bodyStrongSize
+                                                font.weight: Theme.bodyStrongWeight
+                                            }
+
+                                            BitIcon {
+                                                visible: kbdOption.selected
+                                                name: "check"
+                                                size: 16
+                                                color: Theme.accentContainerText
+                                            }
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            text: modelData.desc
+                                            color: kbdOption.selected
+                                                ? Theme.withAlpha(Theme.accentContainerText, 0.78)
+                                                : Theme.textSecondary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.captionSize
+                                            font.weight: Theme.captionWeight
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: kbdOptionMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: settings.setKeyboardLayouts(modelData.value)
+                                    }
+                                }
+                            }
+                        }
+
+                        SectionTitle {
+                            text: I18n.tr("settings.keyboardActive")
+                        }
+
+                        Flow {
+                            visible: settings.keyboardLayoutNames.length > 0
+                            width: parent.width
+                            spacing: 6
+
+                            Repeater {
+                                model: settings.keyboardLayoutNames
+
+                                delegate: BitChip {
+                                    label: String(modelData)
+                                    selected: index === settings.keyboardLayoutIndex
+                                    chipHeight: 28
+                                    onClicked: settings.selectKeyboardLayout(index)
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: settings.keyboardLayoutNames.length === 0
+                            text: I18n.tr("settings.keyboardLayoutsEmpty")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.bodySize
+                            font.weight: Theme.bodyWeight
+                        }
+
+                        Text {
+                            text: I18n.tr("settings.keyboardHint")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.captionWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+                    }
+
+                    // ── Wi-Fi ──────────────────────────────────────────
+                    Column {
+                        visible: settings.currentPage === "wifi"
+                        width: parent.width
+                        spacing: 14
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionWifi")
+                        }
+
+                        Text {
+                            text: I18n.tr("settings.wifiDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactSize
+                            font.weight: Theme.compactWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        RowLayout {
+                            width: parent.width
+                            spacing: 12
+
+                            BitIcon {
+                                name: SystemStatus.wifiEnabled
+                                    ? (SystemStatus.connectedWifi ? SystemStatus.connectedWifiIcon : "wifi")
+                                    : "wifi-off"
+                                size: 20
+                                color: SystemStatus.wifiEnabled ? Theme.accent : Theme.textSecondary
+                            }
+
+                            Column {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                Text {
+                                    text: I18n.tr("settings.wifi")
+                                    color: Theme.textPrimary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.bodyStrongSize
+                                    font.weight: Theme.bodyStrongWeight
+                                }
+
+                                Text {
+                                    text: !SystemStatus.wifiAvailable
+                                        ? I18n.tr("settings.wifiUnavailable")
+                                        : (!SystemStatus.wifiEnabled
+                                            ? I18n.tr("settings.wifiOff")
+                                            : (SystemStatus.netSummary.connected && SystemStatus.netSummary.type === "wifi"
+                                                ? SystemStatus.netSummary.name
+                                                : I18n.tr("controlCenter.disconnected")))
+                                    color: Theme.textSecondary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.captionSize
+                                    font.weight: Theme.captionWeight
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                    width: parent.width
+                                }
+                            }
+
+                            BitSwitch {
+                                enabled: SystemStatus.wifiAvailable
+                                checked: SystemStatus.wifiEnabled
+                                onToggled: function(value) {
+                                    if (value === SystemStatus.wifiEnabled)
+                                        return;
+                                    SystemStatus.toggleWifi();
+                                    if (!value)
+                                        settings.cancelWifiPrompt();
+                                    Qt.callLater(function() {
+                                        settings.syncNetworkScanning();
+                                    });
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: SystemStatus.wifiAvailable && SystemStatus.wifiEnabled
+                            text: SystemStatus.wifiDevice && SystemStatus.wifiDevice.scannerEnabled === true
+                                ? I18n.tr("controlCenter.scanning")
+                                : I18n.tr("settings.wifiIdle")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.captionWeight
+                        }
+
+                        Rectangle {
+                            visible: SystemStatus.wifiAvailable && SystemStatus.wifiEnabled
+                            width: parent.width
+                            height: wifiSettingsCol.implicitHeight + 24
+                            radius: Theme.radiusLg
+                            color: Theme.withAlpha(Theme.bgHigh, 0.35)
+                            border.width: 1
+                            border.color: Theme.withAlpha(Theme.outline, 0.55)
+
+                            Column {
+                                id: wifiSettingsCol
+                                x: 14
+                                y: 12
+                                width: parent.width - 28
+                                spacing: 8
+
+                                // Prompt de senha
+                                Column {
+                                    visible: settings.wifiPromptTarget !== null
+                                    width: parent.width
+                                    spacing: 6
+
+                                    Text {
+                                        width: parent.width
+                                        text: I18n.tr("controlCenter.connectTo", settings.wifiPromptTarget ? String(settings.wifiPromptTarget.name || "") : "")
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.compactStrongSize
+                                        font.weight: Theme.compactStrongWeight
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Rectangle {
+                                        width: parent.width
+                                        height: 36
+                                        radius: Theme.radiusSm
+                                        color: Theme.withAlpha(Theme.bgBase, 0.35)
+                                        border.width: 1
+                                        border.color: wifiSettingsPromptInput.activeFocus
+                                            ? Theme.accent
+                                            : Theme.withAlpha(Theme.outline, 0.8)
+
+                                        TextInput {
+                                            id: wifiSettingsPromptInput
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 10
+                                            anchors.rightMargin: 10
+                                            verticalAlignment: TextInput.AlignVCenter
+                                            echoMode: TextInput.Password
+                                            color: Theme.textPrimary
+                                            selectionColor: Theme.accent
+                                            selectedTextColor: Theme.accentOn
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.compactStrongSize
+                                            font.weight: Theme.compactStrongWeight
+                                            clip: true
+                                            onTextEdited: settings.wifiPassword = text
+                                            onAccepted: settings.submitWifiPassword()
+                                            Keys.onEscapePressed: function(event) {
+                                                settings.cancelWifiPrompt();
+                                                event.accepted = true;
+                                            }
+                                        }
+
+                                        Text {
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 10
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            visible: wifiSettingsPromptInput.text.length === 0
+                                            text: I18n.tr("controlCenter.password")
+                                            color: Theme.textSecondary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.compactSize
+                                            font.weight: Theme.compactWeight
+                                        }
+                                    }
+
+                                    Row {
+                                        anchors.right: parent.right
+                                        spacing: 6
+
+                                        BitButton {
+                                            kind: "outline"
+                                            label: I18n.tr("controlCenter.cancel")
+                                            buttonHeight: 30
+                                            onClicked: settings.cancelWifiPrompt()
+                                        }
+
+                                        BitButton {
+                                            kind: "primary"
+                                            label: I18n.tr("controlCenter.connect")
+                                            buttonHeight: 30
+                                            enabled: settings.wifiPassword.length > 0
+                                            onClicked: settings.submitWifiPassword()
+                                        }
+                                    }
+                                }
+
+                                // Lista de redes
+                                Item {
+                                    visible: settings.wifiPromptTarget === null
+                                    width: parent.width
+                                    height: {
+                                        var n = SystemStatus.wifiNetworks.length;
+                                        if (n === 0)
+                                            return 44;
+                                        return Math.min(252, n * 38);
+                                    }
+
+                                    ListView {
+                                        id: wifiSettingsList
+                                        anchors.fill: parent
+                                        clip: true
+                                        model: SystemStatus.wifiNetworks
+                                        spacing: 0
+                                        boundsBehavior: Flickable.StopAtBounds
+
+                                        delegate: Rectangle {
+                                            width: wifiSettingsList.width
+                                            height: 38
+                                            radius: 7
+                                            color: wifiSettingsMouse.containsMouse ? Theme.hoverBg : "transparent"
+
+                                            Behavior on color {
+                                                ColorAnimation { duration: Theme.effectiveDurFast }
+                                            }
+
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 4
+                                                anchors.rightMargin: 6
+                                                spacing: 8
+
+                                                BitIcon {
+                                                    name: SystemStatus.wifiIconFor(modelData ? modelData.signalStrength : 0)
+                                                    size: 17
+                                                    color: modelData.connected === true
+                                                        ? Theme.accent
+                                                        : (modelData.stateChanging === true ? Theme.gold : Theme.textSecondary)
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: modelData ? String(modelData.name || "") : ""
+                                                    color: Theme.textPrimary
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Theme.compactSize
+                                                    font.weight: modelData && modelData.connected === true
+                                                        ? Theme.compactStrongWeight
+                                                        : Theme.compactWeight
+                                                    elide: Text.ElideRight
+                                                    maximumLineCount: 1
+                                                }
+
+                                                Text {
+                                                    visible: modelData && modelData.connected === true
+                                                    text: I18n.tr("controlCenter.connected")
+                                                    color: Theme.accent
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Theme.captionSize
+                                                    font.weight: Theme.captionStrongWeight
+                                                }
+
+                                                Text {
+                                                    visible: modelData && modelData.stateChanging === true
+                                                    text: I18n.tr("controlCenter.connecting")
+                                                    color: Theme.textSecondary
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Theme.captionSize
+                                                    font.weight: Theme.captionWeight
+                                                }
+
+                                                BitIcon {
+                                                    visible: modelData && modelData.stateChanging !== true
+                                                        && modelData.connected !== true
+                                                        && SystemStatus.wifiNeedsPassword(modelData)
+                                                    name: "lock"
+                                                    size: 13
+                                                    color: Theme.textSecondary
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: wifiSettingsMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: settings.connectNetwork(modelData)
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        visible: SystemStatus.wifiNetworks.length === 0
+                                        text: SystemStatus.wifiDevice && SystemStatus.wifiDevice.scannerEnabled === true
+                                            ? I18n.tr("controlCenter.scanning")
+                                            : I18n.tr("controlCenter.noNetworks")
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.captionSize
+                                        font.weight: Theme.captionWeight
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ── Bluetooth ──────────────────────────────────────
+                    Column {
+                        visible: settings.currentPage === "bluetooth"
+                        width: parent.width
+                        spacing: 14
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionBluetooth")
+                        }
+
+                        Text {
+                            text: I18n.tr("settings.bluetoothDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactSize
+                            font.weight: Theme.compactWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        RowLayout {
+                            width: parent.width
+                            spacing: 12
+
+                            BitIcon {
+                                name: SystemStatus.btEnabled ? "bluetooth" : "bluetooth-off"
+                                size: 20
+                                color: SystemStatus.btEnabled ? Theme.accent : Theme.textSecondary
+                            }
+
+                            Column {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                Text {
+                                    text: I18n.tr("settings.bluetooth")
+                                    color: Theme.textPrimary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.bodyStrongSize
+                                    font.weight: Theme.bodyStrongWeight
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: !SystemStatus.btAvailable
+                                        ? I18n.tr("settings.bluetoothUnavailable")
+                                        : (SystemStatus.btEnabled
+                                            ? I18n.tr("controlCenter.on")
+                                            : I18n.tr("settings.bluetoothOff"))
+                                    color: Theme.textSecondary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.captionSize
+                                    font.weight: Theme.captionWeight
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                }
+                            }
+
+                            BitSwitch {
+                                enabled: SystemStatus.btAvailable
+                                checked: SystemStatus.btEnabled
+                                onToggled: function(value) {
+                                    if (value === SystemStatus.btEnabled)
+                                        return;
+                                    SystemStatus.toggleBluetooth();
+                                    Qt.callLater(function() {
+                                        settings.syncNetworkScanning();
+                                    });
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: SystemStatus.btAvailable && SystemStatus.btEnabled
+                            text: SystemStatus.btAdapter && SystemStatus.btAdapter.discovering === true
+                                ? I18n.tr("controlCenter.scanning")
+                                : I18n.tr("settings.bluetoothIdle")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.captionWeight
+                        }
+
+                        Rectangle {
+                            visible: SystemStatus.btAvailable && SystemStatus.btEnabled
+                            width: parent.width
+                            height: btSettingsCol.implicitHeight + 24
+                            radius: Theme.radiusLg
+                            color: Theme.withAlpha(Theme.bgHigh, 0.35)
+                            border.width: 1
+                            border.color: Theme.withAlpha(Theme.outline, 0.55)
+
+                            Column {
+                                id: btSettingsCol
+                                x: 14
+                                y: 12
+                                width: parent.width - 28
+                                spacing: 8
+
+                                Item {
+                                    width: parent.width
+                                    height: {
+                                        var n = SystemStatus.btDevices.length;
+                                        if (n === 0)
+                                            return 44;
+                                        return Math.min(252, n * 38);
+                                    }
+
+                                    ListView {
+                                        id: btSettingsList
+                                        anchors.fill: parent
+                                        clip: true
+                                        model: SystemStatus.btDevices
+                                        spacing: 0
+                                        boundsBehavior: Flickable.StopAtBounds
+
+                                        delegate: Rectangle {
+                                            width: btSettingsList.width
+                                            height: 38
+                                            radius: 7
+                                            color: btSettingsMouse.containsMouse ? Theme.hoverBg : "transparent"
+
+                                            Behavior on color {
+                                                ColorAnimation { duration: Theme.effectiveDurFast }
+                                            }
+
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 4
+                                                anchors.rightMargin: 6
+                                                spacing: 8
+
+                                                BitIcon {
+                                                    name: "bluetooth"
+                                                    size: 17
+                                                    color: modelData.connected === true
+                                                        ? Theme.accent
+                                                        : (modelData.pairing === true ? Theme.gold : Theme.textSecondary)
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: modelData
+                                                        ? String(modelData.name || modelData.deviceName || modelData.address || "")
+                                                        : ""
+                                                    color: Theme.textPrimary
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Theme.compactSize
+                                                    font.weight: modelData && modelData.connected === true
+                                                        ? Theme.compactStrongWeight
+                                                        : Theme.compactWeight
+                                                    elide: Text.ElideRight
+                                                    maximumLineCount: 1
+                                                }
+
+                                                Text {
+                                                    visible: modelData && modelData.pairing === true
+                                                    text: I18n.tr("controlCenter.pairing")
+                                                    color: Theme.gold
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Theme.captionSize
+                                                    font.weight: Theme.captionStrongWeight
+                                                }
+
+                                                Text {
+                                                    visible: modelData && modelData.pairing !== true && modelData.connected === true
+                                                    text: I18n.tr("controlCenter.deviceConnected")
+                                                    color: Theme.accent
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Theme.captionSize
+                                                    font.weight: Theme.captionStrongWeight
+                                                }
+
+                                                Text {
+                                                    visible: modelData && modelData.pairing !== true && modelData.connected !== true
+                                                        && (modelData.paired === true || modelData.bonded === true)
+                                                    text: I18n.tr("controlCenter.paired")
+                                                    color: Theme.textSecondary
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: Theme.captionSize
+                                                    font.weight: Theme.captionWeight
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: btSettingsMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: SystemStatus.activateBluetoothDevice(modelData)
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        visible: SystemStatus.btDevices.length === 0
+                                        text: SystemStatus.btAdapter && SystemStatus.btAdapter.discovering === true
+                                            ? I18n.tr("controlCenter.scanning")
+                                            : I18n.tr("controlCenter.noDevices")
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.captionSize
+                                        font.weight: Theme.captionWeight
+                                    }
+                                }
+                            }
                         }
                     }
 

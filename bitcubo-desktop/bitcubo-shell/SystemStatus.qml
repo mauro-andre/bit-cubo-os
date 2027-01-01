@@ -76,7 +76,7 @@ QtObject {
 
     readonly property var netSummary: {
         var list = root.netDevices || [];
-        var result = { "connected": false, "name": "", "type": "", "wifiName": "" };
+        var result = { "connected": false, "name": "", "type": "", "wifiName": "", "wifiSignal": 0 };
         for (var i = 0; i < list.length; i++) {
             var d = list[i];
             if (!d || d.connected !== true)
@@ -92,6 +92,7 @@ QtObject {
                     if (nets[j] && nets[j].connected === true) {
                         name = String(nets[j].name || "");
                         result.wifiName = name;
+                        result.wifiSignal = Number(nets[j].signalStrength || 0);
                         break;
                     }
                 }
@@ -143,6 +144,49 @@ QtObject {
             return String(a.name || "").toLowerCase().localeCompare(String(b.name || "").toLowerCase());
         });
         return out;
+    }
+
+    // Signal strength no Quickshell: 0.0–1.0. Mapeia para os 4 níveis dos
+    // ícones Fluent WiFi (wifi-1 = ponto/fraco, wifi-4 = cheio/forte).
+    function wifiLevel(strength) {
+        var s = Number(strength);
+        if (!isFinite(s) || s < 0)
+            s = 0;
+        if (s > 1)
+            s = s / 100;
+        s = Math.max(0, Math.min(1, s));
+        if (s >= 0.75)
+            return 4;
+        if (s >= 0.5)
+            return 3;
+        if (s >= 0.25)
+            return 2;
+        return 1;
+    }
+
+    function wifiIconFor(strength) {
+        return "wifi-" + root.wifiLevel(strength);
+    }
+
+    readonly property var connectedWifi: {
+        var list = root.wifiNetworks || [];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && list[i].connected === true)
+                return list[i];
+        }
+        return null;
+    }
+
+    readonly property string connectedWifiIcon: {
+        if (root.netSummary.type === "wifi" && root.netSummary.connected) {
+            var sig = root.connectedWifi
+                ? Number(root.connectedWifi.signalStrength || 0)
+                : Number(root.netSummary.wifiSignal || 0);
+            return root.wifiIconFor(sig);
+        }
+        if (root.connectedWifi)
+            return root.wifiIconFor(root.connectedWifi.signalStrength);
+        return "wifi";
     }
 
     function connectWifi(network, psk) {
@@ -224,9 +268,17 @@ QtObject {
     // ── Bateria ─────────────────────────────────────────────────────────
     readonly property var battery: UPower.displayDevice
     readonly property bool batteryVisible: root.battery !== null && root.battery.isLaptopBattery === true
-    readonly property int batteryPercent: root.battery
-        ? Math.max(0, Math.min(100, Math.round(Number(root.battery.percentage) || 0)))
-        : 0
+    readonly property int batteryPercent: {
+        if (!root.battery)
+            return 0;
+        var raw = Number(root.battery.percentage);
+        if (!isFinite(raw) || raw < 0)
+            raw = 0;
+        // Quickshell expõe percentage normalizado (0.0–1.0); versões antigas
+        // podiam expor 0–100 — aceita ambos sem mostrar 1% com bateria cheia.
+        var pct = raw <= 1.0 ? raw * 100 : raw;
+        return Math.max(0, Math.min(100, Math.round(pct)));
+    }
     readonly property bool batteryCharging: root.battery !== null
         && (root.battery.state === UPowerDeviceState.Charging || root.battery.state === UPowerDeviceState.FullyCharged)
     // 0 = normal, 1 = baixa (<=30%), 2 = crítica (<=15%)

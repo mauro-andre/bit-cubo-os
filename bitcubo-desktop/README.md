@@ -94,6 +94,7 @@ bitcubo-shell osd volume up|down|mute                        # volume + OSD (Pip
 bitcubo-shell osd mic-mute toggle                            # microfone + OSD
 bitcubo-shell osd brightness up|down                         # brilho da tela (brightnessctl)
 bitcubo-shell osd kbd-brightness up|down|toggle              # luz de fundo do teclado (se existir)
+bitcubo-shell keyboard set br,us                              # layouts xkb do niri (br,us | us,br | br | us), ao vivo
 bitcubo-shell ipc session-menu toggle                         # menu de energia/sessão
 bitcubo-shell ipc keep-awake toggle                           # manter acordado (idle inhibit)
 bitcubo-shell ipc keep-awake on 30                            # ativa com timer (min; 0 = sem limite)
@@ -176,13 +177,19 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Áudio**: volume e mute do sink padrão via `Quickshell.Services.Pipewire`
   (`PwObjectTracker` + `PwNodeAudio`); sem sink mostra “Sem saída de áudio”.
 - **Rede**: resumo da conexão atual (Wi-Fi/cabeada, nome e estado) via
-  `Quickshell.Networking`; **lista de redes Wi-Fi** com ordenação (conectada/conhecida/
-  sinal), status (conectada/conectando), cadeado para redes protegidas e **prompt de
-  senha inline** (`connectWithPsk`, Enter conecta, Esc cancela); scanning é ligado
-  enquanto o painel está aberto e desligado ao fechar. Redes conhecidas conectam direto.
-- **Bluetooth**: **lista de dispositivos** quando o adaptador está ligado, com busca
-  ativa enquanto o painel está aberto; clique conecta/desconecta (pareados) ou pareia
-  (novos), com estados Conectado/Pareado/Pareando em cores de estado.
+  `Quickshell.Networking`; **lista de redes Wi-Fi** em cartão recolhível: clique no
+  cabeçalho para expandir, com ordenação (conectada/conhecida/sinal), status
+  (conectada/conectando), cadeado para redes protegidas, **ícone de sinal em 4 níveis**
+  (`wifi-1`…`wifi-4`, também usado na barra e no resumo quando conectado) e **prompt de
+  senha inline** (`connectWithPsk`, Enter conecta, Esc cancela). O scanner só é ligado
+  enquanto a seção está expandida e é desligado ao recolher/fechar. Redes conhecidas
+  conectam direto.
+- **Bluetooth**: cartão recolhível com **lista de dispositivos** quando o adaptador está
+  ligado; a busca só roda com a seção expandida e para ao recolher/fechar; clique
+  conecta/desconecta (pareados) ou pareia (novos), com estados
+  Conectado/Pareado/Pareando em cores de estado.
+- **Bateria** via `UPower.displayDevice` com percentual normalizado corretamente
+  (`percentage` 0–1 convertido para 0–100%).
 - **Perfil de energia**: chips Desempenho/Equilibrado/Econômico via
   `Quickshell.Services.UPower` (`PowerProfiles`, power-profiles-daemon); o cartão só
   aparece quando o daemon responde.
@@ -200,7 +207,10 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   (mudo/ativo), brilho da tela (ícone `sun`), **brilho do teclado retroiluminado**
   (ícone `keyboard`) quando o laptop expõe um LED `*kbd*backlight*` e feedback de
   **manter acordado** (ligado/desligado/timer) e **cor copiada** (amostra da cor +
-  `Copiado #RRGGBB`). Cada tipo pode ser desligado individualmente.
+  `Copiado #RRGGBB`). Cada tipo pode ser desligado individualmente. As teclas de
+  mídia/brilho (volume, mudo, microfone, brilho da tela/teclado, touchpad) chamam
+  `bitcubo-shell osd` e o `seed.sh` garante esses binds em configs migradas do DMS que
+  os tinham perdido.
 - Botão de engrenagem abre o painel de Configurações; fecha com Esc/clique fora.
 
 ## Configurações (Fase 4 inicial)
@@ -229,6 +239,13 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
     recarrega o niri).
 - **Barra e abas**: layout (largura da coluna estendida 55–90%) e apps fixados.
 - **Notificações**: preferências (DND) e histórico (contagem + limpar).
+- **Wi-Fi e Bluetooth** (grupo **Conectividade**): mesmas listas, senha inline, busca e
+  pareamento do control center, em páginas próprias; a busca só roda enquanto a página
+  correspondente está aberta.
+- **Teclado**: escolha os layouts xkb configurados no niri (`br,us`, `us,br`, `br` ou
+  `us`; ABNT2/US com `Alt+Shift`) e o layout ativo. A CLI `bitcubo-shell keyboard set
+  <layouts>` grava o bloco `xkb` em `~/.config/niri/bitcubo/input.kdl` e recarrega o niri
+  ao vivo; o `seed.sh` detecta o layout do KDE/locale no primeiro login.
 - **Atualizações** (imagem do sistema): versão instalada e imagem preparada via
   `pkexec bootc status --json`, verificação com `pkexec bootc upgrade --check`;
   **Atualizar agora** executa `systemctl start uupd-manual.service` e acompanha o
