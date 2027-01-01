@@ -19,6 +19,12 @@
   VSCodium/Chromium, cores do niri (`bitcubo/colors.kdl`) e o estado legado do Dux
   Greeter/rollback DMS (`session.json`, `~/.cache/dms/dms-colors.json`).
 - **Bit Cubo Web:** app/runtime independente (CEF `custom.3`, sem abas unificadas no shell;
+- **Rolagem inercial padronizada (01/01/2027):** componente `bitcubo-ui/KineticScroll.qml`
+  (WheelHandler com mola criticamente amortecida, `responsiveness: 18`, `wheelStep: 72`)
+  aplicado em Bar tabs, Launcher, Clipboard, ControlCenter (painel + listas Wi-Fi/BT),
+  NotificationCenter, Settings (sidebar, página, listas Wi-Fi/BT) e BitSelect; também
+  padroniza `flickDeceleration`/`maximumFlickVelocity` para flick por arrasto. Validado
+  na VM com eventos de roda via QMP (Settings rolou suave com cauda de inércia).
 - **Instalar como app nas abas (01/01/2027):** menu de contexto da aba do Bit Cubo Web
   ganhou "Instalar como app" (`bitcubo-web install-window --name <título> --json`),
   visível apenas para janelas de navegador (`bitcubo-web-browser-*`) com URL http/https

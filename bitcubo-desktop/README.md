@@ -51,6 +51,7 @@ bitcubo-desktop/
     ├── BitMenuItem.qml             # item de menu/context menu
     ├── BitSlider.qml               # slider (volume, brilho, largura da coluna, escala)
     ├── BitSelect.qml               # seletor suspenso inline (resolução, etc.)
+    ├── KineticScroll.qml           # rolagem inercial padronizada (rodinha/touchpad)
     └── icons/                      # SVGs + icons.json + IconCatalog.js (gerado) + licença MIT
 ```
 
@@ -473,6 +474,11 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   - ciclo de 3 modos (normal 50% → coluna 65% → maximizado → normal) com ícone/ação
     contextual (expandir / maximizar / restaurar);
   - fechar (também no botão do meio da aba).
+- **Rolagem com inércia:** todas as áreas roláveis (abas horizontais da barra, launcher,
+  clipboard, control center, central de notificações, settings/sidebar e dropdowns
+  `BitSelect`) usam o mesmo `KineticScroll` (rodinha + touchpad com mola criticamente
+  amortecida, `flickDeceleration: 1200` e `maximumFlickVelocity: 3200` padronizados);
+  listas aninhadas deixam o wheel seguir para o painel pai ao atingir o topo/fim.
 - **Drag reorder**: arraste pins para reordenar; arraste abas para reordenar as colunas no
   niri (`move-column-to-index`), com transição dos itens deslocados. Janelas flutuantes não
   são arrastadas.
