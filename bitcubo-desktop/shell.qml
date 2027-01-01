@@ -372,8 +372,10 @@ ShellRoot {
         onIsIdleChanged: {
             if (!isIdle || !enabled)
                 return;
-            if (idleLockProc.running)
+            if (idleLockProc.running || root.idleLockCooldown)
                 return;
+            // Guarda imediata contra dois disparos antes de Process.running propagar.
+            root.idleLockCooldown = true;
             idleLockProc.running = true;
         }
     }

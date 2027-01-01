@@ -1466,6 +1466,7 @@ def _swaylock_args(theme: str, data: dict | None = None):
         "swaylock", "-f",
         "-c", hexc("surface", "#060c11"),
         "-k",
+        "--indicator-idle-visible",
         "--font", "Inter",
         "--font-size", "18",
         "--indicator-radius", "76",
@@ -1567,7 +1568,12 @@ def run_session_action(action: str, lang: str) -> int:
         if shutil.which("swaylock"):
             data, _ = ensure_settings(quiet=True)
             theme = "light" if data.get("theme") == "light" else "dark"
-            os.execvp("swaylock", _swaylock_args(theme, data))
+            args = _swaylock_args(theme, data)
+            if shutil.which("flock"):
+                runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+                lock_file = str(Path(runtime) / "bitcubo-lock.lock")
+                os.execvp("flock", ["flock", "-n", lock_file] + args)
+            os.execvp("swaylock", args)
         if shutil.which("loginctl"):
             os.execvp("loginctl", ["loginctl", "lock-session"])
         raise SettingsError(msg(lang, "session_usage"))
