@@ -39,6 +39,9 @@ DEFAULT_BLUR = 56
 TERMINAL_OPACITY_MIN = 50
 TERMINAL_OPACITY_MAX = 100
 DEFAULT_TERMINAL_OPACITY = 85
+IDLE_LOCK_MIN = 0
+IDLE_LOCK_MAX = 1440
+DEFAULT_IDLE_LOCK_MINUTES = 15
 SYSTEM_DEFAULTS = Path("/usr/share/bit-cubo/shell/defaults.json")
 BRAND_THEME_JSON = Path("/usr/share/bit-cubo/themes/BitCubo.json")
 DMS_COLORS_TEMPLATE = Path(os.environ.get("BITCUBO_DMS_COLORS_TEMPLATE", "/usr/share/bit-cubo/shell/dms-colors.json"))
@@ -65,6 +68,9 @@ BUILTIN_DEFAULTS = {
     "notifications": {
         "dnd": False,
     },
+    "session": {
+        "idleLockMinutes": DEFAULT_IDLE_LOCK_MINUTES,
+    },
 }
 
 MESSAGES = {
@@ -79,7 +85,7 @@ MESSAGES = {
         "saved": "Saved {key} = {value}",
         "unknown_key": "Unknown key: {key}",
         "bad_value": "Invalid value for {key}: {value}",
-        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids)",
+        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids), session.idleLockMinutes (0..1440; 0=never)",
         "current": "Current settings",
         "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|session-mode|osd|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
@@ -105,7 +111,7 @@ MESSAGES = {
         "saved": "Salvo {key} = {value}",
         "unknown_key": "Chave desconhecida: {key}",
         "bad_value": "Valor inválido para {key}: {value}",
-        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula)",
+        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula), session.idleLockMinutes (0..1440; 0=nunca)",
         "current": "Configuração atual",
         "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|session-mode|osd|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
@@ -180,6 +186,14 @@ def clamp_terminal_opacity(value) -> int:
     return max(TERMINAL_OPACITY_MIN, min(TERMINAL_OPACITY_MAX, n))
 
 
+def clamp_idle_lock_minutes(value) -> int:
+    try:
+        n = int(round(float(value)))
+    except (TypeError, ValueError):
+        n = DEFAULT_IDLE_LOCK_MINUTES
+    return max(IDLE_LOCK_MIN, min(IDLE_LOCK_MAX, n))
+
+
 def normalize(raw, system=None) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     system = system if isinstance(system, dict) else {}
@@ -234,6 +248,12 @@ def normalize(raw, system=None) -> dict:
         wide = DEFAULT_WIDE
     wide = max(WIDE_MIN, min(WIDE_MAX, wide))
 
+    raw_session = raw.get("session") if isinstance(raw.get("session"), dict) else {}
+    sys_session = system.get("session") if isinstance(system.get("session"), dict) else {}
+    idle_lock = clamp_idle_lock_minutes(raw_session.get(
+        "idleLockMinutes",
+        sys_session.get("idleLockMinutes", base["session"]["idleLockMinutes"])))
+
     return {
         "configVersion": SCHEMA_VERSION,
         "theme": theme,
@@ -258,6 +278,9 @@ def normalize(raw, system=None) -> dict:
                     else (system.get("notifications", {}).get("dnd")
                           if isinstance(system.get("notifications"), dict) and "dnd" in system.get("notifications", {})
                           else base["notifications"]["dnd"])) is True,
+        },
+        "session": {
+            "idleLockMinutes": idle_lock,
         },
     }
 
@@ -1692,6 +1715,21 @@ def apply_setting(data: dict, key: str, value: str, lang: str) -> str:
                 deduped.append(p)
         data["bar"]["pins"] = deduped
         return ",".join(deduped)
+    if key in ("session.idleLockMinutes", "idleLockMinutes", "idleLock"):
+        raw_val = value.strip().lower()
+        if raw_val in ("never", "off", "disabled", "nunca", "desligado"):
+            n = 0
+        else:
+            try:
+                n = int(round(float(value)))
+            except ValueError:
+                raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if n < IDLE_LOCK_MIN or n > IDLE_LOCK_MAX:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not isinstance(data.get("session"), dict):
+            data["session"] = {}
+        data["session"]["idleLockMinutes"] = n
+        return str(n)
     raise SettingsError(msg(lang, "unknown_key", key=key) + "\n" + msg(lang, "keys"))
 
 

@@ -242,7 +242,15 @@ var catalogs = {
     "shortcuts.keepAwake": "Keep awake (toggle)",
     "osd.keepAwakeOn": "Keep awake on",
     "osd.keepAwakeTimed": "Keep awake · %1",
-    "osd.keepAwakeOff": "Keep awake off"
+    "osd.keepAwakeOff": "Keep awake off",
+    "settings.session": "Session & lock",
+    "settings.sectionIdleLock": "Automatic lock",
+    "settings.sessionDesc": "Controls what happens when the computer is idle.",
+    "settings.idleLockTitle": "Lock after inactivity",
+    "settings.idleLockDesc": "Automatically locks the session with swaylock when the computer is idle. Manual lock stays on Mod+Alt+L.",
+    "settings.idleNever": "Never",
+    "settings.idlePausedByKeepAwake": "Keep awake is active — automatic lock is paused.",
+    "settings.idleLockHint": "Changing the time applies immediately; the countdown restarts after you unlock or turn Keep awake off."
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -482,7 +490,15 @@ var catalogs = {
     "shortcuts.keepAwake": "Manter acordado (alternar)",
     "osd.keepAwakeOn": "Manter acordado ligado",
     "osd.keepAwakeTimed": "Manter acordado · %1",
-    "osd.keepAwakeOff": "Manter acordado desligado"
+    "osd.keepAwakeOff": "Manter acordado desligado",
+    "settings.session": "Sessão e bloqueio",
+    "settings.sectionIdleLock": "Bloqueio automático",
+    "settings.sessionDesc": "Controla o que acontece quando o computador fica ocioso.",
+    "settings.idleLockTitle": "Bloquear após inatividade",
+    "settings.idleLockDesc": "Bloqueia a sessão automaticamente com swaylock quando o computador fica ocioso. O bloqueio manual continua em Mod+Alt+L.",
+    "settings.idleNever": "Nunca",
+    "settings.idlePausedByKeepAwake": "Manter acordado ativo — bloqueio automático pausado.",
+    "settings.idleLockHint": "A mudança de tempo vale na hora; a contagem recomeça após desbloquear ou desligar o Manter acordado."
   }
 };
 

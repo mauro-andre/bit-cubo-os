@@ -22,5 +22,8 @@
   },
   "notifications": {
     "dnd": false
+  },
+  "session": {
+    "idleLockMinutes": 15
   }
 }

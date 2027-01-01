@@ -23,6 +23,9 @@ QtObject {
     readonly property int terminalOpacityMin: 50
     readonly property int terminalOpacityMax: 100
     readonly property int defaultTerminalOpacity: 85
+    readonly property int idleLockMin: 0
+    readonly property int idleLockMax: 1440
+    readonly property int defaultIdleLockMinutes: 15
 
     readonly property string homeDir: Quickshell.env("HOME") || "/home"
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (root.homeDir + "/.config")) + "/bit-cubo/shell"
@@ -65,6 +68,13 @@ QtObject {
             v = root.defaultTerminalOpacity;
         return Math.max(root.terminalOpacityMin, Math.min(root.terminalOpacityMax, Math.round(v)));
     }
+    readonly property int idleLockMinutes: {
+        var se = root.data && root.data.session ? root.data.session : null;
+        var v = se ? Number(se.idleLockMinutes) : root.defaultIdleLockMinutes;
+        if (!isFinite(v))
+            v = root.defaultIdleLockMinutes;
+        return Math.max(root.idleLockMin, Math.min(root.idleLockMax, Math.round(v)));
+    }
 
     Component.onCompleted: root.bootstrap()
 
@@ -93,6 +103,9 @@ QtObject {
             },
             "notifications": {
                 "dnd": false
+            },
+            "session": {
+                "idleLockMinutes": root.defaultIdleLockMinutes
             }
         };
     }
@@ -133,6 +146,9 @@ QtObject {
             },
             "notifications": {
                 "dnd": false
+            },
+            "session": {
+                "idleLockMinutes": root.defaultIdleLockMinutes
             }
         };
         if (out.theme !== "dark" && out.theme !== "light")
@@ -183,6 +199,13 @@ QtObject {
         var srcNotif = src.notifications && typeof src.notifications === "object" ? src.notifications : {};
         var sysNotif = sys.notifications && typeof sys.notifications === "object" ? sys.notifications : {};
         out.notifications.dnd = (srcNotif.dnd !== undefined ? srcNotif.dnd : (sysNotif.dnd !== undefined ? sysNotif.dnd : base.notifications.dnd)) === true;
+        var srcSession = src.session && typeof src.session === "object" ? src.session : {};
+        var sysSession = sys.session && typeof sys.session === "object" ? sys.session : {};
+        var idle = Number(srcSession.idleLockMinutes !== undefined ? srcSession.idleLockMinutes
+            : (sysSession.idleLockMinutes !== undefined ? sysSession.idleLockMinutes : root.defaultIdleLockMinutes));
+        if (!isFinite(idle))
+            idle = root.defaultIdleLockMinutes;
+        out.session.idleLockMinutes = Math.max(root.idleLockMin, Math.min(root.idleLockMax, Math.round(idle)));
         return out;
     }
 
@@ -302,6 +325,20 @@ QtObject {
             if (!d.terminal)
                 d.terminal = {};
             d.terminal.opacity = v;
+        });
+    }
+
+    function setIdleLockMinutes(value) {
+        var v = Number(value);
+        if (!isFinite(v))
+            return false;
+        v = Math.max(root.idleLockMin, Math.min(root.idleLockMax, Math.round(v)));
+        if (v === root.idleLockMinutes)
+            return false;
+        return root.save(function(d) {
+            if (!d.session)
+                d.session = {};
+            d.session.idleLockMinutes = v;
         });
     }
 

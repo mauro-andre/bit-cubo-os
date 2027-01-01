@@ -238,7 +238,15 @@
     "shortcuts.keepAwake": "Keep awake (toggle)",
     "osd.keepAwakeOn": "Keep awake on",
     "osd.keepAwakeTimed": "Keep awake · %1",
-    "osd.keepAwakeOff": "Keep awake off"
+    "osd.keepAwakeOff": "Keep awake off",
+    "settings.session": "Session & lock",
+    "settings.sectionIdleLock": "Automatic lock",
+    "settings.sessionDesc": "Controls what happens when the computer is idle.",
+    "settings.idleLockTitle": "Lock after inactivity",
+    "settings.idleLockDesc": "Automatically locks the session with swaylock when the computer is idle. Manual lock stays on Mod+Alt+L.",
+    "settings.idleNever": "Never",
+    "settings.idlePausedByKeepAwake": "Keep awake is active — automatic lock is paused.",
+    "settings.idleLockHint": "Changing the time applies immediately; the countdown restarts after you unlock or turn Keep awake off."
   },
   "date": {
     "daysShort": [

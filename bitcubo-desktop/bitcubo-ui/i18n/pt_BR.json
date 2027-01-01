@@ -238,7 +238,15 @@
     "shortcuts.keepAwake": "Manter acordado (alternar)",
     "osd.keepAwakeOn": "Manter acordado ligado",
     "osd.keepAwakeTimed": "Manter acordado · %1",
-    "osd.keepAwakeOff": "Manter acordado desligado"
+    "osd.keepAwakeOff": "Manter acordado desligado",
+    "settings.session": "Sessão e bloqueio",
+    "settings.sectionIdleLock": "Bloqueio automático",
+    "settings.sessionDesc": "Controla o que acontece quando o computador fica ocioso.",
+    "settings.idleLockTitle": "Bloquear após inatividade",
+    "settings.idleLockDesc": "Bloqueia a sessão automaticamente com swaylock quando o computador fica ocioso. O bloqueio manual continua em Mod+Alt+L.",
+    "settings.idleNever": "Nunca",
+    "settings.idlePausedByKeepAwake": "Manter acordado ativo — bloqueio automático pausado.",
+    "settings.idleLockHint": "A mudança de tempo vale na hora; a contagem recomeça após desbloquear ou desligar o Manter acordado."
   },
   "date": {
     "daysShort": [

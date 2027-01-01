@@ -95,6 +95,7 @@ bitcubo-shell ipc session-menu toggle                         # menu de energia/
 bitcubo-shell ipc keep-awake toggle                           # manter acordado (idle inhibit)
 bitcubo-shell ipc keep-awake on 30                            # ativa com timer (min; 0 = sem limite)
 bitcubo-shell ipc keep-awake off                              # desliga
+bitcubo-shell set session.idleLockMinutes 30                  # bloqueio automático por inatividade (0 = nunca; padrão 15)
 bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
 bitcubo-shell launcher toggle       # abre/fecha o launcher via IPC local
 bitcubo-shell notifications toggle  # abre/fecha a central de notificações via IPC
@@ -158,7 +159,10 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   ligado/desligado; quando ligado, chips escolhem o timer (15 min, 30 min, 1 h, 2 h ou
   sem limite), com contagem restante no subtítulo e desligamento automático ao expirar.
   Também funciona por `Mod+Alt+I` ou `bitcubo-shell ipc keep-awake <toggle|on [min]|off>`;
-  cada mudança mostra um OSD curto no centro inferior (ícone de olho).
+  cada mudança mostra um OSD curto no centro inferior (ícone de olho) e, enquanto está
+  ativo, um ícone de olho aparece na pílula de status da barra. O Manter acordado também
+  pausa o **bloqueio automático por inatividade**: com ele ativo o `IdleMonitor` fica
+  desligado e, ao desligar, a contagem recomeça do zero.
 - **Áudio**: volume e mute do sink padrão via `Quickshell.Services.Pipewire`
   (`PwObjectTracker` + `PwNodeAudio`); sem sink mostra “Sem saída de áudio”.
 - **Rede**: resumo da conexão atual (Wi-Fi/cabeada, nome e estado) via
@@ -219,6 +223,11 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   “Reaplicar tema”.
 - **Atalhos**: grupos Shell / Sistema / Teclas de mídia e brilho, mais os **layouts de
   teclado** informados pelo niri (chips clicáveis para trocar via `switch-layout`).
+- **Sessão e bloqueio**: bloqueio automático por inatividade com `IdleMonitor` do
+  Quickshell (`ext-idle-notify-v1` do niri) chamando `bitcubo-shell session lock`
+  (`swaylock` com wallpaper/tema); chips **Nunca / 5 / 10 / 15 / 30 / 1 h** (padrão
+  15 min, persistido em `session.idleLockMinutes`, `0` = nunca) e aviso quando o Manter
+  acordado está pausando o temporizador. O lock manual segue em `Mod+Alt+L`.
 - **Sobre** (versão, runtime, compositor, caminho do settings).
 - Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell (display
   persiste no niri).

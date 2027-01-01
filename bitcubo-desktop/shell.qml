@@ -18,6 +18,7 @@ ShellRoot {
     readonly property string shellCli: Quickshell.env("BITCUBO_SHELL_CLI") || "bitcubo-shell"
     property bool themeSyncPending: false
     property bool blurSyncPending: false
+    property bool idleLockCooldown: false
 
     readonly property bool darkValue: {
         if (root.envLight === "1")
@@ -331,6 +332,46 @@ ShellRoot {
         id: keepAwakeInhibitor
         window: bar
         enabled: SystemStatus.keepAwake
+    }
+
+    // Bloqueio automático por inatividade (ext-idle-notify-v1 via niri).
+    // O IdleInhibitor do Manter acordado pausa a contagem; ao desligar, o
+    // monitor é recriado e começa um período cheio. Desativado com 0 minutos.
+    IdleMonitor {
+        id: idleLockMonitor
+        enabled: Config.loaded && Config.idleLockMinutes > 0
+            && !SystemStatus.keepAwake && !idleLockProc.running && !root.idleLockCooldown
+        timeout: Math.max(1, Config.idleLockMinutes * 60)
+        respectInhibitors: true
+        onIsIdleChanged: {
+            if (!isIdle || !enabled)
+                return;
+            if (idleLockProc.running)
+                return;
+            idleLockProc.running = true;
+        }
+    }
+
+    Process {
+        id: idleLockProc
+        running: false
+        command: [
+            "sh", "-c",
+            "if pgrep -x swaylock >/dev/null 2>&1; then while pgrep -x swaylock >/dev/null 2>&1; do sleep 1; done; exit 0; fi; cli=\"$1\"; if [ ! -x \"$cli\" ]; then cli=$(command -v \"$cli\" 2>/dev/null || true); fi; if [ -n \"$cli\" ] && [ -x \"$cli\" ]; then exec \"$cli\" session lock; fi; exit 1",
+            "sh", root.shellCli
+        ]
+        stdout: StdioCollector { onStreamFinished: {} }
+        onExited: function(exitCode) {
+            root.idleLockCooldown = true;
+            idleLockRearmTimer.restart();
+        }
+    }
+
+    Timer {
+        id: idleLockRearmTimer
+        interval: 1200
+        repeat: false
+        onTriggered: root.idleLockCooldown = false
     }
 
     Launcher {
