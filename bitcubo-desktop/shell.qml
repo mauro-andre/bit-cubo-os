@@ -44,6 +44,18 @@ ShellRoot {
         return loc.toLowerCase().indexOf("pt") === 0 ? "pt_BR" : "en_US";
     }
 
+    // Tela atualmente focada (para overlays únicos: launcher, settings, OSD etc.);
+    // barras e wallpaper são instanciados por saída via Variants(Quickshell.screens).
+    readonly property var focusedScreen: {
+        var list = Quickshell.screens || [];
+        var name = String(niriService ? (niriService.focusedOutput || "") : "");
+        for (var i = 0; i < list.length; i++) {
+            if (String(list[i].name || "") === name)
+                return list[i];
+        }
+        return list.length > 0 ? list[0] : null;
+    }
+
     Binding { target: Theme; property: "dark"; value: root.darkValue }
     Binding { target: Theme; property: "reduceMotion"; value: root.reduceValue }
     Binding { target: I18n; property: "locale"; value: root.resolvedLocale }
@@ -303,43 +315,49 @@ ShellRoot {
     }
 
     Niri {
-        id: niri
+        id: niriService
         reservedTop: Theme.barHeight
         wideColumnPercent: Config.wideColumnPercent
         defaultColumnPercent: Theme.defaultColumnPercent
     }
 
-    Background {}
-
-    Bar {
-        id: bar
-        niri: niri
-        onLauncherRequested: {
-            notificationCenter.close();
-            controlCenter.close();
-            settings.close();
-            sessionMenu.close();
-            launcher.toggle();
-        }
-        onNotificationsRequested: {
-            controlCenter.close();
-            settings.close();
-            sessionMenu.close();
-            notificationCenter.toggle();
-        }
-        onControlCenterRequested: {
-            notificationCenter.close();
-            settings.close();
-            sessionMenu.close();
-            controlCenter.toggle();
+    // Wallpaper em cada saída.
+    Variants {
+        model: Quickshell.screens
+        Background {
+            required property var modelData
+            screen: modelData
         }
     }
 
-    // Mantém a sessão acordada enquanto o toggle do Control Center/atalho estiver ativo.
-    IdleInhibitor {
-        id: keepAwakeInhibitor
-        window: bar
-        enabled: SystemStatus.keepAwake
+    // Uma barra por saída, cada uma com o workspace/abas daquele monitor.
+    Variants {
+        model: Quickshell.screens
+        Bar {
+            required property var modelData
+            screen: modelData
+            outputName: String(modelData.name || "")
+            niri: niriService
+            onLauncherRequested: {
+                notificationCenter.close();
+                controlCenter.close();
+                settings.close();
+                sessionMenu.close();
+                launcher.toggle();
+            }
+            onNotificationsRequested: {
+                controlCenter.close();
+                settings.close();
+                sessionMenu.close();
+                notificationCenter.toggle();
+            }
+            onControlCenterRequested: {
+                notificationCenter.close();
+                settings.close();
+                sessionMenu.close();
+                controlCenter.toggle();
+            }
+        }
     }
 
     // Bloqueio automático por inatividade (ext-idle-notify-v1 via niri).
@@ -384,14 +402,17 @@ ShellRoot {
 
     Launcher {
         id: launcher
+        screen: root.focusedScreen
     }
 
     NotificationCenter {
         id: notificationCenter
+        screen: root.focusedScreen
     }
 
     ControlCenter {
         id: controlCenter
+        screen: root.focusedScreen
         onSettingsRequested: {
             controlCenter.close();
             sessionMenu.close();
@@ -412,16 +433,21 @@ ShellRoot {
 
     Settings {
         id: settings
-        niri: niri
+        niri: niriService
+        screen: root.focusedScreen
     }
 
     SessionMenu {
         id: sessionMenu
+        screen: root.focusedScreen
     }
 
     Osd {
         id: osd
+        screen: root.focusedScreen
     }
 
-    NotificationToasts {}
+    NotificationToasts {
+        screen: root.focusedScreen
+    }
 }

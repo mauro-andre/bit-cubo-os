@@ -4,6 +4,7 @@ singleton Notifier 1.0 Notifier.qml
 singleton SystemStatus 1.0 SystemStatus.qml
 singleton Updates 1.0 Updates.qml
 Background 1.0 Background.qml
+DisplayArrangement 1.0 DisplayArrangement.qml
 Bar 1.0 Bar.qml
 ControlCenter 1.0 ControlCenter.qml
 Launcher 1.0 Launcher.qml

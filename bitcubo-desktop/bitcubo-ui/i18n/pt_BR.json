@@ -275,7 +275,14 @@
     "settings.osdShowKeyboard": "Luz do teclado",
     "settings.osdShowKeyboardDesc": "Quando o laptop expõe LED do teclado",
     "settings.osdShowKeepAwake": "Manter acordado",
-    "settings.osdShowKeepAwakeDesc": "Feedback de ligar/desligar e timer"
+    "settings.osdShowKeepAwakeDesc": "Feedback de ligar/desligar e timer",
+    "settings.displayArrangement": "Arranjo dos monitores",
+    "settings.displayArrangementDesc": "Arraste os monitores para arranjá-los. Eles encaixam nas bordas uns dos outros; as posições são salvas no niri.",
+    "settings.displayArrangementHint": "As posições lógicas consideram resolução, escala e orientação de cada monitor.",
+    "settings.displayArrangementEmpty": "Nenhum monitor detectado.",
+    "settings.displayArrangeAuto": "Automático",
+    "settings.displayArrangeHorizontal": "Lado a lado",
+    "settings.displayArrangeVertical": "Empilhados"
   },
   "date": {
     "daysShort": [

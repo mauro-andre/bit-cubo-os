@@ -463,6 +463,8 @@ PanelWindow {
                 "scale": scale,
                 "scalePct": Math.round(scale * 100),
                 "transform": settings.normalizeTransform(logical.transform),
+                "x": Number(logical.x || 0),
+                "y": Number(logical.y || 0),
                 "width": Number(logical.width || 0),
                 "height": Number(logical.height || 0),
                 "vrrSupported": o.vrr_supported === true,
@@ -590,6 +592,49 @@ PanelWindow {
         Quickshell.execDetached([
             settings.shellCli, "display", "set", String(output), String(key), String(value)
         ]);
+    }
+
+    function applyDisplayArrangement(spec) {
+        var text = String(spec || "").trim();
+        if (text.length === 0)
+            return;
+        Quickshell.execDetached([settings.shellCli, "display", "layout", text]);
+    }
+
+    function applyDisplayPreset(kind) {
+        var list = settings.displayOutputList || [];
+        if (list.length === 0)
+            return;
+        var parts = [];
+        var i;
+        if (kind === "auto") {
+            for (i = 0; i < list.length; i++)
+                parts.push(String(list[i].name) + "=auto");
+        } else if (kind === "horizontal") {
+            var maxH = 0;
+            for (i = 0; i < list.length; i++)
+                maxH = Math.max(maxH, Number(list[i].height || 0));
+            var x = 0;
+            for (i = 0; i < list.length; i++) {
+                var h = Number(list[i].height || 0);
+                var y = Math.round((maxH - h) / 2);
+                parts.push(String(list[i].name) + "=" + String(x) + "," + String(y));
+                x += Number(list[i].width || 0);
+            }
+        } else if (kind === "vertical") {
+            var maxW = 0;
+            for (i = 0; i < list.length; i++)
+                maxW = Math.max(maxW, Number(list[i].width || 0));
+            var y2 = 0;
+            for (i = 0; i < list.length; i++) {
+                var w = Number(list[i].width || 0);
+                var x2 = Math.round((maxW - w) / 2);
+                parts.push(String(list[i].name) + "=" + String(x2) + "," + String(y2));
+                y2 += Number(list[i].height || 0);
+            }
+        }
+        if (parts.length > 0)
+            settings.applyDisplayArrangement(parts.join(";"));
     }
 
     function selectResolution(out, resKey) {
@@ -1309,6 +1354,75 @@ PanelWindow {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.bodySize
                             font.weight: Theme.bodyWeight
+                        }
+
+                        Column {
+                            visible: settings.displayOutputList.length > 0
+                            width: parent.width
+                            spacing: 8
+
+                            SectionTitle {
+                                text: I18n.tr("settings.displayArrangement")
+                            }
+
+                            Text {
+                                text: I18n.tr("settings.displayArrangementDesc")
+                                color: Theme.textSecondary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.captionSize
+                                font.weight: Theme.captionWeight
+                                wrapMode: Text.WordWrap
+                                width: parent.width
+                            }
+
+                            DisplayArrangement {
+                                width: parent.width
+                                outputs: settings.displayOutputList
+                                focusedOutput: settings.niri ? String(settings.niri.focusedOutput || "") : ""
+                                onArrangeRequested: function(spec) {
+                                    settings.applyDisplayArrangement(spec);
+                                }
+                            }
+
+                            RowLayout {
+                                width: parent.width
+                                spacing: 6
+
+                                BitChip {
+                                    label: I18n.tr("settings.displayArrangeAuto")
+                                    chipHeight: 28
+                                    onClicked: settings.applyDisplayPreset("auto")
+                                }
+
+                                BitChip {
+                                    label: I18n.tr("settings.displayArrangeHorizontal")
+                                    chipHeight: 28
+                                    onClicked: settings.applyDisplayPreset("horizontal")
+                                }
+
+                                BitChip {
+                                    label: I18n.tr("settings.displayArrangeVertical")
+                                    chipHeight: 28
+                                    onClicked: settings.applyDisplayPreset("vertical")
+                                }
+                            }
+
+                            Text {
+                                text: I18n.tr("settings.displayArrangementHint")
+                                color: Theme.textSecondary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.captionSize
+                                font.weight: Theme.captionWeight
+                                wrapMode: Text.WordWrap
+                                width: parent.width
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: 1
+                                color: Theme.separator
+                                opacity: 0.7
+                            }
                         }
 
                         Repeater {

@@ -279,7 +279,14 @@ var catalogs = {
     "settings.osdShowKeyboard": "Keyboard backlight",
     "settings.osdShowKeyboardDesc": "When the laptop exposes a keyboard LED",
     "settings.osdShowKeepAwake": "Keep awake",
-    "settings.osdShowKeepAwakeDesc": "On/off and timer feedback"
+    "settings.osdShowKeepAwakeDesc": "On/off and timer feedback",
+    "settings.displayArrangement": "Monitor arrangement",
+    "settings.displayArrangementDesc": "Drag monitors to arrange them. They snap to each other's edges; positions are saved to niri.",
+    "settings.displayArrangementHint": "Logical positions are calculated from each monitor's resolution, scale and orientation.",
+    "settings.displayArrangementEmpty": "No monitors detected.",
+    "settings.displayArrangeAuto": "Automatic",
+    "settings.displayArrangeHorizontal": "Side by side",
+    "settings.displayArrangeVertical": "Stacked"
   },
   "pt_BR": {
     "actions.expandColumn": "Expandir coluna para %1%",
@@ -556,7 +563,14 @@ var catalogs = {
     "settings.osdShowKeyboard": "Luz do teclado",
     "settings.osdShowKeyboardDesc": "Quando o laptop expõe LED do teclado",
     "settings.osdShowKeepAwake": "Manter acordado",
-    "settings.osdShowKeepAwakeDesc": "Feedback de ligar/desligar e timer"
+    "settings.osdShowKeepAwakeDesc": "Feedback de ligar/desligar e timer",
+    "settings.displayArrangement": "Arranjo dos monitores",
+    "settings.displayArrangementDesc": "Arraste os monitores para arranjá-los. Eles encaixam nas bordas uns dos outros; as posições são salvas no niri.",
+    "settings.displayArrangementHint": "As posições lógicas consideram resolução, escala e orientação de cada monitor.",
+    "settings.displayArrangementEmpty": "Nenhum monitor detectado.",
+    "settings.displayArrangeAuto": "Automático",
+    "settings.displayArrangeHorizontal": "Lado a lado",
+    "settings.displayArrangeVertical": "Empilhados"
   }
 };
 

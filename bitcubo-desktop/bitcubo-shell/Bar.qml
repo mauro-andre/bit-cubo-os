@@ -13,6 +13,7 @@ PanelWindow {
     id: bar
 
     property var niri: null
+    property string outputName: ""
     property var now: new Date()
     property var pinsViewItem: null
     property var trayMenu: null
@@ -83,14 +84,23 @@ PanelWindow {
     readonly property color barIconIdle: Theme.textPrimary
     readonly property color barIconActive: Theme.dark ? Theme.accent : Theme.info
 
+    // Inibe o idle na superfície desta barra enquanto o Manter acordado está ativo
+    // (com várias saídas, cada barra contribui com um inibidor).
+    IdleInhibitor {
+        window: bar
+        enabled: SystemStatus.keepAwake
+    }
+
     readonly property string dateText: I18n.formatCompactDate(bar.now)
     readonly property var configuredPins: Config.pinIds
 
-    readonly property var columns: niri ? niri.activeColumns : []
-    readonly property int dotCount: niri ? niri.workspaceDots.length : 0
+    readonly property var activeWorkspace: niri ? niri.activeWorkspaceFor(bar.outputName) : null
+    readonly property var columns: niri ? niri.activeColumnsFor(bar.outputName) : []
+    readonly property var workspaceDots: niri ? niri.workspaceDotsFor(bar.outputName) : []
+    readonly property int dotCount: workspaceDots.length
     readonly property bool showDots: dotCount > 1
     readonly property int activeDotIndex: {
-        var dots = bar.niri ? bar.niri.workspaceDots : [];
+        var dots = bar.workspaceDots || [];
         for (var i = 0; i < dots.length; i++) {
             if (dots[i].active || dots[i].focused)
                 return i;
@@ -102,7 +112,7 @@ PanelWindow {
         var out = [];
         if (!bar.niri)
             return out;
-        var current = bar.niri.activeWorkspace;
+        var current = bar.activeWorkspace;
         var list = bar.niri.workspaces || [];
         for (var i = 0; i < list.length; i++) {
             var ws = list[i];
@@ -872,7 +882,7 @@ PanelWindow {
             spacing: 2
 
             Repeater {
-                model: bar.niri ? bar.niri.workspaceDots : []
+                model: bar.workspaceDots
                 delegate: Item {
                     width: 20
                     height: 30

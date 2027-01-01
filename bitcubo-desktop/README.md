@@ -83,8 +83,10 @@ bitcubo-shell set bar.wideColumnPercent 70
 bitcubo-shell set appearance.blurStrength 80   # 16..160 px (padrão 56)
 bitcubo-shell set terminal.opacity 70          # 50..100 % (kitty/Alacritty)
 bitcubo-shell set launcher.showWebApps false
-bitcubo-shell display set Virtual-1 scale 1.75 # mode|scale|transform|vrr|off (auto disponível)
+bitcubo-shell display set Virtual-1 scale 1.75 # mode|scale|transform|vrr|off|position (auto disponível)
 bitcubo-shell display set HDMI-A-1 mode 3840x2160@60.000
+bitcubo-shell display set HDMI-A-1 position 1920 0   # posição lógica x y (ou auto)
+bitcubo-shell display layout "eDP-1=0,0;HDMI-A-1=1920,0" # arranjo completo em uma reload do niri
 bitcubo-shell session lock|suspend|logout|reboot|poweroff   # ações de sessão (binds/menu)
 bitcubo-shell session-mode status|bitcubo|dms                # sessão padrão do shell + rollback DMS
 bitcubo-shell osd volume up|down|mute                        # volume + OSD (PipeWire/wpctl)
@@ -207,13 +209,21 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   (Atualizações, Terminal, Sobre), com títulos de seção dentro das páginas.
 - **Aparência**: grupos “Tema e idioma” (tema, idioma) e “Movimento e vidro”
   (reduzir movimento, intensidade do desfoque 16–160 px com `BitSlider`).
-- **Tela e monitores** (niri outputs ao vivo via event-stream): um cartão por monitor
-  com resolução (seletor suspenso `BitSelect` com todas as resoluções do monitor),
-  taxa de atualização (chips quando há mais de uma), escala 75–300% em passos de 5%
-  (`BitSlider`, com preview local sem saltar até o niri aplicar), orientação
-  0°/90°/180°/270° e VRR quando o monitor suporta. Aplica ao vivo e persiste no bloco
-  `output` correspondente da configuração do niri (edita o primeiro bloco que casa com
-  a saída ou cria `bitcubo-display.kdl` incluído no config; recarrega o niri).
+- **Tela e monitores** (niri outputs ao vivo via event-stream):
+  - **Arranjo dos monitores**: mapa proporcional ao tamanho lógico, com arraste dos
+    monitores e encaixe magnético nas bordas dos vizinhos (preferência direcional ao
+    soltar sobre outro monitor), além dos presets **Automático / Lado a lado /
+    Empilhados**. O layout completo é enviado de uma vez via
+    `bitcubo-shell display layout "saída=x,y;..."` (ou `position auto`), gravado como
+    `position x=.. y=..` no bloco `output` do niri (ou `bitcubo-display.kdl`) e aplicado
+    com um reload.
+  - Um cartão por monitor com resolução (seletor suspenso `BitSelect` com todas as
+    resoluções do monitor), taxa de atualização (chips quando há mais de uma), escala
+    75–300% em passos de 5% (`BitSlider`, com preview local sem saltar até o niri
+    aplicar), orientação 0°/90°/180°/270° e VRR quando o monitor suporta. Aplica ao vivo
+    e persiste no bloco `output` correspondente da configuração do niri (edita o
+    primeiro bloco que casa com a saída ou cria `bitcubo-display.kdl` incluído no config;
+    recarrega o niri).
 - **Barra e abas**: layout (largura da coluna estendida 55–90%) e apps fixados.
 - **Notificações**: preferências (DND) e histórico (contagem + limpar).
 - **Atualizações** (imagem do sistema): versão instalada e imagem preparada via
@@ -248,9 +258,10 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Sobre** (versão, runtime, compositor, caminho do settings).
 - Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell (display
   persiste no niri).
-- Ainda não cobre: posicionamento/arranjo dos monitores, HDR/custom modelines,
-  acervo/criador de wallpapers (hoje há os dois da marca + imagens colocadas nas pastas
-  do usuário), lock screen próprio (hoje usa swaylock) e editor de binds do niri.
+- Ainda não cobre: HDR/custom modelines, acervo/criador de wallpapers (hoje há os dois
+  da marca + imagens colocadas nas pastas do usuário), lock screen próprio (hoje usa
+  swaylock) e editor de binds do niri. O arranjo usa posições lógicas do niri; não há
+  espelhamento de monitores (o niri não suporta mirror).
 
 ## Tray SNI (Fase 3)
 
@@ -379,6 +390,11 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   notificações e relógio. Cada região expõe `implicitWidth`/`implicitHeight` (inclusive
   as que crescem/recolhem, como o cluster ao mostrar o indicador de Manter acordado), então
   o layout reflui sozinho: nada é posicionado por `x` fixo nem sobrepõe a região vizinha.
+- **Multi-monitor**: `shell.qml` instancia um `Background` e uma `Bar` por saída via
+  `Variants { model: Quickshell.screens }`; cada barra usa o workspace ativo/abas da sua
+  própria saída (`Niri.activeWorkspaceFor/activeColumnsFor/workspaceDotsFor`) e mostra
+  tray/status/relógio independentes. Overlays únicos (launcher, settings, control center,
+  central de notificações, session menu, OSD e toasts) abrem na tela focada.
 - Vidro Lucid real: tinta + gradiente sutil + hairline; blur via `background-effect` do
   niri (fallback visual sem blur se o compositor não suportar). Barra e popups usam
   layer-rule do niri; cartões flutuantes (control center, settings, launcher, central de

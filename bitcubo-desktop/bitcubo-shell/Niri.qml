@@ -45,9 +45,28 @@ Item {
         return null;
     }
 
-    readonly property var workspaceDots: {
+    // Workspace ativo/visível em uma saída específica (cada monitor tem o seu).
+    function activeWorkspaceFor(outputName) {
+        var outName = String(outputName || "");
         var list = root.workspaces || [];
-        var outName = root.focusedOutput;
+        if (outName.length > 0) {
+            for (var i = 0; i < list.length; i++) {
+                if (String(list[i].output || "") === outName && list[i].is_active === true)
+                    return list[i];
+            }
+            for (var j = 0; j < list.length; j++) {
+                if (String(list[j].output || "") === outName)
+                    return list[j];
+            }
+        }
+        return root.activeWorkspace;
+    }
+
+    function workspaceDotsFor(outputName) {
+        var list = root.workspaces || [];
+        var outName = String(outputName || "");
+        if (outName.length === 0)
+            outName = root.focusedOutput;
         var out = [];
         for (var i = 0; i < list.length; i++) {
             var w = list[i];
@@ -76,6 +95,8 @@ Item {
         }
         return out;
     }
+
+    readonly property var workspaceDots: root.workspaceDotsFor(root.focusedOutput)
 
     function outputForWorkspace(ws) {
         if (!ws || !root.outputs)
@@ -123,8 +144,7 @@ Item {
         return st;
     }
 
-    readonly property var activeColumns: {
-        var ws = root.activeWorkspace;
+    function columnsForWorkspace(ws) {
         if (!ws)
             return [];
         var wsId = String(ws.id);
@@ -206,6 +226,12 @@ Item {
         }
         return out;
     }
+
+    function activeColumnsFor(outputName) {
+        return root.columnsForWorkspace(root.activeWorkspaceFor(outputName));
+    }
+
+    readonly property var activeColumns: root.columnsForWorkspace(root.activeWorkspace)
 
     function focusedWindow() {
         var list = root.windows || [];
@@ -600,14 +626,16 @@ Item {
         var out = String(target.output || "");
         for (var j = 0; j < arr.length; j++) {
             var w = arr[j];
-            if (String(w.output || "") !== out)
-                continue;
             var copy = {};
             for (var key in w)
                 copy[key] = w[key];
-            copy.is_active = String(copy.id) === String(id);
+            var sameOut = String(w.output || "") === out;
+            if (sameOut)
+                copy.is_active = String(copy.id) === String(id);
             if (focused)
                 copy.is_focused = String(copy.id) === String(id);
+            else if (sameOut)
+                copy.is_focused = false;
             arr[j] = copy;
         }
         root.workspaces = arr;

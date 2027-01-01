@@ -275,7 +275,14 @@
     "settings.osdShowKeyboard": "Keyboard backlight",
     "settings.osdShowKeyboardDesc": "When the laptop exposes a keyboard LED",
     "settings.osdShowKeepAwake": "Keep awake",
-    "settings.osdShowKeepAwakeDesc": "On/off and timer feedback"
+    "settings.osdShowKeepAwakeDesc": "On/off and timer feedback",
+    "settings.displayArrangement": "Monitor arrangement",
+    "settings.displayArrangementDesc": "Drag monitors to arrange them. They snap to each other's edges; positions are saved to niri.",
+    "settings.displayArrangementHint": "Logical positions are calculated from each monitor's resolution, scale and orientation.",
+    "settings.displayArrangementEmpty": "No monitors detected.",
+    "settings.displayArrangeAuto": "Automatic",
+    "settings.displayArrangeHorizontal": "Side by side",
+    "settings.displayArrangeVertical": "Stacked"
   },
   "date": {
     "daysShort": [
