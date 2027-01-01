@@ -35,7 +35,7 @@ dnf5 install -y --allowerasing "${BITCUBO_PKGS_CODECS[@]}"
 ### Starship (prompt) — binário oficial pinado (não há RPM no Fedora 45)
 STARSHIP_VERSION="1.28.1"
 STARSHIP_SHA256="e37c84a07c3ed34da273934c2474380ddac1f1c67a6593051e8a938b04e3e168"
-curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+curl -4 -fsSL --connect-timeout 15 --max-time 300 --retry 5 --retry-all-errors --retry-delay 2 \
   "https://github.com/starship/starship/releases/download/v${STARSHIP_VERSION}/starship-x86_64-unknown-linux-musl.tar.gz" \
   -o /tmp/starship.tar.gz
 echo "${STARSHIP_SHA256}  /tmp/starship.tar.gz" | sha256sum -c -
@@ -87,7 +87,7 @@ systemctl enable bit-cubo-greeter-seed.service
 
 ### Flatpak: Flathub system-wide via /etc (persistente em bootc; /var não propaga no rebase)
 mkdir -p /etc/flatpak/remotes.d
-curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+curl -4 -fsSL --connect-timeout 15 --max-time 60 --retry 5 --retry-all-errors --retry-delay 2 \
   https://flathub.org/repo/flathub.flatpakrepo -o /etc/flatpak/remotes.d/flathub.flatpakrepo
 
 ### uupd (ublue-os): motor de update bootc+flatpak+fwupd(notify), timer + polkit

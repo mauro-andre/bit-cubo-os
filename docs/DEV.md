@@ -25,6 +25,20 @@
 - **Validação na VM (31/12/2026):** runner próprio ativo, migração niri `bitcubo/` com
   backup, `session-mode` dms↔bitcubo testado ida e volta, blur/tema sincronizando em
   `bitcubo/layout.kdl` e `bitcubo/colors.kdl`, screenshot nativo do niri gerando arquivo.
+- **Validação em imagem limpa (01/01/2027):** `Containerfile` completo (CEF `custom.3`
+  + host/daemon Rust do Bit Cubo Web) e qcow2 novos; boot com Dux Greeter real (login
+  por senha), `bitcubo-shell.service` via `niri.service.wants` usando
+  `/usr/bin/bitcubo-qt-runtime`, seed niri `bitcubo/`, Dux Search/Calendar/Files ativos
+  (Files/Edit/Calendar abrindo), portal `dfiles` + FileManager1, keyring/oo7 destravado
+  pelo PAM no login real, `secret-tool` OK, Bit Cubo Web abrindo `chrome://newtab/` e
+  criando o perfil CEF, notificação/badge e tray (Bucket Drive) funcionando, bloqueio
+  manual via swaylock, reboot com greeter sincronizado no tema claro escolhido, e
+  `session-mode dms`↔`bitcubo` ida e volta (ajustado para `start --no-block`, pois o
+  DMS 2.2.2 leva >8 s para notificar prontidão). Build local: usar
+  `podman build --network=host` e os curls de `repos.sh`/`build.sh` agora têm
+  `-4 --connect-timeout` para não travar em container. No VM local o
+  `pkexec bootc upgrade --check` falha porque a imagem `localhost/...` só existe no
+  storage do host; em imagem publicada no GHCR funciona.
 
 > As seções seguintes preservam notas históricas da fase DMS (plugins, `dms.service`,
 > binds DMS); o estado atual do shell é o acima e o `bitcubo-desktop/README.md`.

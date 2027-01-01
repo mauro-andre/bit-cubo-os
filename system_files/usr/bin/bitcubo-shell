@@ -1538,7 +1538,8 @@ def run_session_mode(action: str, lang: str) -> int:
             (["disable", "--now", "bitcubo-shell.service"], False),
             (["mask", "bitcubo-shell.service"], False),
             (["unmask", "dms.service"], False),
-            (["enable", "--now", "dms.service"], True),
+            (["enable", "dms.service"], True),
+            (["start", "--no-block", "dms.service"], True),
         ]
         other = "bitcubo"
     else:
@@ -1546,7 +1547,8 @@ def run_session_mode(action: str, lang: str) -> int:
             (["disable", "--now", "dms.service"], False),
             (["mask", "dms.service"], False),
             (["unmask", "bitcubo-shell.service"], False),
-            (["enable", "--now", "bitcubo-shell.service"], True),
+            (["enable", "bitcubo-shell.service"], True),
+            (["start", "--no-block", "bitcubo-shell.service"], True),
         ]
         other = "dms"
     _switch_niri_includes(action)

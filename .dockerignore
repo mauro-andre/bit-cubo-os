@@ -1,0 +1,6 @@
+.git
+output
+bitcubo-web/daemon/target
+**/__pycache__
+*.qcow2
+*.ppm

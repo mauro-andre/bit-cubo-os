@@ -13,14 +13,14 @@ setup_copr_repos() {
   for repo in "duxlabs/dux-repo" "duxlabs/dms" "yalter/niri"; do
     local owner="${repo%/*}"
     local name="${repo#*/}"
-    curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+    curl -4 -fsSL --connect-timeout 15 --max-time 180 --retry 5 --retry-all-errors --retry-delay 2 \
       "https://copr.fedorainfracloud.org/coprs/${owner}/${name}/repo/fedora-${fedora_ver}/${owner}-${name}-fedora-${fedora_ver}.repo" \
       -o "/etc/yum.repos.d/copr-${owner}-${name}.repo"
   done
 }
 
 setup_vscodium_repo() {
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+  curl -4 -fsSL --connect-timeout 15 --max-time 180 --retry 5 --retry-all-errors --retry-delay 2 \
     https://repo.vscodium.dev/vscodium.gpg -o /etc/pki/rpm-gpg/RPM-GPG-KEY-vscodium
   rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-vscodium
   cat > /etc/yum.repos.d/vscodium.repo <<'EOF'
@@ -39,10 +39,10 @@ setup_rpmfusion_repos() {
   local fedora_ver
   fedora_ver="$(rpm -E %fedora)"
   # download1 direto (metalink/mirrors dão DNS instável em container)
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+  curl -4 -fsSL --connect-timeout 15 --max-time 180 --retry 5 --retry-all-errors --retry-delay 2 \
     "https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-${fedora_ver}.noarch.rpm" \
     -o /tmp/rpmfusion-free-release.rpm
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+  curl -4 -fsSL --connect-timeout 15 --max-time 180 --retry 5 --retry-all-errors --retry-delay 2 \
     "https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${fedora_ver}.noarch.rpm" \
     -o /tmp/rpmfusion-nonfree-release.rpm
   dnf5 install -y /tmp/rpmfusion-free-release.rpm /tmp/rpmfusion-nonfree-release.rpm
@@ -61,7 +61,7 @@ setup_uupd_repo() {
   # uupd (ublue-os): motor de update bootc+flatpak+fwupd(notify)
   local fedora_ver
   fedora_ver="$(rpm -E %fedora)"
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+  curl -4 -fsSL --connect-timeout 15 --max-time 180 --retry 5 --retry-all-errors --retry-delay 2 \
     "https://copr.fedorainfracloud.org/coprs/ublue-os/packages/repo/fedora-${fedora_ver}/ublue-os-packages-fedora-${fedora_ver}.repo" \
     -o /etc/yum.repos.d/ublue-os-packages.repo
 }
