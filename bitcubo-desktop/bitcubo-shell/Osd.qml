@@ -4,9 +4,9 @@ import Quickshell
 import Quickshell.Wayland
 import "../bitcubo-ui"
 
-// OSD (on-screen display) do Bit Cubo Shell: pill de vidro no centro inferior
-// para volume, microfone, brilho da tela e brilho do teclado retroiluminado.
-// Passivo (não captura teclado/foco), some sozinho após ~1,9 s.
+// OSD (on-screen display) do Bit Cubo Shell: pill de vidro para volume,
+// microfone, brilho da tela, luz do teclado e Manter acordado. Posição, duração
+// e tipos visíveis vêm de Config (osd.*). Passivo (não captura teclado/foco).
 PanelWindow {
     id: osd
 
@@ -63,8 +63,18 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    anchors { bottom: true }
-    margins { bottom: 92 }
+    anchors {
+        top: Config.osdPosition === "top-center"
+        bottom: Config.osdPosition !== "top-center"
+        left: Config.osdPosition === "bottom-left"
+        right: Config.osdPosition === "bottom-right"
+    }
+    margins {
+        top: Theme.barHeight + 12
+        bottom: 92
+        left: 16
+        right: 16
+    }
     implicitWidth: 320
     implicitHeight: 50
     color: "transparent"
@@ -78,8 +88,25 @@ PanelWindow {
         radius: 25
     }
 
+    function kindEnabled(kind) {
+        if (kind === "volume")
+            return Config.osdShowVolume;
+        if (kind === "mic")
+            return Config.osdShowMic;
+        if (kind === "brightness")
+            return Config.osdShowBrightness;
+        if (kind === "kbd-brightness")
+            return Config.osdShowKeyboard;
+        if (kind === "keep-awake")
+            return Config.osdShowKeepAwake;
+        return true;
+    }
+
     function show(newKind, newValue, newMuted) {
-        osd.kind = String(newKind);
+        var k = String(newKind);
+        if (!osd.kindEnabled(k))
+            return;
+        osd.kind = k;
         osd.value = Math.max(0, Math.min(100, Math.round(Number(newValue) || 0)));
         osd.muted = newMuted === true;
         osd.shown = true;
@@ -103,14 +130,12 @@ PanelWindow {
     }
 
     function showKeepAwake(enabled, minutes) {
-        osd.kind = "keep-awake";
+        if (!osd.kindEnabled("keep-awake"))
+            return;
         osd.keepAwakeEnabled = enabled === true;
         var m = Number(minutes);
         osd.keepAwakeMinutes = (isFinite(m) && m > 0) ? Math.round(m) : 0;
-        osd.muted = false;
-        osd.value = osd.keepAwakeEnabled ? 100 : 0;
-        osd.shown = true;
-        hideTimer.restart();
+        osd.show("keep-awake", osd.keepAwakeEnabled ? 100 : 0, false);
     }
 
     function hide() {
@@ -119,7 +144,7 @@ PanelWindow {
 
     Timer {
         id: hideTimer
-        interval: 1900
+        interval: Config.osdDurationMs
         repeat: false
         onTriggered: osd.shown = false
     }

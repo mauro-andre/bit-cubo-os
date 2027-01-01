@@ -3,9 +3,26 @@ import Quickshell
 import Quickshell.Wayland
 import "../bitcubo-ui"
 
-// Fundo do Bit Cubo Shell: wallpaper da marca na camada background do layer-shell.
+// Fundo do Bit Cubo Shell: wallpaper configurado (dark/light) na camada
+// background do layer-shell, aplicado ao vivo quando Config muda.
 PanelWindow {
     id: bg
+
+    readonly property string currentWallpaper: Theme.dark ? Config.wallpaperDark : Config.wallpaperLight
+
+    function wallpaperUrl(path) {
+        var p = String(path || "").trim();
+        if (p.length === 0)
+            return "";
+        if (p.indexOf("file://") === 0)
+            return p;
+        if (p.charAt(0) !== "/")
+            p = "/" + p;
+        var parts = p.split("/");
+        for (var i = 0; i < parts.length; i++)
+            parts[i] = encodeURIComponent(parts[i]);
+        return "file://" + parts.join("/");
+    }
 
     WlrLayershell.namespace: "bitcubo-shell-bg"
     WlrLayershell.layer: WlrLayer.Background
@@ -19,12 +36,11 @@ PanelWindow {
 
     Image {
         anchors.fill: parent
-        source: Theme.dark
-            ? "file:///usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark-wave-center.png"
-            : "file:///usr/share/bit-cubo/wallpapers/light/bit-cubo-light-wave-center.png"
+        source: bg.wallpaperUrl(bg.currentWallpaper)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         smooth: true
+        cache: false
     }
 
     Rectangle {

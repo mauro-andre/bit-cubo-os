@@ -260,6 +260,12 @@
       "slug": "eye",
       "regular": "eye.svg",
       "filled": "eye-filled.svg"
+    },
+    "image": {
+      "asset": "Image",
+      "slug": "image",
+      "regular": "image.svg",
+      "filled": "image-filled.svg"
     }
   }
 }

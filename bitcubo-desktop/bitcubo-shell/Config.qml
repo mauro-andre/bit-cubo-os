@@ -26,6 +26,12 @@ QtObject {
     readonly property int idleLockMin: 0
     readonly property int idleLockMax: 1440
     readonly property int defaultIdleLockMinutes: 15
+    readonly property string defaultWallpaperDark: "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark-wave-center.png"
+    readonly property string defaultWallpaperLight: "/usr/share/bit-cubo/wallpapers/light/bit-cubo-light-wave-center.png"
+    readonly property int osdDurationMin: 800
+    readonly property int osdDurationMax: 5000
+    readonly property int defaultOsdDurationMs: 1900
+    readonly property var osdPositions: ["bottom-center", "top-center", "bottom-right", "bottom-left"]
 
     readonly property string homeDir: Quickshell.env("HOME") || "/home"
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (root.homeDir + "/.config")) + "/bit-cubo/shell"
@@ -75,6 +81,40 @@ QtObject {
             v = root.defaultIdleLockMinutes;
         return Math.max(root.idleLockMin, Math.min(root.idleLockMax, Math.round(v)));
     }
+    readonly property string wallpaperDark: {
+        var a = root.data && root.data.appearance ? root.data.appearance : null;
+        var v = a && typeof a.wallpaperDark === "string" ? a.wallpaperDark.trim() : "";
+        return v.length > 0 ? v : root.defaultWallpaperDark;
+    }
+    readonly property string wallpaperLight: {
+        var a = root.data && root.data.appearance ? root.data.appearance : null;
+        var v = a && typeof a.wallpaperLight === "string" ? a.wallpaperLight.trim() : "";
+        return v.length > 0 ? v : root.defaultWallpaperLight;
+    }
+    readonly property string osdPosition: {
+        var o = root.data && root.data.osd ? root.data.osd : null;
+        var v = o ? String(o.position || "").trim().toLowerCase() : "";
+        return root.osdPositions.indexOf(v) >= 0 ? v : "bottom-center";
+    }
+    readonly property int osdDurationMs: {
+        var o = root.data && root.data.osd ? root.data.osd : null;
+        var v = o ? Number(o.durationMs) : root.defaultOsdDurationMs;
+        if (!isFinite(v))
+            v = root.defaultOsdDurationMs;
+        return Math.max(root.osdDurationMin, Math.min(root.osdDurationMax, Math.round(v)));
+    }
+    readonly property bool osdShowVolume: root._osdFlag("showVolume")
+    readonly property bool osdShowMic: root._osdFlag("showMic")
+    readonly property bool osdShowBrightness: root._osdFlag("showBrightness")
+    readonly property bool osdShowKeyboard: root._osdFlag("showKeyboard")
+    readonly property bool osdShowKeepAwake: root._osdFlag("showKeepAwake")
+
+    function _osdFlag(key) {
+        var o = root.data && root.data.osd ? root.data.osd : null;
+        if (!o || o[key] === undefined)
+            return true;
+        return o[key] === true;
+    }
 
     Component.onCompleted: root.bootstrap()
 
@@ -89,7 +129,9 @@ QtObject {
             "language": "auto",
             "reduceMotion": false,
             "appearance": {
-                "blurStrength": root.defaultBlurStrength
+                "blurStrength": root.defaultBlurStrength,
+                "wallpaperDark": root.defaultWallpaperDark,
+                "wallpaperLight": root.defaultWallpaperLight
             },
             "launcher": {
                 "showWebApps": true
@@ -106,6 +148,15 @@ QtObject {
             },
             "session": {
                 "idleLockMinutes": root.defaultIdleLockMinutes
+            },
+            "osd": {
+                "position": "bottom-center",
+                "durationMs": root.defaultOsdDurationMs,
+                "showVolume": true,
+                "showMic": true,
+                "showBrightness": true,
+                "showKeyboard": true,
+                "showKeepAwake": true
             }
         };
     }
@@ -132,7 +183,9 @@ QtObject {
             "language": src.language !== undefined ? src.language : (sys.language !== undefined ? sys.language : base.language),
             "reduceMotion": src.reduceMotion !== undefined ? src.reduceMotion : (sys.reduceMotion !== undefined ? sys.reduceMotion : base.reduceMotion),
             "appearance": {
-                "blurStrength": root.defaultBlurStrength
+                "blurStrength": root.defaultBlurStrength,
+                "wallpaperDark": root.defaultWallpaperDark,
+                "wallpaperLight": root.defaultWallpaperLight
             },
             "launcher": {
                 "showWebApps": true
@@ -149,6 +202,15 @@ QtObject {
             },
             "session": {
                 "idleLockMinutes": root.defaultIdleLockMinutes
+            },
+            "osd": {
+                "position": "bottom-center",
+                "durationMs": root.defaultOsdDurationMs,
+                "showVolume": true,
+                "showMic": true,
+                "showBrightness": true,
+                "showKeyboard": true,
+                "showKeepAwake": true
             }
         };
         if (out.theme !== "dark" && out.theme !== "light")
@@ -165,6 +227,14 @@ QtObject {
         if (!isFinite(blur))
             blur = root.defaultBlurStrength;
         out.appearance.blurStrength = Math.max(root.blurStrengthMin, Math.min(root.blurStrengthMax, Math.round(blur)));
+        var wd = srcApp.wallpaperDark !== undefined ? srcApp.wallpaperDark
+            : (sysApp.wallpaperDark !== undefined ? sysApp.wallpaperDark : root.defaultWallpaperDark);
+        wd = typeof wd === "string" && wd.trim().length > 0 ? wd.trim() : root.defaultWallpaperDark;
+        var wl = srcApp.wallpaperLight !== undefined ? srcApp.wallpaperLight
+            : (sysApp.wallpaperLight !== undefined ? sysApp.wallpaperLight : root.defaultWallpaperLight);
+        wl = typeof wl === "string" && wl.trim().length > 0 ? wl.trim() : root.defaultWallpaperLight;
+        out.appearance.wallpaperDark = wd;
+        out.appearance.wallpaperLight = wl;
 
         var srcLauncher = src.launcher && typeof src.launcher === "object" ? src.launcher : {};
         var sysLauncher = sys.launcher && typeof sys.launcher === "object" ? sys.launcher : {};
@@ -206,6 +276,24 @@ QtObject {
         if (!isFinite(idle))
             idle = root.defaultIdleLockMinutes;
         out.session.idleLockMinutes = Math.max(root.idleLockMin, Math.min(root.idleLockMax, Math.round(idle)));
+        var srcOsd = src.osd && typeof src.osd === "object" ? src.osd : {};
+        var sysOsd = sys.osd && typeof sys.osd === "object" ? sys.osd : {};
+        var pos = String(srcOsd.position !== undefined ? srcOsd.position
+            : (sysOsd.position !== undefined ? sysOsd.position : "bottom-center")).trim().toLowerCase();
+        if (root.osdPositions.indexOf(pos) < 0)
+            pos = "bottom-center";
+        out.osd.position = pos;
+        var dur = Number(srcOsd.durationMs !== undefined ? srcOsd.durationMs
+            : (sysOsd.durationMs !== undefined ? sysOsd.durationMs : root.defaultOsdDurationMs));
+        if (!isFinite(dur))
+            dur = root.defaultOsdDurationMs;
+        out.osd.durationMs = Math.max(root.osdDurationMin, Math.min(root.osdDurationMax, Math.round(dur)));
+        var osdFlags = ["showVolume", "showMic", "showBrightness", "showKeyboard", "showKeepAwake"];
+        for (var oi = 0; oi < osdFlags.length; oi++) {
+            var fk = osdFlags[oi];
+            var fv = srcOsd[fk] !== undefined ? srcOsd[fk] : (sysOsd[fk] !== undefined ? sysOsd[fk] : true);
+            out.osd[fk] = fv === true;
+        }
         return out;
     }
 
@@ -325,6 +413,71 @@ QtObject {
             if (!d.terminal)
                 d.terminal = {};
             d.terminal.opacity = v;
+        });
+    }
+
+    function setWallpaper(mode, path) {
+        var m = mode === "light" ? "light" : "dark";
+        var p = String(path || "").trim();
+        if (p.length === 0)
+            return false;
+        var current = m === "light" ? root.wallpaperLight : root.wallpaperDark;
+        if (p === current)
+            return false;
+        return root.save(function(d) {
+            if (!d.appearance)
+                d.appearance = {};
+            if (m === "light")
+                d.appearance.wallpaperLight = p;
+            else
+                d.appearance.wallpaperDark = p;
+        });
+    }
+
+    function setWallpaperDark(path) {
+        return root.setWallpaper("dark", path);
+    }
+
+    function setWallpaperLight(path) {
+        return root.setWallpaper("light", path);
+    }
+
+    function setOsdPosition(value) {
+        var v = String(value || "").trim().toLowerCase();
+        if (root.osdPositions.indexOf(v) < 0 || v === root.osdPosition)
+            return false;
+        return root.save(function(d) {
+            if (!d.osd)
+                d.osd = {};
+            d.osd.position = v;
+        });
+    }
+
+    function setOsdDurationMs(value) {
+        var v = Number(value);
+        if (!isFinite(v))
+            return false;
+        v = Math.max(root.osdDurationMin, Math.min(root.osdDurationMax, Math.round(v)));
+        if (v === root.osdDurationMs)
+            return false;
+        return root.save(function(d) {
+            if (!d.osd)
+                d.osd = {};
+            d.osd.durationMs = v;
+        });
+    }
+
+    function setOsdShow(kind, value) {
+        var field = "show" + String(kind || "").charAt(0).toUpperCase() + String(kind || "").slice(1);
+        if (["showVolume", "showMic", "showBrightness", "showKeyboard", "showKeepAwake"].indexOf(field) < 0)
+            return false;
+        var v = value === true;
+        if (root._osdFlag(field) === v)
+            return false;
+        return root.save(function(d) {
+            if (!d.osd)
+                d.osd = {};
+            d.osd[field] = v;
         });
     }
 

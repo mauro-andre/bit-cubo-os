@@ -42,6 +42,12 @@ DEFAULT_TERMINAL_OPACITY = 85
 IDLE_LOCK_MIN = 0
 IDLE_LOCK_MAX = 1440
 DEFAULT_IDLE_LOCK_MINUTES = 15
+DEFAULT_WALLPAPER_DARK = "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark-wave-center.png"
+DEFAULT_WALLPAPER_LIGHT = "/usr/share/bit-cubo/wallpapers/light/bit-cubo-light-wave-center.png"
+OSD_POSITIONS = ("bottom-center", "top-center", "bottom-right", "bottom-left")
+OSD_DURATION_MIN = 800
+OSD_DURATION_MAX = 5000
+DEFAULT_OSD_DURATION = 1900
 SYSTEM_DEFAULTS = Path("/usr/share/bit-cubo/shell/defaults.json")
 BRAND_THEME_JSON = Path("/usr/share/bit-cubo/themes/BitCubo.json")
 DMS_COLORS_TEMPLATE = Path(os.environ.get("BITCUBO_DMS_COLORS_TEMPLATE", "/usr/share/bit-cubo/shell/dms-colors.json"))
@@ -54,6 +60,8 @@ BUILTIN_DEFAULTS = {
     "reduceMotion": False,
     "appearance": {
         "blurStrength": DEFAULT_BLUR,
+        "wallpaperDark": DEFAULT_WALLPAPER_DARK,
+        "wallpaperLight": DEFAULT_WALLPAPER_LIGHT,
     },
     "launcher": {
         "showWebApps": True,
@@ -71,6 +79,15 @@ BUILTIN_DEFAULTS = {
     "session": {
         "idleLockMinutes": DEFAULT_IDLE_LOCK_MINUTES,
     },
+    "osd": {
+        "position": "bottom-center",
+        "durationMs": DEFAULT_OSD_DURATION,
+        "showVolume": True,
+        "showMic": True,
+        "showBrightness": True,
+        "showKeyboard": True,
+        "showKeepAwake": True,
+    },
 }
 
 MESSAGES = {
@@ -85,7 +102,7 @@ MESSAGES = {
         "saved": "Saved {key} = {value}",
         "unknown_key": "Unknown key: {key}",
         "bad_value": "Invalid value for {key}: {value}",
-        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids), session.idleLockMinutes (0..1440; 0=never)",
+        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (image path or 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids), session.idleLockMinutes (0..1440; 0=never), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake (true|false)",
         "current": "Current settings",
         "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|session-mode|osd|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
@@ -111,7 +128,7 @@ MESSAGES = {
         "saved": "Salvo {key} = {value}",
         "unknown_key": "Chave desconhecida: {key}",
         "bad_value": "Valor inválido para {key}: {value}",
-        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula), session.idleLockMinutes (0..1440; 0=nunca)",
+        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (caminho de imagem ou 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula), session.idleLockMinutes (0..1440; 0=nunca), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake (true|false)",
         "current": "Configuração atual",
         "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|notifications|control-center|settings|display|session|session-mode|osd|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
@@ -194,6 +211,17 @@ def clamp_idle_lock_minutes(value) -> int:
     return max(IDLE_LOCK_MIN, min(IDLE_LOCK_MAX, n))
 
 
+def clean_wallpaper(value, default: str) -> str:
+    if not isinstance(value, str):
+        return default
+    v = value.strip()
+    if not v:
+        return default
+    if v.startswith("~"):
+        v = os.path.expanduser(v)
+    return v
+
+
 def normalize(raw, system=None) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     system = system if isinstance(system, dict) else {}
@@ -221,6 +249,12 @@ def normalize(raw, system=None) -> dict:
     blur_value = raw_app.get("blurStrength",
         sys_app.get("blurStrength", base["appearance"]["blurStrength"]))
     blur_strength = clamp_blur(blur_value)
+    wallpaper_dark = clean_wallpaper(
+        raw_app.get("wallpaperDark", sys_app.get("wallpaperDark", base["appearance"]["wallpaperDark"])),
+        DEFAULT_WALLPAPER_DARK)
+    wallpaper_light = clean_wallpaper(
+        raw_app.get("wallpaperLight", sys_app.get("wallpaperLight", base["appearance"]["wallpaperLight"])),
+        DEFAULT_WALLPAPER_LIGHT)
 
     raw_launcher = raw.get("launcher") if isinstance(raw.get("launcher"), dict) else {}
     sys_launcher = system.get("launcher") if isinstance(system.get("launcher"), dict) else {}
@@ -254,6 +288,26 @@ def normalize(raw, system=None) -> dict:
         "idleLockMinutes",
         sys_session.get("idleLockMinutes", base["session"]["idleLockMinutes"])))
 
+    raw_osd = raw.get("osd") if isinstance(raw.get("osd"), dict) else {}
+    sys_osd = system.get("osd") if isinstance(system.get("osd"), dict) else {}
+    base_osd = base["osd"]
+
+    def pick_osd(key, fallback):
+        if key in raw_osd:
+            return raw_osd[key]
+        if key in sys_osd:
+            return sys_osd[key]
+        return fallback
+
+    osd_position = str(pick_osd("position", base_osd["position"])).strip().lower()
+    if osd_position not in OSD_POSITIONS:
+        osd_position = base_osd["position"]
+    try:
+        osd_duration = int(round(float(pick_osd("durationMs", base_osd["durationMs"]))))
+    except (TypeError, ValueError):
+        osd_duration = DEFAULT_OSD_DURATION
+    osd_duration = max(OSD_DURATION_MIN, min(OSD_DURATION_MAX, osd_duration))
+
     return {
         "configVersion": SCHEMA_VERSION,
         "theme": theme,
@@ -261,6 +315,8 @@ def normalize(raw, system=None) -> dict:
         "reduceMotion": reduce_motion,
         "appearance": {
             "blurStrength": blur_strength,
+            "wallpaperDark": wallpaper_dark,
+            "wallpaperLight": wallpaper_light,
         },
         "launcher": {
             "showWebApps": show_web_apps,
@@ -281,6 +337,15 @@ def normalize(raw, system=None) -> dict:
         },
         "session": {
             "idleLockMinutes": idle_lock,
+        },
+        "osd": {
+            "position": osd_position,
+            "durationMs": osd_duration,
+            "showVolume": pick_osd("showVolume", base_osd["showVolume"]) is True,
+            "showMic": pick_osd("showMic", base_osd["showMic"]) is True,
+            "showBrightness": pick_osd("showBrightness", base_osd["showBrightness"]) is True,
+            "showKeyboard": pick_osd("showKeyboard", base_osd["showKeyboard"]) is True,
+            "showKeepAwake": pick_osd("showKeepAwake", base_osd["showKeepAwake"]) is True,
         },
     }
 
@@ -717,17 +782,32 @@ def _apply_dgop_theme(pal: dict) -> None:
         pass
 
 
-def _sync_dms_session(is_light: bool) -> None:
+def _sync_dms_session(is_light: bool, data: dict) -> None:
     state = Path(os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state"))
     path = state / "dms" / "session.json"
     if not path.exists():
         return
     try:
         doc = load_json(path)
-        if not isinstance(doc, dict) or doc.get("isLightMode") is is_light:
+        if not isinstance(doc, dict):
             return
-        doc["isLightMode"] = is_light
-        atomic_write(path, doc)
+        app = data.get("appearance") if isinstance(data.get("appearance"), dict) else {}
+        dark = clean_wallpaper(app.get("wallpaperDark"), DEFAULT_WALLPAPER_DARK)
+        light = clean_wallpaper(app.get("wallpaperLight"), DEFAULT_WALLPAPER_LIGHT)
+        desired = {
+            "isLightMode": is_light,
+            "wallpaperPath": light if is_light else dark,
+            "wallpaperPathDark": dark,
+            "wallpaperPathLight": light,
+            "perModeWallpaper": True,
+        }
+        changed = False
+        for key, value in desired.items():
+            if doc.get(key) != value:
+                doc[key] = value
+                changed = True
+        if changed:
+            atomic_write(path, doc)
     except Exception:
         pass
 
@@ -896,7 +976,7 @@ def sync_system_theme(data: dict, quiet: bool = True) -> None:
 
     # niri e fallback legado do greeter/rollback: mantém o tema coerente sem DMS rodando.
     _sync_niri_colors(theme, pal or {})
-    _sync_dms_session(is_light)
+    _sync_dms_session(is_light, data)
     _sync_dms_colors(theme)
 
 
@@ -1325,14 +1405,23 @@ def apply_display_setting(output: str, key: str, raw_value: str, lang: str) -> s
     return printed
 
 
-def _swaylock_args(theme: str):
+def _swaylock_args(theme: str, data: dict | None = None):
     pal = _brand_palette(theme) or {}
     def hexc(key, fallback, alpha="ff"):
         v = str(pal.get(key, fallback) or fallback).strip().lstrip("#")
         if len(v) == 6:
             v += alpha
         return v
-    wall = Path(f"/usr/share/bit-cubo/wallpapers/{theme}/bit-cubo-{theme}-wave-center.png")
+    app = data.get("appearance") if isinstance(data, dict) and isinstance(data.get("appearance"), dict) else {}
+    if theme == "light":
+        default_wall = DEFAULT_WALLPAPER_LIGHT
+        wall_path = clean_wallpaper(app.get("wallpaperLight"), default_wall)
+    else:
+        default_wall = DEFAULT_WALLPAPER_DARK
+        wall_path = clean_wallpaper(app.get("wallpaperDark"), default_wall)
+    wall = Path(wall_path)
+    if not wall.is_file():
+        wall = Path(default_wall)
     args = [
         "swaylock", "-f",
         "-c", hexc("surface", "#060c11"),
@@ -1436,7 +1525,7 @@ def run_session_action(action: str, lang: str) -> int:
         if shutil.which("swaylock"):
             data, _ = ensure_settings(quiet=True)
             theme = "light" if data.get("theme") == "light" else "dark"
-            os.execvp("swaylock", _swaylock_args(theme))
+            os.execvp("swaylock", _swaylock_args(theme, data))
         if shutil.which("loginctl"):
             os.execvp("loginctl", ["loginctl", "lock-session"])
         raise SettingsError(msg(lang, "session_usage"))
@@ -1668,6 +1757,53 @@ def apply_setting(data: dict, key: str, value: str, lang: str) -> str:
             data["appearance"] = {}
         data["appearance"]["blurStrength"] = n
         return str(n)
+    if key in ("appearance.wallpaperDark", "wallpaperDark", "wallpaper.dark",
+               "appearance.wallpaperLight", "wallpaperLight", "wallpaper.light"):
+        field = "wallpaperLight" if ("Light" in key or key.endswith(".light")) else "wallpaperDark"
+        default = DEFAULT_WALLPAPER_LIGHT if field == "wallpaperLight" else DEFAULT_WALLPAPER_DARK
+        raw_val = value.strip()
+        if raw_val.lower() in ("default", "padrao", "padrão"):
+            path = default
+        elif raw_val:
+            path = clean_wallpaper(raw_val, default)
+        else:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not Path(path).is_file():
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not isinstance(data.get("appearance"), dict):
+            data["appearance"] = {}
+        data["appearance"][field] = path
+        return path
+    if key in ("osd.position", "osdPosition"):
+        pos = value.strip().lower()
+        if pos not in OSD_POSITIONS:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not isinstance(data.get("osd"), dict):
+            data["osd"] = {}
+        data["osd"]["position"] = pos
+        return pos
+    if key in ("osd.durationMs", "osdDurationMs"):
+        try:
+            n = int(round(float(value)))
+        except ValueError:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if n < OSD_DURATION_MIN or n > OSD_DURATION_MAX:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not isinstance(data.get("osd"), dict):
+            data["osd"] = {}
+        data["osd"]["durationMs"] = n
+        return str(n)
+    if key.startswith("osd.show"):
+        field = key.split(".", 1)[1]
+        if field not in ("showVolume", "showMic", "showBrightness", "showKeyboard", "showKeepAwake"):
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        parsed = parse_bool(value)
+        if parsed is None:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not isinstance(data.get("osd"), dict):
+            data["osd"] = {}
+        data["osd"][field] = parsed
+        return "true" if parsed else "false"
     if key in ("launcher.showWebApps", "showWebApps"):
         parsed = parse_bool(value)
         if parsed is None:
@@ -1798,7 +1934,10 @@ def main(argv) -> int:
             data = normalize(data, load_system_defaults())
             atomic_write(settings_path(), data)
             print(msg(lang, "saved", key=key, value=printed))
-            if key == "theme" or key in ("terminal.opacity", "terminalOpacity"):
+            if key == "theme" or key in ("terminal.opacity", "terminalOpacity",
+                                         "appearance.wallpaperDark", "appearance.wallpaperLight",
+                                         "wallpaperDark", "wallpaperLight",
+                                         "wallpaper.dark", "wallpaper.light"):
                 sync_system_theme(data)
             if key in ("appearance.blurStrength", "blurStrength", "blur"):
                 sync_blur(data)
@@ -1857,21 +1996,26 @@ def main(argv) -> int:
             return 0
 
         if cmd == "sync-theme":
+            data, _lang = ensure_settings(quiet=True)
             if len(args) > 1 and args[1] in ("dark", "light"):
-                payload = {"theme": args[1]}
-                if len(args) > 2:
-                    payload["terminal"] = {"opacity": args[2]}
-                data = normalize(payload)
-            else:
-                data, _lang = ensure_settings(quiet=True)
+                data = copy.deepcopy(data)
+                data["theme"] = args[1]
+                if len(args) > 2 and str(args[2]).strip() != "":
+                    if not isinstance(data.get("terminal"), dict):
+                        data["terminal"] = {}
+                    data["terminal"]["opacity"] = clamp_terminal_opacity(args[2])
+                data = normalize(data, load_system_defaults())
             sync_system_theme(data)
             return 0
 
         if cmd == "sync-blur":
+            data, _lang = ensure_settings(quiet=True)
             if len(args) > 1:
-                data = normalize({"appearance": {"blurStrength": args[1]}})
-            else:
-                data, _lang = ensure_settings(quiet=True)
+                data = copy.deepcopy(data)
+                if not isinstance(data.get("appearance"), dict):
+                    data["appearance"] = {}
+                data["appearance"]["blurStrength"] = args[1]
+                data = normalize(data, load_system_defaults())
             sync_blur(data)
             return 0
 

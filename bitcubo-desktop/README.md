@@ -96,6 +96,11 @@ bitcubo-shell ipc keep-awake toggle                           # manter acordado 
 bitcubo-shell ipc keep-awake on 30                            # ativa com timer (min; 0 = sem limite)
 bitcubo-shell ipc keep-awake off                              # desliga
 bitcubo-shell set session.idleLockMinutes 30                  # bloqueio automático por inatividade (0 = nunca; padrão 15)
+bitcubo-shell set appearance.wallpaperDark /caminho/wall.png    # wallpaper do modo escuro (ou 'default')
+bitcubo-shell set appearance.wallpaperLight default             # wallpaper do modo claro
+bitcubo-shell set osd.position top-center                       # bottom-center|top-center|bottom-right|bottom-left
+bitcubo-shell set osd.durationMs 2400                           # 800..5000 ms
+bitcubo-shell set osd.showKeepAwake false                       # volume/mic/brightness/keyboard/keepAwake
 bitcubo-shell set bar.pins kitty,dev.duxlabs.files,bitcubo-web
 bitcubo-shell launcher toggle       # abre/fecha o launcher via IPC local
 bitcubo-shell notifications toggle  # abre/fecha a central de notificações via IPC
@@ -183,11 +188,14 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Energia e sessão**: botão de energia no cabeçalho abre o `SessionMenu` (bloquear via
   swaylock com wallpaper/tema, suspender, sair, reiniciar, desligar com confirmação
   inline); também em `Mod+X` ou `bitcubo-shell ipc session-menu toggle`.
-- **OSD de vidro** no centro inferior (pill 320×50, blur real, some em ~1,9 s, respeita
-  `reduceMotion`): volume (ícone por nível, barra e %, dourado quando mudo), microfone
+- **OSD de vidro** (pill 320×50, blur real, respeita `reduceMotion`): posição, duração
+  e tipos são configuráveis em Configurações → OSD (`osd.position`, `osd.durationMs`,
+  `osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake`). Padrão no centro
+  inferior, 1,9 s: volume (ícone por nível, barra e %, dourado quando mudo), microfone
   (mudo/ativo), brilho da tela (ícone `sun`), **brilho do teclado retroiluminado**
   (ícone `keyboard`) quando o laptop expõe um LED `*kbd*backlight*` e feedback de
-  **manter acordado** (ligado/desligado/timer).
+  **manter acordado** (ligado/desligado/timer). Cada tipo pode ser desligado
+  individualmente.
 - Botão de engrenagem abre o painel de Configurações; fecha com Esc/clique fora.
 
 ## Configurações (Fase 4 inicial)
@@ -215,6 +223,15 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   amigáveis/detalhes). Com imagem pronta, oferece **Reiniciar agora** / **Desligar**
   com contagem regressiva de 5 s cancelável. Estado compartilhado pelo singleton
   `Updates` (também usado no Control Center).
+- **Papel de parede**: escolha separada para modo escuro e claro
+  (`appearance.wallpaperDark/wallpaperLight`), com miniaturas do catálogo do sistema
+  (`/usr/share/bit-cubo/wallpapers/{dark,light}`) e do usuário
+  (`~/.local/share/bit-cubo/wallpapers/{dark,light}`), aplicação ao vivo no
+  `Background.qml`, no `swaylock` (`session lock`) e no estado legado do Dux Greeter
+  (`session.json`); escolhas atuais aparecem mesmo fora do catálogo.
+- **OSD**: cartão de posição (`BitSelect`: centro inferior/superior, canto inferior
+  direito/esquerdo), slider de duração (800–5000 ms) e switches por tipo (volume,
+  microfone, brilho, luz do teclado e Manter acordado), tudo ao vivo.
 - **Launcher**: switch “mostrar apps web no launcher” (`launcher.showWebApps`, aplica
   ao vivo no launcher) e lista de PWAs instalados (via `pwa-list.sh`) com abrir e
   fixar/remover da barra.
@@ -232,9 +249,8 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell (display
   persiste no niri).
 - Ainda não cobre: posicionamento/arranjo dos monitores, HDR/custom modelines,
-  página de Wallpaper (só há os wallpapers da marca dark/light por enquanto),
-  configuração de OSD (posição/ativar por tipo), lock screen próprio (hoje usa swaylock)
-  e editor de binds do niri.
+  acervo/criador de wallpapers (hoje há os dois da marca + imagens colocadas nas pastas
+  do usuário), lock screen próprio (hoje usa swaylock) e editor de binds do niri.
 
 ## Tray SNI (Fase 3)
 

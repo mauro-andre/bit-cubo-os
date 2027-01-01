@@ -41,8 +41,10 @@ PanelWindow {
             "label": I18n.tr("settings.groupPersonalization"),
             "pages": [
                 { "id": "appearance", "icon": "sun", "label": I18n.tr("settings.appearance") },
+                { "id": "wallpaper", "icon": "image", "label": I18n.tr("settings.wallpaper") },
                 { "id": "display", "icon": "display", "label": I18n.tr("settings.display") },
-                { "id": "bar", "icon": "column", "label": I18n.tr("settings.bar") }
+                { "id": "bar", "icon": "column", "label": I18n.tr("settings.bar") },
+                { "id": "osd", "icon": "eye", "label": I18n.tr("settings.osd") }
             ]
         },
         {
@@ -85,10 +87,112 @@ PanelWindow {
         font.capitalization: Font.AllUppercase
     }
 
+    component WallpaperCard: Rectangle {
+        id: card
+
+        property string mode: "dark"
+        property string path: ""
+        property string title: ""
+
+        readonly property bool selected: card.mode === "light"
+            ? Config.wallpaperLight === card.path
+            : Config.wallpaperDark === card.path
+
+        width: 166
+        height: 124
+        radius: Theme.radiusLg
+        color: card.selected
+            ? Theme.accentContainer
+            : (cardMouse.containsMouse ? Theme.withAlpha(Theme.bgHigh, 0.55) : Theme.withAlpha(Theme.bgHigh, 0.35))
+        border.width: 1
+        border.color: card.selected
+            ? Theme.tabActiveBorder
+            : Theme.withAlpha(Theme.outline, 0.55)
+        scale: cardMouse.pressed ? 0.985 : 1.0
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.effectiveDurBase
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
+        }
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.effectiveDurFast
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.curveStandard
+            }
+        }
+
+        Column {
+            x: 8
+            y: 8
+            width: parent.width - 16
+            spacing: 6
+
+            Rectangle {
+                width: parent.width
+                height: 80
+                radius: Theme.radiusMd
+                color: Theme.bgHigh
+                clip: true
+
+                Image {
+                    anchors.fill: parent
+                    source: settings.wallpaperUrl(card.path)
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize.width: 320
+                    sourceSize.height: 180
+                    asynchronous: true
+                    smooth: true
+                }
+
+                Rectangle {
+                    visible: card.selected
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 6
+                    width: 22
+                    height: 22
+                    radius: 11
+                    color: Theme.accent
+
+                    BitIcon {
+                        anchors.centerIn: parent
+                        name: "check"
+                        size: 14
+                        color: Theme.accentOn
+                    }
+                }
+            }
+
+            Text {
+                width: parent.width
+                text: card.title
+                color: card.selected ? Theme.accentContainerText : Theme.textPrimary
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.compactStrongSize
+                font.weight: card.selected ? Theme.compactStrongWeight : Theme.compactWeight
+                elide: Text.ElideRight
+                maximumLineCount: 1
+            }
+        }
+
+        MouseArea {
+            id: cardMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: settings.selectWallpaper(card.mode, card.path)
+        }
+    }
+
     readonly property string pwaListCli: Quickshell.env("BITCUBO_PWA_LIST_CLI") || "/usr/libexec/bit-cubo/pwa-list.sh"
     readonly property string pwaOpenCli: Quickshell.env("BITCUBO_PWA_OPEN_CLI") || "/usr/libexec/bit-cubo/pwa-open.sh"
     readonly property string webCli: Quickshell.env("BITCUBO_WEB_CLI") || "bitcubo-web"
     property var webApps: []
+    property var wallpapers: []
 
     readonly property var shortcutGroups: [
         {
@@ -136,6 +240,109 @@ PanelWindow {
     function loadWebApps() {
         if (!webAppsProc.running)
             webAppsProc.running = true;
+    }
+
+    function loadWallpapers() {
+        if (!wallpapersProc.running)
+            wallpapersProc.running = true;
+    }
+
+    function wallpaperDisplayName(path) {
+        var p = String(path || "");
+        var base = p.substring(p.lastIndexOf("/") + 1);
+        base = base.replace(/\.[^.]+$/, "");
+        base = base.replace(/^bit-cubo-/, "");
+        base = base.replace(/[-_]+/g, " ").trim();
+        if (base.length === 0)
+            return p;
+        return base.charAt(0).toUpperCase() + base.slice(1);
+    }
+
+    function wallpaperUrl(path) {
+        var p = String(path || "").trim();
+        if (p.length === 0)
+            return "";
+        if (p.indexOf("file://") === 0)
+            return p;
+        if (p.charAt(0) !== "/")
+            p = "/" + p;
+        var parts = p.split("/");
+        for (var i = 0; i < parts.length; i++)
+            parts[i] = encodeURIComponent(parts[i]);
+        return "file://" + parts.join("/");
+    }
+
+    function parseWallpapers(text) {
+        var lines = String(text || "").split("\n");
+        var list = [];
+        var seen = ({});
+        for (var i = 0; i < lines.length; i++) {
+            var line = String(lines[i] || "");
+            if (line.length === 0)
+                continue;
+            var tab = line.indexOf("\t");
+            if (tab <= 0)
+                continue;
+            var mode = line.substring(0, tab);
+            var path = line.substring(tab + 1);
+            if ((mode !== "dark" && mode !== "light") || path.length === 0)
+                continue;
+            var key = mode + "\t" + path;
+            if (seen[key])
+                continue;
+            seen[key] = true;
+            list.push({ "mode": mode, "path": path, "name": settings.wallpaperDisplayName(path) });
+        }
+        settings.wallpapers = list;
+    }
+
+    function wallpapersForMode(mode) {
+        var m = mode === "light" ? "light" : "dark";
+        var out = [];
+        var seen = ({});
+        var list = settings.wallpapers || [];
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i];
+            if (!item || item.mode !== m)
+                continue;
+            out.push(item);
+            seen[item.path] = true;
+        }
+        var current = m === "light" ? Config.wallpaperLight : Config.wallpaperDark;
+        if (current.length > 0 && !seen[current])
+            out.push({ "mode": m, "path": current, "name": settings.wallpaperDisplayName(current) });
+        return out;
+    }
+
+    function selectWallpaper(mode, path) {
+        if (mode === "light")
+            Config.setWallpaperLight(String(path || ""));
+        else
+            Config.setWallpaperDark(String(path || ""));
+    }
+
+    function osdPositionLabel(pos) {
+        if (pos === "top-center")
+            return I18n.tr("settings.osdPosTopCenter");
+        if (pos === "bottom-right")
+            return I18n.tr("settings.osdPosBottomRight");
+        if (pos === "bottom-left")
+            return I18n.tr("settings.osdPosBottomLeft");
+        return I18n.tr("settings.osdPosBottomCenter");
+    }
+
+    function osdKindEnabled(kind) {
+        if (kind === "volume")
+            return Config.osdShowVolume;
+        if (kind === "mic")
+            return Config.osdShowMic;
+        if (kind === "brightness")
+            return Config.osdShowBrightness;
+        if (kind === "keyboard")
+            return Config.osdShowKeyboard;
+        if (kind === "keepAwake")
+            return Config.osdShowKeepAwake;
+        return true;
     }
 
     function stripDesktopId(id) {
@@ -464,6 +671,17 @@ PanelWindow {
         }
     }
 
+    Process {
+        id: wallpapersProc
+        command: [
+            "sh", "-c",
+            "for mode in dark light; do for dir in /usr/share/bit-cubo/wallpapers/$mode \"$HOME/.local/share/bit-cubo/wallpapers/$mode\"; do [ -d \"$dir\" ] || continue; for f in \"$dir\"/*.png \"$dir\"/*.jpg \"$dir\"/*.jpeg \"$dir\"/*.webp; do [ -f \"$f\" ] || continue; printf '%s\\t%s\\n' \"$mode\" \"$f\"; done; done; done | sort -u"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: settings.parseWallpapers(text)
+        }
+    }
+
     Timer {
         id: hideTimer
         interval: Math.max(60, Theme.effectiveDurFast)
@@ -494,6 +712,8 @@ PanelWindow {
             Updates.refreshStatus();
         if (settings.currentPage === "launcher")
             settings.loadWebApps();
+        if (settings.currentPage === "wallpaper")
+            settings.loadWallpapers();
         Qt.callLater(function() {
             if (settings.opened) {
                 settings.contentShown = true;
@@ -523,6 +743,8 @@ PanelWindow {
             Updates.refreshStatus();
         else if (settings.currentPage === "launcher")
             settings.loadWebApps();
+        else if (settings.currentPage === "wallpaper")
+            settings.loadWallpapers();
     }
 
     Item {
@@ -589,12 +811,23 @@ PanelWindow {
                 font.weight: Theme.weightSemibold
             }
 
-            Column {
+            Flickable {
+                id: sidebarFlick
                 anchors.top: sidebarTitle.bottom
                 anchors.topMargin: 14
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: 14
+                anchors.bottom: sidebarFooter.top
+                anchors.bottomMargin: 8
+                contentWidth: width
+                contentHeight: sidebarNav.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                Column {
+                    id: sidebarNav
+                    width: sidebarFlick.width
+                    spacing: 8
 
                 Repeater {
                     model: settings.pageGroups
@@ -603,7 +836,7 @@ PanelWindow {
                         id: navGroup
                         property var group: modelData
                         width: parent.width
-                        spacing: 4
+                        spacing: 2
 
                         Text {
                             anchors.left: parent.left
@@ -623,7 +856,7 @@ PanelWindow {
 
                             delegate: Rectangle {
                                 width: navGroup.width
-                                height: 36
+                                height: 32
                                 radius: Theme.radiusMd
                                 color: settings.currentPage === modelData.id
                                     ? Theme.accentContainer
@@ -679,9 +912,11 @@ PanelWindow {
                         }
                     }
                 }
+                }
             }
 
             Text {
+                id: sidebarFooter
                 anchors.left: parent.left
                 anchors.leftMargin: 6
                 anchors.bottom: parent.bottom
@@ -957,6 +1192,95 @@ PanelWindow {
                                 onMoved: function(v) {
                                     Config.setBlurStrength(Math.round(v));
                                 }
+                            }
+                        }
+                    }
+
+                    // ── Papel de parede ───────────────────────────────
+                    Column {
+                        id: wallpaperPage
+                        visible: settings.currentPage === "wallpaper"
+                        width: parent.width
+                        spacing: 14
+
+                        Text {
+                            text: I18n.tr("settings.wallpaperDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactSize
+                            font.weight: Theme.compactWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        Column {
+                            width: parent.width
+                            spacing: 8
+
+                            SectionTitle {
+                                text: I18n.tr("settings.wallpaperDark")
+                            }
+
+                            Flow {
+                                width: parent.width
+                                spacing: 10
+
+                                Repeater {
+                                    model: settings.wallpapersForMode("dark")
+
+                                    delegate: WallpaperCard {
+                                        mode: "dark"
+                                        path: modelData.path
+                                        title: modelData.name
+                                    }
+                                }
+                            }
+                        }
+
+                        Column {
+                            width: parent.width
+                            spacing: 8
+
+                            SectionTitle {
+                                text: I18n.tr("settings.wallpaperLight")
+                            }
+
+                            Flow {
+                                width: parent.width
+                                spacing: 10
+
+                                Repeater {
+                                    model: settings.wallpapersForMode("light")
+
+                                    delegate: WallpaperCard {
+                                        mode: "light"
+                                        path: modelData.path
+                                        title: modelData.name
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: I18n.tr("settings.wallpaperHint")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.captionSize
+                            font.weight: Theme.captionWeight
+                            wrapMode: Text.WordWrap
+                        }
+
+                        RowLayout {
+                            width: parent.width
+                            spacing: 8
+
+                            BitButton {
+                                kind: "outline"
+                                icon: "sync"
+                                label: I18n.tr("settings.wallpaperRefresh")
+                                buttonHeight: 30
+                                onClicked: settings.loadWallpapers()
                             }
                         }
                     }
@@ -1434,6 +1758,213 @@ PanelWindow {
                                             destructive: true
                                             accessibleName: I18n.tr("settings.removePin")
                                             onClicked: settings.removePin(modelData)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ── OSD ────────────────────────────────────────────
+                    Column {
+                        id: osdPage
+                        visible: settings.currentPage === "osd"
+                        width: parent.width
+                        spacing: 12
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionOsdDisplay")
+                        }
+
+                        Text {
+                            text: I18n.tr("settings.osdDesc")
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactSize
+                            font.weight: Theme.compactWeight
+                            wrapMode: Text.WordWrap
+                            width: parent.width
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: osdCol.implicitHeight + 28
+                            radius: Theme.radiusLg
+                            color: Theme.withAlpha(Theme.bgHigh, 0.35)
+                            border.width: 1
+                            border.color: Theme.withAlpha(Theme.outline, 0.55)
+
+                            Column {
+                                id: osdCol
+                                x: 14
+                                y: 14
+                                width: parent.width - 28
+                                spacing: 12
+
+                                RowLayout {
+                                    width: parent.width
+                                    spacing: 12
+
+                                    Column {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+
+                                        Text {
+                                            text: I18n.tr("settings.osdPosition")
+                                            color: Theme.textPrimary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.bodyStrongSize
+                                            font.weight: Theme.bodyStrongWeight
+                                        }
+
+                                        Text {
+                                            text: I18n.tr("settings.osdPositionDesc")
+                                            color: Theme.textSecondary
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.captionSize
+                                            font.weight: Theme.captionWeight
+                                            wrapMode: Text.WordWrap
+                                            width: parent.width
+                                        }
+                                    }
+
+                                    BitSelect {
+                                        width: 190
+                                        options: [
+                                            { "label": I18n.tr("settings.osdPosBottomCenter"), "value": "bottom-center" },
+                                            { "label": I18n.tr("settings.osdPosTopCenter"), "value": "top-center" },
+                                            { "label": I18n.tr("settings.osdPosBottomRight"), "value": "bottom-right" },
+                                            { "label": I18n.tr("settings.osdPosBottomLeft"), "value": "bottom-left" }
+                                        ]
+                                        selectedValue: Config.osdPosition
+                                        valueLabel: settings.osdPositionLabel(Config.osdPosition)
+                                        onSelected: function(value) {
+                                            Config.setOsdPosition(String(value));
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: parent.width
+                                    height: 1
+                                    color: Theme.separator
+                                    opacity: 0.7
+                                }
+
+                                Column {
+                                    width: parent.width
+                                    spacing: 8
+
+                                    RowLayout {
+                                        width: parent.width
+                                        spacing: 8
+
+                                        Column {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+
+                                            Text {
+                                                text: I18n.tr("settings.osdDuration")
+                                                color: Theme.textPrimary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.bodyStrongSize
+                                                font.weight: Theme.bodyStrongWeight
+                                            }
+
+                                            Text {
+                                                text: I18n.tr("settings.osdDurationDesc")
+                                                color: Theme.textSecondary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.captionSize
+                                                font.weight: Theme.captionWeight
+                                                wrapMode: Text.WordWrap
+                                                width: parent.width
+                                            }
+                                        }
+
+                                        Text {
+                                            text: String(Config.osdDurationMs) + " ms"
+                                            color: Theme.accent
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: Theme.bodyStrongSize
+                                            font.weight: Theme.weightSemibold
+                                        }
+                                    }
+
+                                    BitSlider {
+                                        width: parent.width
+                                        from: Config.osdDurationMin
+                                        to: Config.osdDurationMax
+                                        stepSize: 100
+                                        value: Config.osdDurationMs
+                                        onMoved: function(v) {
+                                            Config.setOsdDurationMs(Math.round(v));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        SectionTitle {
+                            text: I18n.tr("settings.sectionOsdTypes")
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: osdTypesCol.implicitHeight + 28
+                            radius: Theme.radiusLg
+                            color: Theme.withAlpha(Theme.bgHigh, 0.35)
+                            border.width: 1
+                            border.color: Theme.withAlpha(Theme.outline, 0.55)
+
+                            Column {
+                                id: osdTypesCol
+                                x: 14
+                                y: 14
+                                width: parent.width - 28
+                                spacing: 12
+
+                                Repeater {
+                                    model: [
+                                        { "kind": "volume", "title": I18n.tr("settings.osdShowVolume"), "desc": I18n.tr("settings.osdShowVolumeDesc") },
+                                        { "kind": "mic", "title": I18n.tr("settings.osdShowMic"), "desc": I18n.tr("settings.osdShowMicDesc") },
+                                        { "kind": "brightness", "title": I18n.tr("settings.osdShowBrightness"), "desc": I18n.tr("settings.osdShowBrightnessDesc") },
+                                        { "kind": "keyboard", "title": I18n.tr("settings.osdShowKeyboard"), "desc": I18n.tr("settings.osdShowKeyboardDesc") },
+                                        { "kind": "keepAwake", "title": I18n.tr("settings.osdShowKeepAwake"), "desc": I18n.tr("settings.osdShowKeepAwakeDesc") }
+                                    ]
+
+                                    delegate: RowLayout {
+                                        width: parent.width
+                                        spacing: 12
+
+                                        Column {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+
+                                            Text {
+                                                text: modelData.title
+                                                color: Theme.textPrimary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.bodyStrongSize
+                                                font.weight: Theme.bodyStrongWeight
+                                            }
+
+                                            Text {
+                                                text: modelData.desc
+                                                color: Theme.textSecondary
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: Theme.captionSize
+                                                font.weight: Theme.captionWeight
+                                                wrapMode: Text.WordWrap
+                                                width: parent.width
+                                            }
+                                        }
+
+                                        BitSwitch {
+                                            checked: settings.osdKindEnabled(modelData.kind)
+                                            onToggled: function(value) {
+                                                Config.setOsdShow(modelData.kind, value);
+                                            }
                                         }
                                     }
                                 }

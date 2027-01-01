@@ -4,7 +4,9 @@
   "language": "auto",
   "reduceMotion": false,
   "appearance": {
-    "blurStrength": 56
+    "blurStrength": 56,
+    "wallpaperDark": "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark-wave-center.png",
+    "wallpaperLight": "/usr/share/bit-cubo/wallpapers/light/bit-cubo-light-wave-center.png"
   },
   "launcher": {
     "showWebApps": true
@@ -25,5 +27,14 @@
   },
   "session": {
     "idleLockMinutes": 15
+  },
+  "osd": {
+    "position": "bottom-center",
+    "durationMs": 1900,
+    "showVolume": true,
+    "showMic": true,
+    "showBrightness": true,
+    "showKeyboard": true,
+    "showKeepAwake": true
   }
 }

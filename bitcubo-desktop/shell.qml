@@ -92,6 +92,14 @@ ShellRoot {
             if (Config.loaded)
                 themeSyncDebounce.restart();
         }
+        function onWallpaperDarkChanged() {
+            if (Config.loaded)
+                themeSyncDebounce.restart();
+        }
+        function onWallpaperLightChanged() {
+            if (Config.loaded)
+                themeSyncDebounce.restart();
+        }
     }
 
     Timer {
