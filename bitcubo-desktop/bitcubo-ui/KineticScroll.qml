@@ -57,6 +57,8 @@ WheelHandler {
     property bool _touchGestureActive: false
     property bool _writing: false
     property real _lastTick: 0
+    // Última posição escrita por nós (para distinguir ajustes de pixel do Qt).
+    property real _lastWritten: 0
     // Flickables ancestrais rolados por tabela quando esta lista chega ao limite.
     property var _forwards: []
     readonly property bool _debug: (Quickshell.env("BITCUBO_KINETIC_DEBUG") || "") === "1"
@@ -105,10 +107,12 @@ WheelHandler {
             root._retarget();
         }
         function onContentYChanged() {
-            root._externalMove();
+            if (!root._isHorizontal())
+                root._externalMove();
         }
         function onContentXChanged() {
-            root._externalMove();
+            if (root._isHorizontal())
+                root._externalMove();
         }
     }
 
@@ -146,6 +150,7 @@ WheelHandler {
         var f = root.flickable;
         if (!f)
             return;
+        root._lastWritten = v;
         root._writing = true;
         if (root._isHorizontal())
             f.contentX = v;
@@ -176,6 +181,16 @@ WheelHandler {
         if (root._writing)
             return;
         if (root._animating || root._momentumActive) {
+            var cur = root._pos();
+            // O Flickable do Qt faz fixup/snap para pixel inteiro no fim do
+            // evento de roda (ScrollEnd), alterando < 1px a posição logo
+            // depois de o fling começar. Isso não pode cancelar a inércia:
+            // só mudanças externas de verdade (ex.: positionViewAtIndex,
+            // teclado, outro gesto) devem interromper.
+            if (Math.abs(cur - root._lastWritten) <= 1.5) {
+                root._lastWritten = cur;
+                return;
+            }
             root._animating = false;
             root._velocity = 0;
             root._momentumActive = false;
@@ -212,22 +227,26 @@ WheelHandler {
         root.settleTimer.stop();
         root._forwards = [];
         root._target = root._pos();
+        root._lastWritten = root._target;
         root.animTimer.stop();
         root._lastTick = 0;
     }
 
     function _isTouchpadEvent(event) {
+        var phase = event.phase;
+        // No Qt 6.12/Wayland a fase de scroll existe só para touchpad
+        // (axis_source=finger). Roda de mouse também recebe pixelDelta
+        // (15px por entalhe de 120), portanto phase == NoScrollPhase é
+        // rodinha/high-res wheel e usa a mola (wheelStep), não o touchpad.
+        if (phase !== undefined)
+            return phase !== Qt.NoScrollPhase;
+        // Fallback para Qt sem phase no WheelEvent: pixelDelta com ângulo que
+        // não é múltiplo de entalhe (120) indica scroll contínuo.
         var pdx = event.pixelDelta ? event.pixelDelta.x : 0;
         var pdy = event.pixelDelta ? event.pixelDelta.y : 0;
+        var ady = event.angleDelta ? event.angleDelta.y : 0;
         var hasPixel = Math.abs(pdx) > 0.001 || Math.abs(pdy) > 0.001;
-        var phase = event.phase !== undefined ? event.phase : Qt.NoScrollPhase;
-        // Qualquer evento com fase de scroll (ScrollUpdate/ScrollBegin/ScrollMomentum)
-        // é touchpad/scroll contínuo — mesmo que o pixelDelta arredonde para zero
-        // em alguns frames. Sem fase, pixelDelta não nulo também indica contínuo
-        // (ex.: source continuous). Só angleDelta sem pixelDelta/fase é rodinha.
-        if (phase !== Qt.NoScrollPhase)
-            return true;
-        return hasPixel;
+        return hasPixel && Math.abs(ady % 120) > 0.001;
     }
 
     function _rawDelta(event, usePixel) {
@@ -323,10 +342,16 @@ WheelHandler {
         }
     }
 
-    function _handleTouchpad(delta) {
+    function _handleTouchpad(delta, phased) {
         root._sessionUsedMouseWheel = false;
         root._touchGestureActive = true;
-        root.settleTimer.restart();
+        // Com fase, o fim do gesto chega em ScrollEnd (e em activeChanged):
+        // o settleTimer só é fallback para eventos sem fase. Assim pausar os
+        // dedos sem soltar não dispara um fling antes da hora.
+        if (phased)
+            root.settleTimer.stop();
+        else
+            root.settleTimer.restart();
         if (root._momentumActive) {
             root._momentumActive = false;
             root._momentumVelocity = 0;
@@ -471,8 +496,9 @@ WheelHandler {
                 + " pixel=" + (event.pixelDelta ? event.pixelDelta.x + "," + event.pixelDelta.y : "?")
                 + " angle=" + (event.angleDelta ? event.angleDelta.x + "," + event.angleDelta.y : "?"));
         }
+        var hasPhase = event.phase !== undefined && event.phase !== Qt.NoScrollPhase;
         if (touchpad) {
-            root._handleTouchpad(delta);
+            root._handleTouchpad(delta, hasPhase);
         } else {
             root.settleTimer.stop();
             root._touchGestureActive = false;

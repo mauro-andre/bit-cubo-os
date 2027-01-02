@@ -80,6 +80,25 @@
 - **Inércia no touchpad — frames com pixelDelta zero (02/01/2027):** eventos com fase de
   scroll agora são sempre touchpad (mesmo com `pixelDelta` zero), com fallback
   `angleDelta/12`; log opcional `BITCUBO_KINETIC_DEBUG=1`.
+- **Inércia cancelada pelo snap de pixel do Flickable (02/01/2027):** no laptop real o
+  fling era calculado e iniciado corretamente, mas morria no primeiro frame. No fim do
+  gesto (`ScrollEnd`) o `QQuickFlickable::wheelEvent` chama `returnToBounds()`/`fixup()`,
+  que arredonda `contentY`/`contentX` para pixel inteiro; como o touchpad termina em
+  posição fracionária (ex.: `131.43 → 131.00`), o `onContentYChanged` disparava com
+  `_writing=false` e `_externalMove()` cancelava o momentum/spring. Os testes anteriores
+  na VM não pegaram porque o fling terminava em limites/posições inteiras (`0/400` ou
+  2 entalhes de 52.5 = 105). Agora `_lastWritten` guarda a última posição escrita e
+  ajustes externos de até 1.5 px durante a animação/momentum são absorvidos (mudanças
+  reais, como `positionViewAtIndex`/teclado, continuam cancelando); `onContentYChanged`
+  só afeta scroll vertical e `onContentXChanged` só o horizontal. Também restaurada a
+  classificação do Qt 6.12: a roda de mouse também traz `pixelDelta` (15 px/entalhe),
+  mas tem `phase == NoScrollPhase` e volta para a mola (`wheelStep` 60 px), enquanto o
+  touchpad tem fase (`ScrollUpdate`); o `settleTimer` de 80 ms agora só vale para gestos
+  sem fase (com fase o fim é `ScrollEnd`/`activeChanged`, evitando fling ao pausar os
+  dedos apoiados). Validado na VM com touchpad virtual via `uinput` (eventos reais do
+  niri/libinput/Qt: `phase=2`, `pixelDelta`, `ScrollEnd`): partindo de `131.43 px` o fling
+  seguiu até o fim da lista/página (antes parava em `131.00`), e 1 entalhe de roda animou
+  suavemente até 60 px; log opcional `BITCUBO_KINETIC_DEBUG=1`.
 - **Configurações: Energia, Wi-Fi/MAC e Mouse/Touchpad (02/01/2027):**
   - **Energia:** novo `power` no `settings.json` (AC/bateria com `lockSeconds`,
     `displayOffSeconds`, `displayOffAfterLockSeconds`, `suspendSeconds`,
