@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 
 // Rolagem inercial padronizada para Flickable/ListView/GridView do Bit Cubo Shell.
 //
@@ -58,6 +59,7 @@ WheelHandler {
     property real _lastTick: 0
     // Flickables ancestrais rolados por tabela quando esta lista chega ao limite.
     property var _forwards: []
+    readonly property bool _debug: (Quickshell.env("BITCUBO_KINETIC_DEBUG") || "") === "1"
 
     property Timer animTimer: Timer {
         interval: 16
@@ -215,14 +217,17 @@ WheelHandler {
     }
 
     function _isTouchpadEvent(event) {
-        // Touchpad/scroll contínuo no Wayland: sempre vem pixelDelta real
-        // (fase ScrollUpdate quando axis_source=finger, ou NoScrollPhase quando
-        // continuous). Rodinha "clicável" em Wayland tem pixelDelta zero.
-        // Em plataformas que mandam pixelDelta junto com entalhe, ele também
-        // é tratado como deslocamento contínuo (com momentum).
         var pdx = event.pixelDelta ? event.pixelDelta.x : 0;
         var pdy = event.pixelDelta ? event.pixelDelta.y : 0;
-        return Math.abs(pdx) > 0.001 || Math.abs(pdy) > 0.001;
+        var hasPixel = Math.abs(pdx) > 0.001 || Math.abs(pdy) > 0.001;
+        var phase = event.phase !== undefined ? event.phase : Qt.NoScrollPhase;
+        // Qualquer evento com fase de scroll (ScrollUpdate/ScrollBegin/ScrollMomentum)
+        // é touchpad/scroll contínuo — mesmo que o pixelDelta arredonde para zero
+        // em alguns frames. Sem fase, pixelDelta não nulo também indica contínuo
+        // (ex.: source continuous). Só angleDelta sem pixelDelta/fase é rodinha.
+        if (phase !== Qt.NoScrollPhase)
+            return true;
+        return hasPixel;
     }
 
     function _rawDelta(event, usePixel) {
@@ -233,9 +238,18 @@ WheelHandler {
         if (usePixel) {
             if (root._isHorizontal()) {
                 // Gesto vertical sobre a faixa de abas também rola na horizontal.
-                return Math.abs(pdy) >= Math.abs(pdx) ? -pdy : -pdx;
+                if (Math.abs(pdx) > 0.001 || Math.abs(pdy) > 0.001)
+                    return Math.abs(pdy) >= Math.abs(pdx) ? -pdy : -pdx;
+                var fangH = Math.abs(ady) >= Math.abs(adx) ? ady : adx;
+                return -fangH / 12.0;
             }
-            return -pdy;
+            if (Math.abs(pdy) > 0.001)
+                return -pdy;
+            // pixelDelta pode arredondar para zero em frames lentos do touchpad;
+            // no Wayland o angleDelta contínuo equivale a ~12x o pixelDelta.
+            if (Math.abs(ady) > 0.001)
+                return -ady / 12.0;
+            return 0;
         }
         if (root._isHorizontal()) {
             var ang = ady !== 0 ? ady : adx;
@@ -291,6 +305,8 @@ WheelHandler {
         if (fromTimeout && root._lastWheelTime > 0)
             refNow = Math.min(refNow, root._lastWheelTime + 16);
         var velocity = root._flingVelocity(refNow);
+        if (root._debug)
+            console.warn("kinetic finish velocity=" + velocity.toFixed(1) + " timeout=" + fromTimeout);
         root._velocitySamples = [];
         root._momentum = 0;
         root._lastWheelTime = 0;
@@ -448,6 +464,13 @@ WheelHandler {
         var delta = root._rawDelta(event, touchpad);
         if (Math.abs(delta) < 0.001)
             return;
+        if (root._debug) {
+            console.warn("kinetic wheel kind=" + (touchpad ? "touchpad" : "wheel")
+                + " delta=" + delta.toFixed(2)
+                + " phase=" + String(event.phase)
+                + " pixel=" + (event.pixelDelta ? event.pixelDelta.x + "," + event.pixelDelta.y : "?")
+                + " angle=" + (event.angleDelta ? event.angleDelta.x + "," + event.angleDelta.y : "?"));
+        }
         if (touchpad) {
             root._handleTouchpad(delta);
         } else {
