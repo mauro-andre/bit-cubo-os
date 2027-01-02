@@ -78,17 +78,42 @@ def main() -> int:
 
     user_text = user_path.read_text(encoding="utf-8", errors="replace")
     sys_blocks = parse_blocks(sys_path.read_text(encoding="utf-8", errors="replace"))
+
+    # Considera apenas arquivos realmente incluídos a partir do config.kdl
+    # ativo (ignora a árvore legada dms/, que pode conter os binds antigos e
+    # mascarar a ausência deles na árvore bitcubo/).
+    active_files = []
+    seen = set()
+
+    def collect_includes(path, depth=0):
+        if depth > 12:
+            return
+        try:
+            resolved = path.resolve()
+            if resolved in seen or not resolved.is_file():
+                return
+            seen.add(resolved)
+            active_files.append(resolved)
+            text = resolved.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return
+        for match in re.finditer(
+            r'^\s*include\s+(?:optional=true\s+)?"([^"]+)"', text, re.M
+        ):
+            inc = Path(match.group(1)).expanduser()
+            if not inc.is_absolute():
+                inc = resolved.parent / inc
+            collect_includes(inc, depth + 1)
+
+    collect_includes(main_cfg)
     other_texts = [user_text]
-    try:
-        for path in sorted(niri_dir.rglob("*.kdl")):
-            try:
-                if path.resolve() == user_path.resolve():
-                    continue
-                other_texts.append(path.read_text(encoding="utf-8", errors="replace"))
-            except OSError:
-                pass
-    except OSError:
-        pass
+    for path in active_files:
+        if path == user_path.resolve():
+            continue
+        try:
+            other_texts.append(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            pass
     all_text = "\n".join(other_texts)
     missing = []
     for key in ESSENTIAL:

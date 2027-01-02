@@ -69,6 +69,17 @@
   temporária: binds custom preservados (Mod+Shift+Z), Mod+Space/Mod+A/Mod+Comma/Mod+Alt+L
   restaurados e cleanup convertendo blocos `dms` nesses mesmos atalhos. No niri, `Mod` é
   Super/Windows; se todos os binds pararem, `Mod+Escape` alterna o inibidor de atalhos.
+- **Atalhos no laptop não restaurados (02/01/2027):** o reparo procurava a tecla em
+  qualquer `.kdl` sob `~/.config/niri`, incluindo a árvore legada `dms/` (que ainda tem
+  `Mod+Space` etc.); por isso achava que o bind existia e não inseria no
+  `bitcubo/binds.kdl`, deixando o usuário sem atalhos. `niri-binds-repair` agora segue
+  apenas os `include` ativos a partir do `config.kdl` (e o `seed.sh` usa o marcador
+  `bit-cubo-binds-essentials-v3` para rodar de novo no próximo boot), garantindo a
+  inserção no `bitcubo/binds.kdl` ativo. Validado com config temporária contendo também
+  uma árvore `dms/` com `Mod+Space`.
+- **Inércia no touchpad — frames com pixelDelta zero (02/01/2027):** eventos com fase de
+  scroll agora são sempre touchpad (mesmo com `pixelDelta` zero), com fallback
+  `angleDelta/12`; log opcional `BITCUBO_KINETIC_DEBUG=1`.
 - **Configurações: Energia, Wi-Fi/MAC e Mouse/Touchpad (02/01/2027):**
   - **Energia:** novo `power` no `settings.json` (AC/bateria com `lockSeconds`,
     `displayOffSeconds`, `displayOffAfterLockSeconds`, `suspendSeconds`,

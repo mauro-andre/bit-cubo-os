@@ -228,7 +228,7 @@ fi
 # blocos que chamavam "dms" (launcher, control center, settings, lock...) sem
 # equivalente no REPL do cleanup. Restaura só as teclas ausentes, uma vez,
 # sem sobrescrever binds personalizados definidos em qualquer fragmento niri.
-ess_marker="$state/bit-cubo-binds-essentials-v2"
+ess_marker="$state/bit-cubo-binds-essentials-v3"
 if [ ! -e "$ess_marker" ]; then
   repair="$libexec/niri-binds-repair"
   if [ -x "$repair" ]; then
