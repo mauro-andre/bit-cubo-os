@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import Quickshell.Bluetooth
@@ -283,6 +284,24 @@ QtObject {
         && (root.battery.state === UPowerDeviceState.Charging || root.battery.state === UPowerDeviceState.FullyCharged)
     // 0 = normal, 1 = baixa (<=30%), 2 = crítica (<=15%)
     readonly property int batteryLevel: root.batteryPercent <= 15 ? 2 : (root.batteryPercent <= 30 ? 1 : 0)
+    readonly property bool onBattery: root.batteryVisible && root.battery !== null
+        && root.battery.state === UPowerDeviceState.Discharging
+
+    // Suporte a hibernação (logind CanHibernate: yes/challenge).
+    property bool hibernateSupported: false
+    property Process hibernateProbe: Process {
+        command: [
+            "sh", "-c",
+            "busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate 2>/dev/null || true"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var t = String(text || "");
+                root.hibernateSupported = t.indexOf('"yes"') >= 0 || t.indexOf('"challenge"') >= 0;
+            }
+        }
+    }
+    Component.onCompleted: root.hibernateProbe.running = true
 
     // ── Manter acordado (idle inhibit) ──────────────────────────────────
     // Estado de sessão (não persiste entre reinícios): inibe idle via

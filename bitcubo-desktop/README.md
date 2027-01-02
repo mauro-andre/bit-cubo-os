@@ -222,8 +222,10 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - Overlay central em vidro (sem scrim), aberto pela engrenagem do control center,
   `bitcubo-shell settings toggle` ou IPC `settings toggle`.
 - Sidebar agrupada por contexto: **Personalização** (Aparência, Tela e monitores,
-  Barra e abas), **Comportamento** (Launcher, Notificações, Atalhos) e **Sistema**
-  (Atualizações, Terminal, Sobre), com títulos de seção dentro das páginas.
+  Barra e abas, Teclado, Mouse e touchpad, OSD), **Comportamento** (Launcher,
+  Notificações, Atalhos), **Conectividade** (Wi-Fi, Bluetooth) e **Sistema**
+  (Atualizações, Energia, Sessão e bloqueio, Terminal, Sobre), com títulos de seção
+  dentro das páginas.
 - **Aparência**: grupos “Tema e idioma” (tema, idioma) e “Movimento e vidro”
   (reduzir movimento, intensidade do desfoque 16–160 px com `BitSlider`).
 - **Tela e monitores** (niri outputs ao vivo via event-stream):
@@ -246,6 +248,39 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Wi-Fi e Bluetooth** (grupo **Conectividade**): mesmas listas, senha inline, busca e
   pareamento do control center, em páginas próprias; a busca só roda enquanto a página
   correspondente está aberta.
+  - **MAC do adaptador e redes salvas:** a página de Wi-Fi mostra o MAC original
+    (permanente) do adaptador Wi-Fi com botão de copiar (`wl-copy`) e, se o MAC atual
+    estiver diferente (ex.: randomizado pelo NetworkManager/Fedora), mostra também o
+    MAC em uso. Abaixo da lista de redes, a seção **Redes salvas e MAC** lista todos os
+    perfis Wi-Fi (`bitcubo-shell wifi info --json`, via `nmcli`/D-Bus) com o MAC de cada
+    conexão (em uso quando ativa, manual configurado ou política padrão) e permite
+    expandir cada perfil para escolher o **MAC clonado** (`Default`, `Preserve`,
+    `Permanent`, `Random`, `Stable` por conexão, `Stable` por SSID ou `Manual` com
+    endereço `AA:BB:CC:DD:EE:FF`), além de `Conectar automaticamente`, `Economia de
+    energia` e `Reconectar` na conexão ativa. Grava em
+    `802-11-wireless.cloned-mac-address`/`connection.autoconnect`/`802-11-wireless.powersave`
+    via `bitcubo-shell wifi set-mac|set-autoconnect|set-powersave|reconnect`.
+- **Mouse e touchpad** (inspirado no DMS): lê e grava os blocos `mouse`/`touchpad` do
+  `~/.config/niri/bitcubo/input.kdl` via `bitcubo-shell input get|set` e recarrega o niri
+  ao vivo. Mouse: velocidade do ponteiro, perfil de aceleração (Default/Adaptive/Flat),
+  rolagem natural, velocidade e método de rolagem, canhoto e emulação de clique do meio.
+  Touchpad: tocar para clicar, velocidade do ponteiro, rolagem natural, velocidade de
+  rolagem, sensibilidade de pinçar, perfil de aceleração, métodos de rolagem e de
+  clique, arrastar com toque/travar arrasto, desativar ao digitar/com mouse externo,
+  clique do meio e canhoto.
+- **Energia** (inspirado no DMS): perfis separados para **Na tomada (AC)** e **Bateria**
+  (seletor só aparece com bateria; sem bateria vale AC), com **Bloquear automaticamente
+  após**, **Desligar telas após** (DPMS via niri), **Desligar telas após bloquear**,
+  **Suspender o sistema após**, **Comportamento ao suspender** (Suspender / Hibernar /
+  Suspender e depois hibernar, quando `logind CanHibernate` permite) e **Bloquear antes
+  de suspender**. O shell usa `IdleMonitor` por perfil (pausados pelo Manter acordado),
+  `niri msg action power-off-monitors`/`power-on-monitors` com despertar por atividade,
+  lock automático via Bit Cubo Lock e `bitcubo-shell session suspend` (que aplica o
+  comportamento, opcionalmente bloqueia e suspende). O lock notifica o shell via IPC
+  `lock-state` para desligar telas após bloquear. Persistido em `power.*` no
+  `settings.json` (`lockSeconds/displayOffSeconds/displayOffAfterLockSeconds/suspendSeconds`,
+  `suspendBehavior`, `lockBeforeSuspend`); o valor legado `session.idleLockMinutes`
+  continua respeitado na migração e espelhado para compatibilidade.
 - **Teclado**: escolha os layouts xkb configurados no niri (`br,us`, `us,br`, `br` ou
   `us`; ABNT2/US com `Alt+Shift`) e o layout ativo. A CLI `bitcubo-shell keyboard set
   <layouts>` grava o bloco `xkb` em `~/.config/niri/bitcubo/input.kdl` e recarrega o niri
@@ -274,11 +309,9 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   “Reaplicar tema”.
 - **Atalhos**: grupos Shell / Sistema / Teclas de mídia e brilho, mais os **layouts de
   teclado** informados pelo niri (chips clicáveis para trocar via `switch-layout`).
-- **Sessão e bloqueio**: bloqueio automático por inatividade com `IdleMonitor` do
-  Quickshell (`ext-idle-notify-v1` do niri) chamando `bitcubo-shell session lock`
-  (Bit Cubo Lock próprio com wallpaper/tema); chips **Nunca / 5 / 10 / 15 / 30 / 1 h** (padrão
-  15 min, persistido em `session.idleLockMinutes`, `0` = nunca) e aviso quando o Manter
-  acordado está pausando o temporizador. O lock manual segue em `Mod+Alt+L`.
+- **Sessão e bloqueio**: página aponta para **Energia**, onde os tempos de bloqueio,
+  desligar telas e suspender ficam por fonte de energia; o bloqueio manual segue em
+  `Mod+Alt+L`.
   O bloqueio usa o **Bit Cubo Lock** próprio (`lock.qml` + `bitcubo-auth/AuthScreen.qml`):
   `WlSessionLock`/`WlSessionLockSurface` do Quickshell + PAM (`login`), com a mesma tela
   que o Bit Cubo Greeter usará. O processo roda num scope transitório do `systemd --user`

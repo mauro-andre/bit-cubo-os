@@ -37,5 +37,22 @@
     "showKeyboard": true,
     "showKeepAwake": true,
     "showColor": true
+  },
+  "power": {
+    "ac": {
+      "lockSeconds": 900,
+      "displayOffSeconds": 0,
+      "displayOffAfterLockSeconds": 0,
+      "suspendSeconds": 0,
+      "suspendBehavior": "suspend"
+    },
+    "battery": {
+      "lockSeconds": 900,
+      "displayOffSeconds": 0,
+      "displayOffAfterLockSeconds": 0,
+      "suspendSeconds": 0,
+      "suspendBehavior": "suspend"
+    },
+    "lockBeforeSuspend": false
   }
 }

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import copy
 import datetime as _dt
+import fcntl
 import json
 import os
 import re
@@ -30,6 +31,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 SCHEMA_VERSION = 1
@@ -45,6 +47,10 @@ DEFAULT_TERMINAL_OPACITY = 85
 IDLE_LOCK_MIN = 0
 IDLE_LOCK_MAX = 1440
 DEFAULT_IDLE_LOCK_MINUTES = 15
+POWER_SOURCES = ("ac", "battery")
+POWER_TIMEOUT_KEYS = ("lockSeconds", "displayOffSeconds", "displayOffAfterLockSeconds", "suspendSeconds")
+POWER_SUSPEND_BEHAVIORS = ("suspend", "hibernate", "suspend-then-hibernate")
+POWER_TIMEOUT_MAX = 86400
 DEFAULT_WALLPAPER_DARK = "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark-wave-center.png"
 DEFAULT_WALLPAPER_LIGHT = "/usr/share/bit-cubo/wallpapers/light/bit-cubo-light-wave-center.png"
 OSD_POSITIONS = ("bottom-center", "top-center", "bottom-right", "bottom-left")
@@ -82,6 +88,23 @@ BUILTIN_DEFAULTS = {
     "session": {
         "idleLockMinutes": DEFAULT_IDLE_LOCK_MINUTES,
     },
+    "power": {
+        "ac": {
+            "lockSeconds": DEFAULT_IDLE_LOCK_MINUTES * 60,
+            "displayOffSeconds": 0,
+            "displayOffAfterLockSeconds": 0,
+            "suspendSeconds": 0,
+            "suspendBehavior": "suspend",
+        },
+        "battery": {
+            "lockSeconds": DEFAULT_IDLE_LOCK_MINUTES * 60,
+            "displayOffSeconds": 0,
+            "displayOffAfterLockSeconds": 0,
+            "suspendSeconds": 0,
+            "suspendBehavior": "suspend",
+        },
+        "lockBeforeSuspend": False,
+    },
     "osd": {
         "position": "bottom-center",
         "durationMs": DEFAULT_OSD_DURATION,
@@ -106,9 +129,9 @@ MESSAGES = {
         "saved": "Saved {key} = {value}",
         "unknown_key": "Unknown key: {key}",
         "bad_value": "Invalid value for {key}: {value}",
-        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (image path or 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids), session.idleLockMinutes (0..1440; 0=never), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake/showColor (true|false)",
+        "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (image path or 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids), session.idleLockMinutes (0..1440; 0=never), power.<ac|battery>.lockSeconds/displayOffSeconds/displayOffAfterLockSeconds/suspendSeconds (0..86400), power.<ac|battery>.suspendBehavior (suspend|hibernate|suspend-then-hibernate), power.lockBeforeSuspend (true|false), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake/showColor (true|false)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|clipboard|notifications|control-center|settings|display|keyboard|session|session-mode|osd|color-pick|sync-theme|sync-blur> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|clipboard|notifications|control-center|settings|display|keyboard|input|wifi|session|session-mode|osd|color-pick|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
         "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -125,6 +148,10 @@ MESSAGES = {
         "keyboard_usage": "Usage: bitcubo-shell keyboard set <layouts> (e.g. br,us | us,br | br | us)",
         "keyboard_bad": "Invalid keyboard layout list: {value}",
         "keyboard_done": "Keyboard layouts set to {value}",
+        "wifi_usage": "Usage: bitcubo-shell wifi <info [--json] [iface]|set-mac <uuid> <mode> [mac]|reconnect <uuid>|set-autoconnect <uuid> <on|off>|set-powersave <uuid> <default|ignore|disable|enable>>",
+        "wifi_bad": "Invalid Wi-Fi setting: {error}",
+        "input_usage": "Usage: bitcubo-shell input <get [--json]|set <mouse|touchpad> <key> <value>>",
+        "input_bad": "Invalid input setting: {error}",
     },
     "pt_BR": {
         "seeded": "Configuração padrão criada em {path}",
@@ -137,9 +164,9 @@ MESSAGES = {
         "saved": "Salvo {key} = {value}",
         "unknown_key": "Chave desconhecida: {key}",
         "bad_value": "Valor inválido para {key}: {value}",
-        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (caminho de imagem ou 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula), session.idleLockMinutes (0..1440; 0=nunca), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake/showColor (true|false)",
+        "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (caminho de imagem ou 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula), session.idleLockMinutes (0..1440; 0=nunca), power.<ac|battery>.lockSeconds/displayOffSeconds/displayOffAfterLockSeconds/suspendSeconds (0..86400), power.<ac|battery>.suspendBehavior (suspend|hibernate|suspend-then-hibernate), power.lockBeforeSuspend (true|false), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake/showColor (true|false)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|clipboard|notifications|control-center|settings|display|keyboard|session|session-mode|osd|color-pick|sync-theme|sync-blur> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|clipboard|notifications|control-center|settings|display|keyboard|input|wifi|session|session-mode|osd|color-pick|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
         "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -156,6 +183,10 @@ MESSAGES = {
         "keyboard_usage": "Uso: bitcubo-shell keyboard set <layouts> (ex.: br,us | us,br | br | us)",
         "keyboard_bad": "Lista de layouts de teclado inválida: {value}",
         "keyboard_done": "Layouts de teclado definidos como {value}",
+        "wifi_usage": "Uso: bitcubo-shell wifi <info [--json] [iface]|set-mac <uuid> <modo> [mac]|reconnect <uuid>|set-autoconnect <uuid> <on|off>|set-powersave <uuid> <default|ignore|disable|enable>>",
+        "wifi_bad": "Configuração de Wi-Fi inválida: {error}",
+        "input_usage": "Uso: bitcubo-shell input <get [--json]|set <mouse|touchpad> <chave> <valor>>",
+        "input_bad": "Configuração de entrada inválida: {error}",
     },
 }
 
@@ -215,6 +246,14 @@ def clamp_terminal_opacity(value) -> int:
     except (TypeError, ValueError):
         n = DEFAULT_TERMINAL_OPACITY
     return max(TERMINAL_OPACITY_MIN, min(TERMINAL_OPACITY_MAX, n))
+
+
+def clamp_power_seconds(value, default: int = 0) -> int:
+    try:
+        n = int(round(float(value)))
+    except (TypeError, ValueError):
+        n = default
+    return max(0, min(POWER_TIMEOUT_MAX, n))
 
 
 def clamp_idle_lock_minutes(value) -> int:
@@ -302,6 +341,38 @@ def normalize(raw, system=None) -> dict:
         "idleLockMinutes",
         sys_session.get("idleLockMinutes", base["session"]["idleLockMinutes"])))
 
+    raw_power = raw.get("power") if isinstance(raw.get("power"), dict) else {}
+    sys_power = system.get("power") if isinstance(system.get("power"), dict) else {}
+
+    def norm_power_source(src_name):
+        rs = raw_power.get(src_name) if isinstance(raw_power.get(src_name), dict) else {}
+        ss = sys_power.get(src_name) if isinstance(sys_power.get(src_name), dict) else {}
+        out_src = {}
+        for field in POWER_TIMEOUT_KEYS:
+            if field == "lockSeconds":
+                if "lockSeconds" in rs:
+                    val = rs["lockSeconds"]
+                elif raw_power:
+                    val = ss.get("lockSeconds", idle_lock * 60)
+                else:
+                    val = idle_lock * 60
+            else:
+                val = rs.get(field, ss.get(field, 0))
+            out_src[field] = clamp_power_seconds(val)
+        behavior = rs.get("suspendBehavior", ss.get("suspendBehavior", "suspend"))
+        if behavior not in POWER_SUSPEND_BEHAVIORS:
+            behavior = "suspend"
+        out_src["suspendBehavior"] = behavior
+        return out_src
+
+    power = {
+        "ac": norm_power_source("ac"),
+        "battery": norm_power_source("battery"),
+        "lockBeforeSuspend": raw_power.get(
+            "lockBeforeSuspend",
+            sys_power.get("lockBeforeSuspend", False)) is True,
+    }
+
     raw_osd = raw.get("osd") if isinstance(raw.get("osd"), dict) else {}
     sys_osd = system.get("osd") if isinstance(system.get("osd"), dict) else {}
     base_osd = base["osd"]
@@ -352,6 +423,7 @@ def normalize(raw, system=None) -> dict:
         "session": {
             "idleLockMinutes": idle_lock,
         },
+        "power": power,
         "osd": {
             "position": osd_position,
             "durationMs": osd_duration,
@@ -1706,6 +1778,661 @@ def run_keyboard_action(action: str, value: str, lang: str) -> int:
     return 0
 
 
+def _hibernate_supported() -> bool:
+    if not shutil.which("busctl"):
+        return False
+    r = _run_quiet([
+        "busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
+        "org.freedesktop.login1.Manager", "CanHibernate",
+    ])
+    if r and r.returncode == 0:
+        out = (r.stdout or "").strip()
+        return '"yes"' in out or '"challenge"' in out
+    return False
+
+
+def _on_battery() -> bool:
+    base = Path("/sys/class/power_supply")
+    if not base.is_dir():
+        return False
+    have_battery = False
+    discharging = False
+    ac_online = False
+    try:
+        entries = list(base.iterdir())
+    except OSError:
+        return False
+    for entry in entries:
+        try:
+            kind = (entry / "type").read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if kind == "Battery":
+            have_battery = True
+            try:
+                status = (entry / "status").read_text(encoding="utf-8").strip().lower()
+                if status == "discharging":
+                    discharging = True
+            except OSError:
+                pass
+        elif kind in ("Mains", "USB", "AC"):
+            try:
+                if (entry / "online").read_text(encoding="utf-8").strip() == "1":
+                    ac_online = True
+            except OSError:
+                pass
+    return have_battery and discharging and not ac_online
+
+
+def _spawn_lock_and_wait() -> None:
+    cli = shutil.which("bitcubo-shell") or str(Path(__file__).resolve())
+    runtime_dir = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+    lock_path = runtime_dir / "bitcubo-lock.lock"
+    try:
+        subprocess.Popen(
+            [cli, "session", "lock"],
+            env=_niri_env(), start_new_session=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        return
+    deadline = time.time() + 2.0
+    while time.time() < deadline:
+        try:
+            with lock_path.open("a+") as fh:
+                try:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                except BlockingIOError:
+                    return
+        except OSError:
+            pass
+        time.sleep(0.06)
+
+
+def _run_capture(cmd, timeout=15, env=None):
+    try:
+        return subprocess.run(
+            cmd, env=env or _runtime_env(),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, timeout=timeout,
+        )
+    except Exception as exc:
+        return subprocess.CompletedProcess(cmd, 1, "", str(exc))
+
+
+def _nmcli(*args, timeout=15):
+    env = _runtime_env()
+    env["LC_ALL"] = "C"
+    return _run_capture(["nmcli", *args], timeout=timeout, env=env)
+
+
+def _nmcli_error(result) -> str:
+    raw = (result.stderr or result.stdout or "").strip()
+    return raw.splitlines()[-1] if raw else "nmcli failed"
+
+
+def _nmcli_fields(uuid: str, fields: str) -> dict:
+    result = _nmcli("-t", "-f", fields, "connection", "show", uuid)
+    values = {}
+    if result.returncode != 0:
+        return values
+    for line in result.stdout.splitlines():
+        if ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        values[key.strip()] = value.strip()
+    return values
+
+
+def _valid_mac(text: str) -> bool:
+    return bool(re.fullmatch(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}", str(text or "").strip()))
+
+
+def _wifi_info(iface_hint: str = "") -> dict:
+    info = {
+        "available": False,
+        "interface": "",
+        "permanentMac": "",
+        "currentMac": "",
+        "driver": "",
+        "product": "",
+        "error": "",
+        "connections": [],
+    }
+    if not shutil.which("nmcli"):
+        info["error"] = "nmcli not found"
+        return info
+    iface = iface_hint.strip()
+    if not iface:
+        result = _nmcli("-t", "-f", "DEVICE,TYPE", "device", "status")
+        if result.returncode == 0:
+            for line in result.stdout.splitlines():
+                parts = line.split(":", 1)
+                if len(parts) == 2 and parts[1].strip() == "wifi":
+                    iface = parts[0].strip()
+                    break
+    active_uuid = ""
+    if iface:
+        info["available"] = True
+        info["interface"] = iface
+        result = _nmcli(
+            "-t", "-f", "GENERAL.DBUS-PATH,GENERAL.HWADDR,GENERAL.DRIVER,GENERAL.PRODUCT,GENERAL.CON-UUID",
+            "device", "show", iface,
+        )
+        dev = {}
+        if result.returncode == 0:
+            for line in result.stdout.splitlines():
+                if ":" in line:
+                    key, value = line.split(":", 1)
+                    dev[key.strip()] = value.strip()
+        active_uuid = dev.get("GENERAL.CON-UUID", "")
+        current = ""
+        try:
+            current = (Path("/sys/class/net") / iface / "address").read_text(encoding="utf-8").strip().upper()
+        except OSError:
+            current = dev.get("GENERAL.HWADDR", "").upper()
+        permanent = ""
+        dbus_path = dev.get("GENERAL.DBUS-PATH", "")
+        if dbus_path:
+            probe = _run_quiet([
+                "busctl", "get-property", "org.freedesktop.NetworkManager", dbus_path,
+                "org.freedesktop.NetworkManager.Device.Wireless", "PermHwAddress",
+            ])
+            if probe and probe.returncode == 0:
+                match = re.search(r'"([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})"', probe.stdout or "")
+                if match:
+                    permanent = match.group(1).upper()
+        if not permanent and shutil.which("ethtool"):
+            probe = _run_quiet(["ethtool", "-P", iface])
+            if probe and probe.returncode == 0:
+                match = re.search(r"Permanent address:\s*([0-9A-Fa-f:]{17})", probe.stdout or "")
+                if match:
+                    permanent = match.group(1).upper()
+        if not permanent:
+            permanent = current
+        info.update({
+            "permanentMac": permanent,
+            "currentMac": current,
+            "driver": dev.get("GENERAL.DRIVER", ""),
+            "product": dev.get("GENERAL.PRODUCT", ""),
+        })
+
+    active_uuids = set()
+    result = _nmcli("-t", "-f", "UUID", "connection", "show", "--active")
+    if result.returncode == 0:
+        for line in result.stdout.splitlines():
+            val = line.strip().split(":", 1)[0]
+            if val:
+                active_uuids.add(val)
+
+    uuids = []
+    result = _nmcli("-t", "-f", "UUID,TYPE", "connection", "show")
+    if result.returncode == 0:
+        for line in result.stdout.splitlines():
+            parts = line.split(":", 1)
+            if len(parts) == 2 and parts[1].strip() == "802-11-wireless":
+                uuids.append(parts[0].strip())
+    connections = []
+    for uuid in uuids:
+        vals = _nmcli_fields(
+            uuid,
+            "connection.id,802-11-wireless.ssid,802-11-wireless.cloned-mac-address,"
+            "802-11-wireless.mac-address,connection.autoconnect,802-11-wireless.powersave,"
+            "802-11-wireless.hidden,802-11-wireless.band",
+        )
+        raw_clone = vals.get("802-11-wireless.cloned-mac-address", "").strip()
+        raw_legacy = vals.get("802-11-wireless.mac-address", "").strip()
+        mode = "default"
+        manual = ""
+        if raw_clone:
+            low = raw_clone.lower()
+            if low in ("preserve", "permanent", "random", "stable", "stable-ssid"):
+                mode = low
+            elif _valid_mac(raw_clone):
+                mode = "manual"
+                manual = raw_clone.upper()
+            else:
+                mode = low
+        elif _valid_mac(raw_legacy):
+            mode = "manual"
+            manual = raw_legacy.upper()
+        active = uuid in active_uuids or (active_uuid and uuid == active_uuid)
+        effective = ""
+        if active:
+            effective = info["currentMac"]
+        elif mode == "manual":
+            effective = manual
+        elif mode in ("permanent", "preserve"):
+            effective = info["permanentMac"]
+        powersave = vals.get("802-11-wireless.powersave", "").lower()
+        if powersave not in ("default", "ignore", "disable", "enable"):
+            powersave = "default"
+        name = vals.get("connection.id", "") or uuid
+        ssid = vals.get("802-11-wireless.ssid", "") or name
+        connections.append({
+            "uuid": uuid,
+            "name": name,
+            "ssid": ssid,
+            "active": bool(active),
+            "autoconnect": vals.get("connection.autoconnect", "yes") == "yes",
+            "powersave": powersave,
+            "hidden": vals.get("802-11-wireless.hidden", "no") == "yes",
+            "band": vals.get("802-11-wireless.band", ""),
+            "mode": mode,
+            "manualMac": manual,
+            "clonedMac": raw_clone,
+            "legacyMac": raw_legacy.upper() if _valid_mac(raw_legacy) else "",
+            "effectiveMac": effective,
+        })
+    connections.sort(key=lambda c: (not c["active"], c["name"].lower()))
+    info["connections"] = connections
+    return info
+
+
+def run_wifi_action(args, lang: str) -> int:
+    if not args:
+        raise SettingsError(msg(lang, "wifi_usage"))
+    action = args[0].strip().lower()
+    if action == "info":
+        json_mode = "--json" in args[1:]
+        iface = ""
+        for arg in args[1:]:
+            if arg != "--json":
+                iface = arg
+                break
+        info = _wifi_info(iface)
+        if json_mode:
+            print(json.dumps(info, ensure_ascii=False))
+        else:
+            if info["available"]:
+                print(f"interface: {info['interface']}")
+                print(f"permanent MAC: {info['permanentMac']}")
+                print(f"current MAC:   {info['currentMac']}")
+            else:
+                print("no Wi-Fi device")
+            for conn in info["connections"]:
+                state = "active" if conn["active"] else "inactive"
+                print(f"{conn['ssid']}\t{conn['uuid']}\t{conn['mode']}\t{conn['effectiveMac'] or conn['manualMac']}\t{state}")
+        return 0
+    if action == "set-mac":
+        if len(args) < 3:
+            raise SettingsError(msg(lang, "wifi_usage"))
+        uuid, mode = args[1], args[2].strip().lower()
+        mac = args[3].strip() if len(args) > 3 else ""
+        if mode == "manual":
+            if not _valid_mac(mac):
+                raise SettingsError(msg(lang, "wifi_bad", error=f"invalid MAC address: {mac}"))
+            value = mac.upper()
+        elif mode in ("default", "", "none"):
+            mode = "default"
+            value = ""
+        elif mode in ("preserve", "permanent", "random", "stable", "stable-ssid"):
+            value = mode
+        else:
+            raise SettingsError(msg(lang, "wifi_bad", error=f"invalid mode: {mode}"))
+        result = _nmcli("connection", "modify", "uuid", uuid, "802-11-wireless.cloned-mac-address", value)
+        if result.returncode != 0:
+            raise SettingsError(msg(lang, "wifi_bad", error=_nmcli_error(result)))
+        print(json.dumps({"ok": True, "uuid": uuid, "mode": mode, "mac": value}))
+        return 0
+    if action == "reconnect":
+        if len(args) < 2:
+            raise SettingsError(msg(lang, "wifi_usage"))
+        result = _nmcli("connection", "up", "uuid", args[1], timeout=30)
+        if result.returncode != 0:
+            raise SettingsError(msg(lang, "wifi_bad", error=_nmcli_error(result)))
+        print(json.dumps({"ok": True}))
+        return 0
+    if action == "set-autoconnect":
+        if len(args) < 3:
+            raise SettingsError(msg(lang, "wifi_usage"))
+        parsed = parse_bool(args[2])
+        if parsed is None:
+            raise SettingsError(msg(lang, "wifi_bad", error=f"invalid boolean: {args[2]}"))
+        result = _nmcli("connection", "modify", "uuid", args[1], "connection.autoconnect",
+                        "yes" if parsed else "no")
+        if result.returncode != 0:
+            raise SettingsError(msg(lang, "wifi_bad", error=_nmcli_error(result)))
+        print(json.dumps({"ok": True}))
+        return 0
+    if action == "set-powersave":
+        if len(args) < 3:
+            raise SettingsError(msg(lang, "wifi_usage"))
+        raw = args[2].strip().lower()
+        mapping = {"default": "0", "ignore": "1", "disable": "2", "enable": "3",
+                   "0": "0", "1": "1", "2": "2", "3": "3"}
+        if raw not in mapping:
+            raise SettingsError(msg(lang, "wifi_bad", error=f"invalid powersave: {args[2]}"))
+        result = _nmcli("connection", "modify", "uuid", args[1], "802-11-wireless.powersave", mapping[raw])
+        if result.returncode != 0:
+            raise SettingsError(msg(lang, "wifi_bad", error=_nmcli_error(result)))
+        print(json.dumps({"ok": True}))
+        return 0
+    raise SettingsError(msg(lang, "wifi_usage"))
+
+
+INPUT_DEFAULTS = {
+    "mouse": {
+        "accelSpeed": 0.0,
+        "accelProfile": "default",
+        "naturalScroll": False,
+        "scrollFactor": 1.0,
+        "scrollMethod": "default",
+        "leftHanded": False,
+        "middleEmulation": False,
+    },
+    "touchpad": {
+        "tap": False,
+        "accelSpeed": 0.0,
+        "accelProfile": "default",
+        "naturalScroll": False,
+        "scrollFactor": 1.0,
+        "scrollMethod": "default",
+        "clickMethod": "default",
+        "tapAndDrag": True,
+        "dragLock": False,
+        "disableWhileTyping": False,
+        "disableOnExternalMouse": False,
+        "middleEmulation": False,
+        "leftHanded": False,
+        "pinchSensitivity": 1.0,
+    },
+}
+
+_INPUT_KDL_TO_CLI = {
+    "accel-speed": "accelSpeed",
+    "accel-profile": "accelProfile",
+    "scroll-factor": "scrollFactor",
+    "scroll-method": "scrollMethod",
+    "click-method": "clickMethod",
+    "pinch-sensitivity": "pinchSensitivity",
+    "drag": "tapAndDrag",
+    "natural-scroll": "naturalScroll",
+    "left-handed": "leftHanded",
+    "middle-emulation": "middleEmulation",
+    "tap": "tap",
+    "drag-lock": "dragLock",
+    "dwt": "disableWhileTyping",
+    "dwtp": "disableWhileTypingTrackpoint",
+    "disabled-on-external-mouse": "disableOnExternalMouse",
+    "scroll-button-lock": "scrollButtonLock",
+}
+_INPUT_CLI_TO_KDL = {v: k for k, v in _INPUT_KDL_TO_CLI.items()}
+_INPUT_FLAG_KEYS = {
+    "naturalScroll": "natural-scroll",
+    "leftHanded": "left-handed",
+    "middleEmulation": "middle-emulation",
+    "tap": "tap",
+    "dragLock": "drag-lock",
+    "disableWhileTyping": "dwt",
+    "disableWhileTypingTrackpoint": "dwtp",
+    "disableOnExternalMouse": "disabled-on-external-mouse",
+    "scrollButtonLock": "scroll-button-lock",
+}
+_INPUT_FLOAT_KEYS = {
+    "accelSpeed": "accel-speed",
+    "scrollFactor": "scroll-factor",
+    "pinchSensitivity": "pinch-sensitivity",
+}
+
+
+def _kdl_find_block(lines, pattern, start=0, end=None):
+    end = len(lines) if end is None else end
+    for i in range(start, end):
+        if re.search(pattern, lines[i]):
+            depth = lines[i].count("{") - lines[i].count("}")
+            if depth <= 0:
+                return None
+            j = i + 1
+            while j < len(lines) and depth > 0:
+                depth += lines[j].count("{") - lines[j].count("}")
+                j += 1
+            if depth == 0:
+                return i, j - 1
+    return None
+
+
+def _kdl_tokens(line):
+    out = []
+    cur = ""
+    quote = None
+    esc = False
+    i = 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if esc:
+                cur += c
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == quote:
+                quote = None
+            else:
+                cur += c
+        else:
+            if c in ('"', "'"):
+                quote = c
+            elif c == "/" and i + 1 < len(line) and line[i + 1] == "/":
+                break
+            elif c in "{}":
+                pass
+            elif c.isspace():
+                if cur:
+                    out.append(cur)
+                    cur = ""
+            else:
+                cur += c
+        i += 1
+    if cur:
+        out.append(cur)
+    return out
+
+
+def _parse_input_block(lines, device):
+    defaults = copy.deepcopy(INPUT_DEFAULTS[device])
+    inp = _kdl_find_block(lines, r"^\s*input\s*\{")
+    if not inp:
+        return defaults
+    block = _kdl_find_block(lines, rf"^\s*{re.escape(device)}\s*\{{", inp[0] + 1, inp[1])
+    if not block:
+        return defaults
+    out = defaults
+    for line in lines[block[0] + 1:block[1]]:
+        tokens = _kdl_tokens(line)
+        if not tokens:
+            continue
+        key = tokens[0]
+        cli_key = _INPUT_KDL_TO_CLI.get(key)
+        if not cli_key or cli_key not in out:
+            continue
+        if key in _INPUT_FLAG_KEYS.values():
+            out[cli_key] = True
+        elif key == "drag":
+            if len(tokens) > 1:
+                parsed = parse_bool(tokens[1])
+                if parsed is not None:
+                    out[cli_key] = parsed
+        elif len(tokens) > 1:
+            raw_val = tokens[1]
+            if isinstance(out[cli_key], bool):
+                parsed = parse_bool(raw_val)
+                if parsed is not None:
+                    out[cli_key] = parsed
+            elif isinstance(out[cli_key], float):
+                try:
+                    out[cli_key] = float(raw_val)
+                except ValueError:
+                    pass
+            else:
+                out[cli_key] = raw_val
+    return out
+
+
+def _kdl_format_float(value):
+    text = f"{float(value):.3f}".rstrip("0").rstrip(".")
+    return text if text else "0"
+
+
+def _input_file_lines():
+    niri_dir = _user_config_dir() / "niri"
+    main_cfg = niri_dir / "config.kdl"
+    main_text = ""
+    if main_cfg.exists():
+        try:
+            main_text = main_cfg.read_text(encoding="utf-8")
+        except OSError:
+            main_text = ""
+    match = re.search(
+        r'^\s*include\s+(?:optional=true\s+)?"((?:dms|bitcubo)/input\.kdl)"',
+        main_text, re.M)
+    target = niri_dir / match.group(1) if match else niri_dir / "bitcubo" / "input.kdl"
+    if match is None and main_cfg.exists() and "bitcubo/input.kdl" not in main_text:
+        new_main = main_text.rstrip("\n") + '\n\ninclude optional=true "bitcubo/input.kdl"\n'
+        atomic_write_text(main_cfg, new_main)
+    old = target.read_text(encoding="utf-8") if target.exists() else ""
+    return target, old.splitlines()
+
+
+def _kdl_ensure_device_block(lines, device):
+    inp = _kdl_find_block(lines, r"^\s*input\s*\{")
+    if inp is None:
+        lines.extend([
+            "input {",
+            f"    {device} {{",
+            "    }",
+            "}",
+        ])
+        return len(lines) - 4 + 1, len(lines) - 4 + 2
+    inp_i, inp_b = inp
+    block = _kdl_find_block(lines, rf"^\s*{re.escape(device)}\s*\{{", inp_i + 1, inp_b)
+    if block is not None:
+        return block
+    indent = re.match(r"^(\s*)", lines[inp_i]).group(1) + "    "
+    lines[inp_b:inp_b] = [f"{indent}{device} {{", f"{indent}}}"]
+    return inp_b, inp_b + 1
+
+
+def _kdl_remove_key(lines, open_i, close_i, kdl_key):
+    i = open_i + 1
+    while i < close_i:
+        tokens = _kdl_tokens(lines[i])
+        if tokens and tokens[0] == kdl_key:
+            if len(tokens) <= 1 or kdl_key in _INPUT_FLAG_KEYS.values():
+                # Para flags, remove apenas o token se houver outros na linha.
+                indent = re.match(r"^(\s*)", lines[i]).group(1)
+                rest = [t for t in tokens[1:] if t != kdl_key]
+                if not rest:
+                    del lines[i]
+                    close_i -= 1
+                    continue
+                lines[i] = indent + " ".join(rest)
+            else:
+                del lines[i]
+                close_i -= 1
+                continue
+        i += 1
+    return close_i
+
+
+def set_niri_input_values(device, updates):
+    target, lines = _input_file_lines()
+    open_i, close_i = _kdl_ensure_device_block(lines, device)
+    indent = re.match(r"^(\s*)", lines[open_i]).group(1) + "    "
+    for cli_key, value in updates.items():
+        if cli_key in _INPUT_FLAG_KEYS:
+            kdl_key = _INPUT_FLAG_KEYS[cli_key]
+            close_i = _kdl_remove_key(lines, open_i, close_i, kdl_key)
+            if value is True:
+                lines.insert(close_i, f"{indent}{kdl_key}")
+                close_i += 1
+        elif cli_key in _INPUT_FLOAT_KEYS:
+            kdl_key = _INPUT_FLOAT_KEYS[cli_key]
+            close_i = _kdl_remove_key(lines, open_i, close_i, kdl_key)
+            lines.insert(close_i, f"{indent}{kdl_key} {_kdl_format_float(value)}")
+            close_i += 1
+        elif cli_key == "tapAndDrag":
+            close_i = _kdl_remove_key(lines, open_i, close_i, "drag")
+            lines.insert(close_i, f"{indent}drag {'true' if value else 'false'}")
+            close_i += 1
+        elif cli_key in ("accelProfile", "scrollMethod", "clickMethod"):
+            kdl_key = _INPUT_CLI_TO_KDL[cli_key]
+            close_i = _kdl_remove_key(lines, open_i, close_i, kdl_key)
+            if value != "default":
+                lines.insert(close_i, f'{indent}{kdl_key} "{value}"')
+                close_i += 1
+        else:
+            raise ValueError(f"unsupported key: {cli_key}")
+    new_text = "\n".join(lines).rstrip("\n") + "\n"
+    atomic_write_text(target, new_text)
+    _run_quiet(["niri", "msg", "action", "load-config-file"], env=_niri_env())
+
+
+def run_input_action(args, lang: str) -> int:
+    if not args:
+        raise SettingsError(msg(lang, "input_usage"))
+    action = args[0].strip().lower()
+    if action == "get":
+        _target, lines = _input_file_lines()
+        data = {
+            "mouse": _parse_input_block(lines, "mouse"),
+            "touchpad": _parse_input_block(lines, "touchpad"),
+        }
+        print(json.dumps(data, ensure_ascii=False))
+        return 0
+    if action == "set":
+        if len(args) < 4:
+            raise SettingsError(msg(lang, "input_usage"))
+        device = args[1].strip().lower()
+        key = args[2].strip()
+        raw_value = args[3].strip()
+        if device not in ("mouse", "touchpad"):
+            raise SettingsError(msg(lang, "input_bad", error=f"invalid device: {device}"))
+        allowed = set(INPUT_DEFAULTS[device].keys())
+        if key not in allowed:
+            raise SettingsError(msg(lang, "input_bad", error=f"invalid key: {key}"))
+        if key in _INPUT_FLAG_KEYS or key == "tapAndDrag":
+            parsed = parse_bool(raw_value)
+            if parsed is None:
+                raise SettingsError(msg(lang, "input_bad", error=f"invalid boolean: {raw_value}"))
+            value = parsed
+        elif key in _INPUT_FLOAT_KEYS:
+            try:
+                value = float(raw_value)
+            except ValueError:
+                raise SettingsError(msg(lang, "input_bad", error=f"invalid number: {raw_value}"))
+            if key == "accelSpeed":
+                value = max(-1.0, min(1.0, value))
+            elif key in ("scrollFactor", "pinchSensitivity"):
+                value = max(0.1, min(3.0, value))
+        elif key == "accelProfile":
+            value = raw_value.lower()
+            if value not in ("default", "adaptive", "flat"):
+                raise SettingsError(msg(lang, "input_bad", error=f"invalid profile: {raw_value}"))
+        elif key == "scrollMethod":
+            value = raw_value.lower()
+            if device == "mouse":
+                valid = ("default", "no-scroll", "on-button-down")
+            else:
+                valid = ("default", "two-finger", "edge", "no-scroll", "on-button-down")
+            if value not in valid:
+                raise SettingsError(msg(lang, "input_bad", error=f"invalid scroll method: {raw_value}"))
+        elif key == "clickMethod":
+            value = raw_value.lower()
+            if value not in ("default", "button-areas", "clickfinger"):
+                raise SettingsError(msg(lang, "input_bad", error=f"invalid click method: {raw_value}"))
+        else:
+            raise SettingsError(msg(lang, "input_bad", error=f"unsupported key: {key}"))
+        try:
+            set_niri_input_values(device, {key: value})
+        except OSError as exc:
+            raise SettingsError(msg(lang, "input_bad", error=str(exc)))
+        print(json.dumps({"ok": True, "device": device, "key": key, "value": value}))
+        return 0
+    raise SettingsError(msg(lang, "input_usage"))
+
+
 def run_session_action(action: str, lang: str) -> int:
     action = action.strip().lower()
     if action == "lock":
@@ -1750,7 +2477,20 @@ def run_session_action(action: str, lang: str) -> int:
             os.execvp("loginctl", ["loginctl", "lock-session"])
         raise SettingsError(msg(lang, "session_usage"))
     if action == "suspend":
-        os.execvp("systemctl", ["systemctl", "suspend"])
+        data, _ = ensure_settings(quiet=True)
+        power = data.get("power") if isinstance(data.get("power"), dict) else {}
+        source = "battery" if _on_battery() else "ac"
+        section = power.get(source) if isinstance(power.get(source), dict) else {}
+        behavior = section.get("suspendBehavior", "suspend")
+        if behavior not in POWER_SUSPEND_BEHAVIORS:
+            behavior = "suspend"
+        if behavior != "suspend" and not _hibernate_supported():
+            behavior = "suspend"
+        if power.get("lockBeforeSuspend") is True:
+            _spawn_lock_and_wait()
+        env = _runtime_env()
+        exec_cmd = ["systemctl", behavior] if shutil.which("systemctl") else ["loginctl", behavior]
+        os.execvpe(exec_cmd[0], exec_cmd, env)
     if action == "logout":
         os.execvp("niri", ["niri", "msg", "action", "quit", "--skip-confirmation"])
     if action == "reboot":
@@ -2192,7 +2932,47 @@ def apply_setting(data: dict, key: str, value: str, lang: str) -> str:
         if not isinstance(data.get("session"), dict):
             data["session"] = {}
         data["session"]["idleLockMinutes"] = n
+        if not isinstance(data.get("power"), dict):
+            data["power"] = {}
+        for src in POWER_SOURCES:
+            if not isinstance(data["power"].get(src), dict):
+                data["power"][src] = {}
+            data["power"][src]["lockSeconds"] = n * 60
         return str(n)
+    if key in ("power.lockBeforeSuspend", "lockBeforeSuspend"):
+        parsed = parse_bool(value)
+        if parsed is None:
+            raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+        if not isinstance(data.get("power"), dict):
+            data["power"] = {}
+        data["power"]["lockBeforeSuspend"] = parsed
+        return "true" if parsed else "false"
+    if key.startswith("power."):
+        parts = key.split(".")
+        if len(parts) == 3 and parts[1] in POWER_SOURCES:
+            src, field = parts[1], parts[2]
+            if field in POWER_TIMEOUT_KEYS:
+                try:
+                    n = int(round(float(value)))
+                except (TypeError, ValueError):
+                    raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+                if n < 0 or n > POWER_TIMEOUT_MAX:
+                    raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+                if not isinstance(data.get("power"), dict):
+                    data["power"] = {}
+                if not isinstance(data["power"].get(src), dict):
+                    data["power"][src] = {}
+                data["power"][src][field] = n
+                return str(n)
+            if field == "suspendBehavior":
+                if value not in POWER_SUSPEND_BEHAVIORS:
+                    raise SettingsError(msg(lang, "bad_value", key=key, value=value))
+                if not isinstance(data.get("power"), dict):
+                    data["power"] = {}
+                if not isinstance(data["power"].get(src), dict):
+                    data["power"][src] = {}
+                data["power"][src]["suspendBehavior"] = value
+                return value
     raise SettingsError(msg(lang, "unknown_key", key=key) + "\n" + msg(lang, "keys"))
 
 
@@ -2315,6 +3095,16 @@ def main(argv) -> int:
                 print(msg(lang, "keyboard_usage"), file=sys.stderr)
                 return 2
             return run_keyboard_action(args[1], " ".join(args[2:]), lang)
+
+        if cmd == "wifi":
+            env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()
+            lang = "pt_BR" if env_lang.startswith("pt") else "en_US"
+            return run_wifi_action(args[1:], lang)
+
+        if cmd == "input":
+            env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()
+            lang = "pt_BR" if env_lang.startswith("pt") else "en_US"
+            return run_input_action(args[1:], lang)
 
         if cmd == "display":
             env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()

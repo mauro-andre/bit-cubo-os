@@ -292,6 +292,11 @@
       "slug": "clipboard",
       "regular": "clipboard.svg",
       "filled": "clipboard-filled.svg"
+    },
+    "copy": {
+      "asset": "Copy",
+      "slug": "copy",
+      "regular": "copy.svg"
     }
   }
 }

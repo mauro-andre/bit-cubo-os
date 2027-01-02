@@ -41,13 +41,27 @@ ShellRoot {
     property string pendingPassword: ""
     property bool locked: true
     property bool unlockRequested: false
+    readonly property string shellCli: Quickshell.env("BITCUBO_SHELL_CLI") || "bitcubo-shell"
 
     Binding { target: Theme; property: "dark"; value: root.darkValue }
     Binding { target: Theme; property: "reduceMotion"; value: Config.reduceMotion }
     Binding { target: I18n; property: "locale"; value: root.resolvedLocale }
 
+    function notifyShellLockState(active) {
+        lockStateProc.command = [root.shellCli, "ipc", "lock-state", active ? "1" : "0"];
+        lockStateProc.running = true;
+    }
+
+    Process {
+        id: lockStateProc
+        command: []
+        stdout: StdioCollector { onStreamFinished: {} }
+        stderr: StdioCollector { onStreamFinished: {} }
+    }
+
     Component.onCompleted: {
         root.locked = true;
+        root.notifyShellLockState(true);
         if (!userInfoProc.running)
             userInfoProc.running = true;
     }
@@ -78,6 +92,7 @@ ShellRoot {
         root.busy = false;
         root.errorText = "";
         root.locked = false;
+        root.notifyShellLockState(false);
         quitTimer.restart();
     }
 

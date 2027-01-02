@@ -19,6 +19,19 @@ ShellRoot {
     property bool themeSyncPending: false
     property bool blurSyncPending: false
     property bool idleLockCooldown: false
+    property bool sessionLocked: false
+    property bool displayPoweredOff: false
+    property bool suspendTriggered: false
+
+    readonly property string powerSource: SystemStatus.onBattery ? "battery" : "ac"
+    readonly property var powerCfg: {
+        Config.powerData;
+        return Config.powerSection(root.powerSource);
+    }
+    readonly property int powerLockSeconds: Number(root.powerCfg.lockSeconds) || 0
+    readonly property int powerDisplayOffSeconds: Number(root.powerCfg.displayOffSeconds) || 0
+    readonly property int powerPostLockDisplayOffSeconds: Number(root.powerCfg.displayOffAfterLockSeconds) || 0
+    readonly property int powerSuspendSeconds: Number(root.powerCfg.suspendSeconds) || 0
 
     readonly property bool darkValue: {
         if (root.envLight === "1")
@@ -318,7 +331,40 @@ ShellRoot {
             } else {
                 SystemStatus.toggleKeepAwake();
             }
+        } else if (verb === "lock-state") {
+            if (arg === "1") {
+                root.sessionLocked = true;
+                if (root.powerPostLockDisplayOffSeconds > 0 && !SystemStatus.keepAwake) {
+                    postLockDisplayTimer.interval = root.powerPostLockDisplayOffSeconds * 1000;
+                    postLockDisplayTimer.restart();
+                }
+            } else {
+                root.sessionLocked = false;
+                postLockDisplayTimer.stop();
+                root.powerOnDisplays();
+            }
         }
+    }
+
+    function powerOffDisplays() {
+        if (root.displayPoweredOff)
+            return;
+        root.displayPoweredOff = true;
+        Quickshell.execDetached(["niri", "msg", "action", "power-off-monitors"]);
+    }
+
+    function powerOnDisplays() {
+        if (!root.displayPoweredOff)
+            return;
+        root.displayPoweredOff = false;
+        Quickshell.execDetached(["niri", "msg", "action", "power-on-monitors"]);
+    }
+
+    function requestSuspend() {
+        if (root.suspendTriggered)
+            return;
+        root.suspendTriggered = true;
+        Quickshell.execDetached([root.shellCli, "session", "suspend"]);
     }
 
     Connections {
@@ -390,14 +436,14 @@ ShellRoot {
         }
     }
 
-    // Bloqueio automático por inatividade (ext-idle-notify-v1 via niri).
-    // O IdleInhibitor do Manter acordado pausa a contagem; ao desligar, o
-    // monitor é recriado e começa um período cheio. Desativado com 0 minutos.
+    // Energia por inatividade (ext-idle-notify-v1 via niri): bloqueio,
+    // desligar telas e suspender, com tempos separados para AC e bateria.
+    // O Manter acordado pausa todos; ao desligar, os monitores recomeçam cheios.
     IdleMonitor {
         id: idleLockMonitor
-        enabled: Config.loaded && Config.idleLockMinutes > 0
+        enabled: Config.loaded && root.powerLockSeconds > 0
             && !SystemStatus.keepAwake && !idleLockProc.running && !root.idleLockCooldown
-        timeout: Math.max(1, Config.idleLockMinutes * 60)
+        timeout: Math.max(1, root.powerLockSeconds)
         respectInhibitors: true
         onIsIdleChanged: {
             if (!isIdle || !enabled)
@@ -408,6 +454,56 @@ ShellRoot {
             root.idleLockCooldown = true;
             idleLockProc.running = true;
         }
+    }
+
+    IdleMonitor {
+        id: idleDisplayMonitor
+        enabled: Config.loaded && root.powerDisplayOffSeconds > 0
+            && !SystemStatus.keepAwake && !root.displayPoweredOff
+        timeout: Math.max(1, root.powerDisplayOffSeconds)
+        respectInhibitors: true
+        onIsIdleChanged: {
+            if (!isIdle || !enabled)
+                return;
+            root.powerOffDisplays();
+        }
+    }
+
+    // Enquanto as telas estão em DPMS off, detecta a primeira atividade para
+    // religá-las (o IdleMonitor de timeout normal fica desabilitado nesse estado).
+    IdleMonitor {
+        id: wakeDisplayMonitor
+        timeout: 1
+        respectInhibitors: false
+        enabled: root.displayPoweredOff
+        onIsIdleChanged: {
+            if (!enabled || isIdle)
+                return;
+            root.powerOnDisplays();
+        }
+    }
+
+    IdleMonitor {
+        id: idleSuspendMonitor
+        enabled: Config.loaded && root.powerSuspendSeconds > 0 && !SystemStatus.keepAwake
+        timeout: Math.max(1, root.powerSuspendSeconds)
+        respectInhibitors: true
+        onIsIdleChanged: {
+            if (!enabled)
+                return;
+            if (!isIdle) {
+                root.suspendTriggered = false;
+                return;
+            }
+            root.requestSuspend();
+        }
+    }
+
+    Timer {
+        id: postLockDisplayTimer
+        repeat: false
+        running: false
+        onTriggered: root.powerOffDisplays()
     }
 
     Process {

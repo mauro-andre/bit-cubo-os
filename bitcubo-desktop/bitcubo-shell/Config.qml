@@ -26,6 +26,10 @@ QtObject {
     readonly property int idleLockMin: 0
     readonly property int idleLockMax: 1440
     readonly property int defaultIdleLockMinutes: 15
+    readonly property int powerTimeoutMax: 86400
+    readonly property var powerSources: ["ac", "battery"]
+    readonly property var powerTimeoutKeys: ["lockSeconds", "displayOffSeconds", "displayOffAfterLockSeconds", "suspendSeconds"]
+    readonly property var powerBehaviors: ["suspend", "hibernate", "suspend-then-hibernate"]
     readonly property string defaultWallpaperDark: "/usr/share/bit-cubo/wallpapers/dark/bit-cubo-dark-wave-center.png"
     readonly property string defaultWallpaperLight: "/usr/share/bit-cubo/wallpapers/light/bit-cubo-light-wave-center.png"
     readonly property int osdDurationMin: 800
@@ -51,6 +55,9 @@ QtObject {
         return (v === "en_US" || v === "pt_BR" || v === "auto") ? v : "auto";
     }
     readonly property bool reduceMotion: root.data.reduceMotion === true
+    readonly property var powerData: (root.data && root.data.power && typeof root.data.power === "object")
+        ? root.data.power : ({})
+    readonly property bool lockBeforeSuspend: root.powerData.lockBeforeSuspend === true
     readonly property bool showWebApps: !(root.data.launcher && root.data.launcher.showWebApps === false)
     readonly property bool dnd: (root.data.notifications && root.data.notifications.dnd === true)
     readonly property var pinIds: (root.data && root.data.bar && Array.isArray(root.data.bar.pins)) ? root.data.bar.pins : []
@@ -150,6 +157,23 @@ QtObject {
             "session": {
                 "idleLockMinutes": root.defaultIdleLockMinutes
             },
+            "power": {
+                "ac": {
+                    "lockSeconds": root.defaultIdleLockMinutes * 60,
+                    "displayOffSeconds": 0,
+                    "displayOffAfterLockSeconds": 0,
+                    "suspendSeconds": 0,
+                    "suspendBehavior": "suspend"
+                },
+                "battery": {
+                    "lockSeconds": root.defaultIdleLockMinutes * 60,
+                    "displayOffSeconds": 0,
+                    "displayOffAfterLockSeconds": 0,
+                    "suspendSeconds": 0,
+                    "suspendBehavior": "suspend"
+                },
+                "lockBeforeSuspend": false
+            },
             "osd": {
                 "position": "bottom-center",
                 "durationMs": root.defaultOsdDurationMs,
@@ -204,6 +228,23 @@ QtObject {
             },
             "session": {
                 "idleLockMinutes": root.defaultIdleLockMinutes
+            },
+            "power": {
+                "ac": {
+                    "lockSeconds": root.defaultIdleLockMinutes * 60,
+                    "displayOffSeconds": 0,
+                    "displayOffAfterLockSeconds": 0,
+                    "suspendSeconds": 0,
+                    "suspendBehavior": "suspend"
+                },
+                "battery": {
+                    "lockSeconds": root.defaultIdleLockMinutes * 60,
+                    "displayOffSeconds": 0,
+                    "displayOffAfterLockSeconds": 0,
+                    "suspendSeconds": 0,
+                    "suspendBehavior": "suspend"
+                },
+                "lockBeforeSuspend": false
             },
             "osd": {
                 "position": "bottom-center",
@@ -279,6 +320,46 @@ QtObject {
         if (!isFinite(idle))
             idle = root.defaultIdleLockMinutes;
         out.session.idleLockMinutes = Math.max(root.idleLockMin, Math.min(root.idleLockMax, Math.round(idle)));
+
+        var srcPower = (src.power && typeof src.power === "object") ? src.power : null;
+        var sysPower = (sys.power && typeof sys.power === "object") ? sys.power : {};
+        var hasSrcPower = !!(srcPower && Object.keys(srcPower).length > 0);
+        var srcPowerObj = srcPower || {};
+        function normPowerSource(srcName) {
+            var rs = (srcPowerObj[srcName] && typeof srcPowerObj[srcName] === "object") ? srcPowerObj[srcName] : {};
+            var ss = (sysPower[srcName] && typeof sysPower[srcName] === "object") ? sysPower[srcName] : {};
+            var sec = {};
+            for (var pi = 0; pi < root.powerTimeoutKeys.length; pi++) {
+                var field = root.powerTimeoutKeys[pi];
+                var rawVal;
+                if (field === "lockSeconds") {
+                    if (rs.lockSeconds !== undefined)
+                        rawVal = rs.lockSeconds;
+                    else if (hasSrcPower)
+                        rawVal = ss.lockSeconds !== undefined ? ss.lockSeconds : out.session.idleLockMinutes * 60;
+                    else
+                        rawVal = out.session.idleLockMinutes * 60;
+                } else {
+                    rawVal = rs[field] !== undefined ? rs[field] : (ss[field] !== undefined ? ss[field] : 0);
+                }
+                var n = Number(rawVal);
+                if (!isFinite(n))
+                    n = 0;
+                sec[field] = Math.max(0, Math.min(root.powerTimeoutMax, Math.round(n)));
+            }
+            var behavior = rs.suspendBehavior !== undefined ? rs.suspendBehavior : (ss.suspendBehavior !== undefined ? ss.suspendBehavior : "suspend");
+            if (root.powerBehaviors.indexOf(behavior) < 0)
+                behavior = "suspend";
+            sec.suspendBehavior = behavior;
+            return sec;
+        }
+        out.power = {
+            "ac": normPowerSource("ac"),
+            "battery": normPowerSource("battery"),
+            "lockBeforeSuspend": (srcPowerObj.lockBeforeSuspend !== undefined
+                ? srcPowerObj.lockBeforeSuspend
+                : (sysPower.lockBeforeSuspend !== undefined ? sysPower.lockBeforeSuspend : false)) === true
+        };
         var srcOsd = src.osd && typeof src.osd === "object" ? src.osd : {};
         var sysOsd = sys.osd && typeof sys.osd === "object" ? sys.osd : {};
         var pos = String(srcOsd.position !== undefined ? srcOsd.position
@@ -495,6 +576,71 @@ QtObject {
             if (!d.session)
                 d.session = {};
             d.session.idleLockMinutes = v;
+            if (!d.power)
+                d.power = {};
+            for (var i = 0; i < root.powerSources.length; i++) {
+                var src = root.powerSources[i];
+                if (!d.power[src])
+                    d.power[src] = {};
+                d.power[src].lockSeconds = v * 60;
+            }
+        });
+    }
+
+    function powerSection(source) {
+        var s = root.powerData[String(source || "ac")];
+        return (s && typeof s === "object") ? s : ({});
+    }
+
+    function setPowerTimeout(source, field, seconds) {
+        var src = String(source || "ac") === "battery" ? "battery" : "ac";
+        var fld = String(field || "");
+        if (root.powerTimeoutKeys.indexOf(fld) < 0)
+            return false;
+        var v = Number(seconds);
+        if (!isFinite(v))
+            return false;
+        v = Math.max(0, Math.min(root.powerTimeoutMax, Math.round(v)));
+        var current = Number(root.powerSection(src)[fld]);
+        if (isFinite(current) && current === v)
+            return false;
+        return root.save(function(d) {
+            if (!d.power)
+                d.power = {};
+            if (!d.power[src])
+                d.power[src] = {};
+            d.power[src][fld] = v;
+            if (fld === "lockSeconds" && src === "ac" && d.session) {
+                // Legacy mirror for CLI/backward compatibility.
+                d.session.idleLockMinutes = Math.max(root.idleLockMin, Math.min(root.idleLockMax, Math.round(v / 60)));
+            }
+        });
+    }
+
+    function setPowerSuspendBehavior(source, behavior) {
+        var src = String(source || "ac") === "battery" ? "battery" : "ac";
+        var b = String(behavior || "");
+        if (root.powerBehaviors.indexOf(b) < 0)
+            return false;
+        if (root.powerSection(src).suspendBehavior === b)
+            return false;
+        return root.save(function(d) {
+            if (!d.power)
+                d.power = {};
+            if (!d.power[src])
+                d.power[src] = {};
+            d.power[src].suspendBehavior = b;
+        });
+    }
+
+    function setLockBeforeSuspend(value) {
+        var v = value === true;
+        if (root.lockBeforeSuspend === v)
+            return false;
+        return root.save(function(d) {
+            if (!d.power)
+                d.power = {};
+            d.power.lockBeforeSuspend = v;
         });
     }
 

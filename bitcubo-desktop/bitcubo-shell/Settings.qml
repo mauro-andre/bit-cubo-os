@@ -49,6 +49,7 @@ PanelWindow {
                 { "id": "display", "icon": "display", "label": I18n.tr("settings.display") },
                 { "id": "bar", "icon": "column", "label": I18n.tr("settings.bar") },
                 { "id": "keyboard", "icon": "keyboard", "label": I18n.tr("settings.keyboard") },
+                { "id": "input", "icon": "options", "label": I18n.tr("settings.input") },
                 { "id": "osd", "icon": "eye", "label": I18n.tr("settings.osd") }
             ]
         },
@@ -74,6 +75,7 @@ PanelWindow {
             "label": I18n.tr("settings.groupSystem"),
             "pages": [
                 { "id": "updates", "icon": "sync", "label": I18n.tr("settings.updates") },
+                { "id": "power", "icon": "battery", "label": I18n.tr("settings.power") },
                 { "id": "session", "icon": "lock", "label": I18n.tr("settings.session") },
                 { "id": "terminal", "icon": "terminal", "label": I18n.tr("settings.terminal") },
                 { "id": "about", "icon": "info", "label": I18n.tr("settings.about") }
@@ -315,6 +317,7 @@ PanelWindow {
             && SystemStatus.btAvailable && SystemStatus.btEnabled;
         SystemStatus.scanWifi(wifiOn);
         SystemStatus.scanBluetooth(btOn);
+        WifiInfo.active = settings.opened && settings.currentPage === "wifi";
     }
 
     function connectNetwork(network) {
@@ -898,6 +901,7 @@ PanelWindow {
         settings.wifiPassword = "";
         SystemStatus.scanWifi(false);
         SystemStatus.scanBluetooth(false);
+        WifiInfo.active = false;
         settings.contentShown = false;
         hideTimer.restart();
     }
@@ -3056,6 +3060,10 @@ PanelWindow {
                             font.weight: Theme.captionWeight
                         }
 
+                        SettingsWifiAdapter {
+                            width: parent.width
+                        }
+
                         Rectangle {
                             visible: SystemStatus.wifiAvailable && SystemStatus.wifiEnabled
                             width: parent.width
@@ -3262,6 +3270,10 @@ PanelWindow {
                                     }
                                 }
                             }
+                        }
+
+                        SettingsWifiSaved {
+                            width: parent.width
                         }
                     }
 
@@ -3615,127 +3627,50 @@ PanelWindow {
 
                         Rectangle {
                             width: parent.width
-                            height: idleLockCol.implicitHeight + 28
+                            height: sessionInfoCol.implicitHeight + 28
                             radius: Theme.radiusLg
                             color: Theme.withAlpha(Theme.bgHigh, 0.35)
                             border.width: 1
                             border.color: Theme.withAlpha(Theme.outline, 0.55)
 
                             Column {
-                                id: idleLockCol
+                                id: sessionInfoCol
                                 x: 14
                                 y: 14
                                 width: parent.width - 28
                                 spacing: 10
 
-                                RowLayout {
-                                    width: parent.width
-                                    spacing: 12
-
-                                    Column {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-
-                                        Text {
-                                            text: I18n.tr("settings.idleLockTitle")
-                                            color: Theme.textPrimary
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.bodyStrongSize
-                                            font.weight: Theme.bodyStrongWeight
-                                        }
-
-                                        Text {
-                                            text: I18n.tr("settings.idleLockDesc")
-                                            color: Theme.textSecondary
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.captionSize
-                                            font.weight: Theme.captionWeight
-                                            wrapMode: Text.WordWrap
-                                            width: parent.width
-                                        }
-                                    }
-
-                                    Text {
-                                        text: Config.idleLockMinutes > 0
-                                            ? (Config.idleLockMinutes >= 60 && Config.idleLockMinutes % 60 === 0
-                                                ? String(Config.idleLockMinutes / 60) + " h"
-                                                : String(Config.idleLockMinutes) + " min")
-                                            : I18n.tr("settings.idleNever")
-                                        color: Config.idleLockMinutes > 0 ? Theme.accent : Theme.textSecondary
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: Theme.bodyStrongSize
-                                        font.weight: Theme.weightSemibold
-                                    }
-                                }
-
-                                Row {
-                                    spacing: 6
-
-                                    BitChip {
-                                        label: I18n.tr("settings.idleNever")
-                                        selected: Config.idleLockMinutes === 0
-                                        chipHeight: 28
-                                        onClicked: Config.setIdleLockMinutes(0)
-                                    }
-
-                                    BitChip {
-                                        label: "5 min"
-                                        selected: Config.idleLockMinutes === 5
-                                        chipHeight: 28
-                                        onClicked: Config.setIdleLockMinutes(5)
-                                    }
-
-                                    BitChip {
-                                        label: "10 min"
-                                        selected: Config.idleLockMinutes === 10
-                                        chipHeight: 28
-                                        onClicked: Config.setIdleLockMinutes(10)
-                                    }
-
-                                    BitChip {
-                                        label: "15 min"
-                                        selected: Config.idleLockMinutes === 15
-                                        chipHeight: 28
-                                        onClicked: Config.setIdleLockMinutes(15)
-                                    }
-
-                                    BitChip {
-                                        label: "30 min"
-                                        selected: Config.idleLockMinutes === 30
-                                        chipHeight: 28
-                                        onClicked: Config.setIdleLockMinutes(30)
-                                    }
-
-                                    BitChip {
-                                        label: "1 h"
-                                        selected: Config.idleLockMinutes === 60
-                                        chipHeight: 28
-                                        onClicked: Config.setIdleLockMinutes(60)
-                                    }
-                                }
-
-                                Text {
-                                    visible: SystemStatus.keepAwake
-                                    width: parent.width
-                                    text: I18n.tr("settings.idlePausedByKeepAwake")
-                                    color: Theme.gold
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.captionSize
-                                    font.weight: Theme.captionStrongWeight
-                                    wrapMode: Text.WordWrap
-                                }
-
                                 Text {
                                     width: parent.width
-                                    text: I18n.tr("settings.idleLockHint")
+                                    text: I18n.tr("settings.sessionMoved")
                                     color: Theme.textSecondary
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.captionSize
-                                    font.weight: Theme.captionWeight
+                                    font.pixelSize: Theme.compactSize
+                                    font.weight: Theme.compactWeight
                                     wrapMode: Text.WordWrap
+                                }
+
+                                BitButton {
+                                    kind: "outline"
+                                    icon: "battery"
+                                    label: I18n.tr("settings.openPower")
+                                    buttonHeight: 34
+                                    onClicked: settings.currentPage = "power"
                                 }
                             }
                         }
+                    }
+
+                    // ── Energia ────────────────────────────────────────
+                    SettingsPowerPage {
+                        visible: settings.currentPage === "power"
+                        width: parent.width
+                    }
+
+                    // ── Mouse e touchpad ───────────────────────────────
+                    SettingsInputPage {
+                        visible: settings.currentPage === "input"
+                        width: parent.width
                     }
 
                     // ── Terminal ───────────────────────────────────────

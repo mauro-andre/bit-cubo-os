@@ -14,6 +14,7 @@ Item {
     property bool _dragging: false
 
     signal moved(real value)
+    signal released()
 
     implicitWidth: 200
     implicitHeight: 24
@@ -91,7 +92,13 @@ Item {
             root._dragValue = root.valueForX(m.x);
             root.moved(root._dragValue);
         }
-        onReleased: root._dragging = false
-        onCanceled: root._dragging = false
+        onReleased: {
+            root._dragging = false;
+            root.released();
+        }
+        onCanceled: {
+            root._dragging = false;
+            root.released();
+        }
     }
 }

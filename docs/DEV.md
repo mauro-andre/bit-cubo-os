@@ -59,6 +59,40 @@
   expiração dos 100 ms). Validado na VM via QMP (cujos eventos são
   `pixelDelta` + fase 0): 2 notches resultaram em `finish vel 2500` e fling até o fim da
   lista do launcher; o caminho sintético de touchpad segue coberto.
+- **Configurações: Energia, Wi-Fi/MAC e Mouse/Touchpad (02/01/2027):**
+  - **Energia:** novo `power` no `settings.json` (AC/bateria com `lockSeconds`,
+    `displayOffSeconds`, `displayOffAfterLockSeconds`, `suspendSeconds`,
+    `suspendBehavior` e `lockBeforeSuspend`), normalizado tanto em `Config.qml` quanto na
+    CLI (preserva `session.idleLockMinutes` legado nos dois perfis quando `power` ainda
+    não existe). Página `SettingsPowerPage.qml` (seleção AC/Battery, timeouts 15 s–3 h,
+    comportamento de suspensão com detecção `CanHibernate` em `SystemStatus`, bloquear
+    antes de suspender). Runtime em `shell.qml`: `IdleMonitor` separados para bloquear,
+    desligar telas e suspender, `wakeDisplayMonitor` para religar DPMS com input,
+    `postLockDisplayTimer` alimentado por IPC `lock-state` enviado pelo `lock.qml` via
+    `Process` (Quickshell.execDetached não disparava dentro do lock), e
+    `bitcubo-shell session suspend` agora resolve comportamento/perfil e opcionalmente
+    bloqueia antes de suspender. Validado na VM: timeout de 8 s desligou telas e input
+    religou; auto-lock de 6 s abriu o Bit Cubo Lock e desbloqueou por PAM; pós-bloqueio
+    de 2 s desligou as telas via IPC; UI alterou `displayOffSeconds` (60) e persistiu.
+  - **Wi-Fi/MAC:** `bitcubo-shell wifi info --json` (nmcli + D-Bus
+    `Device.Wireless.PermHwAddress`/fallback ethtool/sysfs) lista adaptador (MAC
+    permanente/atual) e perfis Wi-Fi salvos com modo de MAC clonado, MAC manual,
+    efetivo/em uso, autoconnect e powersave; `wifi set-mac|reconnect|set-autoconnect|
+    set-powersave` grava no NetworkManager. Singleton `WifiInfo.qml` + componentes
+    `SettingsWifiAdapter.qml` (MAC original + botão copiar com `wl-copy`, MAC atual se
+    diferir) e `SettingsWifiSaved.qml` (cards expansíveis por rede, editor de MAC
+    clonado default/preserve/permanent/random/stable/stable-ssid/manual com validação,
+    autoconnect, powersave e reconectar). Validado na VM com perfis de teste
+    (HomeNet manual `02:11:22:33:44:55`, CafeFree stable-ssid): página listou os valores
+    corretos, expandiu o editor e `wifi set-mac` via sessão local gravou sem prompt
+    polkit (regra NetworkManager do wheel).
+  - **Mouse/Touchpad:** `bitcubo-shell input get|set` lê/escreve os blocos
+    `mouse`/`touchpad` do `input.kdl` do niri preservando `keyboard`/demais blocos e
+    recarrega o niri; página `SettingsInputPage.qml` com sliders/switches/seletores
+    (velocidade, perfil de aceleração, rolagem natural/velocidade/método, canhoto,
+    clique do meio, tap/drag/lock, click method, DWT, desativar com mouse externo,
+    pinch) e `BitSlider` ganhou sinal `released()`. Validado na VM: alternar
+    natural-scroll do mouse escreveu `natural-scroll` no bloco `mouse` e recarregou.
 - **Barra de carregamento nas abas do Bit Cubo Web (02/01/2027):** host CEF passou a
   implementar `OnLoadingStateChange` e `OnDisplayHandler::OnLoadingProgressChange`
   (0.0–1.0), expostos no `LIST`/`windows --json` como `loading` e `progress`; novo
