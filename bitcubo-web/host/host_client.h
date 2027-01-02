@@ -61,6 +61,8 @@ class HostClient : public CefClient,
   void OnFaviconURLChange(
       CefRefPtr<CefBrowser> browser,
       const std::vector<CefString>& icon_urls) override;
+  void OnLoadingProgressChange(CefRefPtr<CefBrowser> browser,
+                               double progress) override;
 
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
   bool DoClose(CefRefPtr<CefBrowser> browser) override;
@@ -91,6 +93,13 @@ class HostClient : public CefClient,
   void OnBeforePopupAborted(CefRefPtr<CefBrowser> browser,
                             int popup_id) override;
 
+  void OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
+                            bool isLoading,
+                            bool canGoBack,
+                            bool canGoForward) override;
+  void OnLoadStart(CefRefPtr<CefBrowser> browser,
+                   CefRefPtr<CefFrame> frame,
+                   TransitionType transition_type) override;
   void OnLoadError(CefRefPtr<CefBrowser> browser,
                    CefRefPtr<CefFrame> frame,
                    ErrorCode errorCode,

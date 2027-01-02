@@ -20,6 +20,10 @@ pub struct HostWindow {
     pub url: String,
     pub title: String,
     pub favicon_path: String,
+    #[serde(default)]
+    pub loading: bool,
+    #[serde(default)]
+    pub progress: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -285,6 +289,12 @@ pub fn list_windows(paths: &Paths) -> Result<Vec<HostWindow>, String> {
                 .get(6)
                 .map(|value| percent_decode(value))
                 .unwrap_or_default(),
+            loading: fields.get(7).copied() == Some("1"),
+            progress: fields
+                .get(8)
+                .and_then(|value| value.parse::<f64>().ok())
+                .map(|value| value.clamp(0.0, 1.0))
+                .unwrap_or(0.0),
         });
     }
     Ok(windows)

@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <thread>
@@ -112,7 +113,12 @@ std::string HandleRequest(const std::string& line) {
       response += "\t" + PercentEncode(window.app_id);
       response += "\t" + PercentEncode(window.url);
       response += "\t" + PercentEncode(window.title);
-      response += "\t" + PercentEncode(window.favicon_path) + "\n";
+      response += "\t" + PercentEncode(window.favicon_path);
+      response += window.loading ? "\t1\t" : "\t0\t";
+      char progress_buf[32];
+      std::snprintf(progress_buf, sizeof(progress_buf), "%.4f", window.progress);
+      response += progress_buf;
+      response += "\n";
     }
     response += "END\t" + std::to_string(windows.size()) + "\n";
     return response;

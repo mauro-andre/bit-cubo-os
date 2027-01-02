@@ -95,6 +95,33 @@ void HostRegistry::SetFaviconPath(int id, const std::string& path) {
   }
 }
 
+void HostRegistry::SetLoadingState(int id, bool loading) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = windows_.find(id);
+  if (it == windows_.end()) {
+    return;
+  }
+  if (it->second.loading == loading) {
+    return;
+  }
+  it->second.loading = loading;
+  it->second.progress = loading ? 0.0 : 1.0;
+}
+
+void HostRegistry::SetLoadProgress(int id, double progress) {
+  if (!(progress >= 0.0)) {
+    progress = 0.0;
+  }
+  if (progress > 1.0) {
+    progress = 1.0;
+  }
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = windows_.find(id);
+  if (it != windows_.end()) {
+    it->second.progress = progress;
+  }
+}
+
 std::string HostRegistry::GetFaviconUrl(int id) const {
   std::lock_guard<std::mutex> lock(mutex_);
   auto it = windows_.find(id);

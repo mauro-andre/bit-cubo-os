@@ -467,10 +467,14 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
 - Abas: ícone do app + título + contagem de janelas empilhadas; aba focada expande com
   container em acento, indicador inferior e ações inline. Janelas do Bit Cubo Web usam o
   favicon PNG do site gravado pelo host CEF em `~/.cache/bit-cubo/web/favicons/`
-  (`bitcubo-web windows --json`, atualizado ao vivo enquanto há abas web) e, sem favicon
-  (ex.: New Tab) ou em apps instalados, o ícone do app/marca Bit Cubo Web — nunca só a
-  letra inicial. Abas e pins renderizam os ícones em `sourceSize` proporcional ao
-  `devicePixelRatio` da saída (`smooth` + `mipmap`), sem serrilhado em HiDPI:
+  (`bitcubo-web watch` transmite linhas JSON ao vivo — título, URL, favicon, loading e
+  progresso — enquanto há abas web) e, sem favicon (ex.: New Tab) ou em apps instalados,
+  o ícone do app/marca Bit Cubo Web — nunca só a letra inicial. **Barra de carregamento:**
+  abas do Bit Cubo Web mostram na base uma trilha fina preenchida com o progresso real do
+  CEF (`OnLoadingProgressChange`/`OnLoadingStateChange`), completa e some suavemente ao
+  terminar (substitui o indicador de foco durante o carregamento). Abas e pins renderizam
+  os ícones em `sourceSize` proporcional ao `devicePixelRatio` da saída (`smooth` +
+  `mipmap`), sem serrilhado em HiDPI:
   - ciclo de 3 modos (normal 50% → coluna 65% → maximizado → normal) com ícone/ação
     contextual (expandir / maximizar / restaurar);
   - fechar (também no botão do meio da aba).

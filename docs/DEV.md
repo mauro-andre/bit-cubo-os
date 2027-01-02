@@ -36,6 +36,16 @@
   (ex.: `positionViewAtIndex`) cancelam a animação em vez de brigar com ela. Validado na
   VM via QMP (Device TouchPad): handler aceita o evento, `flickable.wheel` nativo não roda
   e a mola converge suave de 0→72px.
+- **Barra de carregamento nas abas do Bit Cubo Web (02/01/2027):** host CEF passou a
+  implementar `OnLoadingStateChange` e `OnDisplayHandler::OnLoadingProgressChange`
+  (0.0–1.0), expostos no `LIST`/`windows --json` como `loading` e `progress`; novo
+  `bitcubo-web watch [--interval-ms N]` imprime uma linha JSON compacta só quando algo
+  muda (janela/URL/título/favicon/loading/progresso), e a Barra trocou o polling de 1 s
+  por um único processo de watch por saída enquanto houver abas web. `TabItem` mostra
+  uma trilha fina na base preenchida pelo progresso real (mínimo 6%), completa e some em
+  ~280 ms ao terminar, escondendo o indicador de foco enquanto carrega. Validado na VM
+  com servidor HTTP lento (10 chunks/0,5 s): `windows --json` reportou progresso
+  0.1→0.8→1.0 e a barra apareceu parcial na aba e sumiu ao final; watch parou ao fechar.
 - **Instalar como app nas abas (01/01/2027):** menu de contexto da aba do Bit Cubo Web
   ganhou "Instalar como app" (`bitcubo-web install-window --name <título> --json`),
   visível apenas para janelas de navegador (`bitcubo-web-browser-*`) com URL http/https

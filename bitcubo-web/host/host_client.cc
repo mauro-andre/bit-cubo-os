@@ -162,6 +162,12 @@ void HostClient::OnFaviconURLChange(
       new FaviconDownloadCallback(window_id_, url));
 }
 
+void HostClient::OnLoadingProgressChange(CefRefPtr<CefBrowser> browser,
+                                         double progress) {
+  CEF_REQUIRE_UI_THREAD();
+  HostRegistry::Instance().SetLoadProgress(window_id_, progress);
+}
+
 void HostClient::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   CEF_REQUIRE_UI_THREAD();
   g_open_browsers.fetch_add(1);
@@ -312,6 +318,23 @@ void HostClient::OnBeforePopupAborted(CefRefPtr<CefBrowser> browser,
   pending_popup_windows_.erase(it);
   HostRegistry::Instance().RemoveWindow(window_id);
   RemoveFaviconFile(window_id);
+}
+
+void HostClient::OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
+                                      bool isLoading,
+                                      bool canGoBack,
+                                      bool canGoForward) {
+  CEF_REQUIRE_UI_THREAD();
+  HostRegistry::Instance().SetLoadingState(window_id_, isLoading);
+}
+
+void HostClient::OnLoadStart(CefRefPtr<CefBrowser> browser,
+                             CefRefPtr<CefFrame> frame,
+                             TransitionType transition_type) {
+  CEF_REQUIRE_UI_THREAD();
+  if (frame && frame->IsMain()) {
+    HostRegistry::Instance().SetLoadProgress(window_id_, 0.0);
+  }
 }
 
 void HostClient::OnLoadError(CefRefPtr<CefBrowser> browser,

@@ -37,6 +37,7 @@ bitcubo-web install-window bitcubo-web-browser-1 --name "Example"
 bitcubo-web apps
 bitcubo-web app example
 bitcubo-web windows
+bitcubo-web watch [--interval-ms 120]   # stream JSON por linha a cada mudança
 bitcubo-web uninstall example
 ```
 
@@ -45,7 +46,10 @@ e o host baixa/atualiza o favicon do site via `CefBrowserHost::DownloadImage`
 para `$XDG_CACHE_HOME/bit-cubo/web/favicons/` (ou
 `BITCUBO_WEB_FAVICON_DIR`). O `bitcuboTasks` usa esse caminho para mostrar o
 ícone do site na barra; `install-window` transforma a janela atual em app
-instalado reaproveitando o favicon como ícone XDG.
+instalado reaproveitando o favicon como ícone XDG. `windows --json`/`watch`
+incluem `loading` e `progress` (0.0–1.0) vindos de `OnLoadingStateChange` e
+`OnLoadingProgressChange` do CEF; o shell usa isso na barra de carregamento
+das abas do Bit Cubo Web.
 
 Daemon D-Bus:
 

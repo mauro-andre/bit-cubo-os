@@ -1,5 +1,8 @@
 use std::env;
+use std::io::Write;
 use std::process::ExitCode;
+use std::thread;
+use std::time::Duration;
 
 use bitcubo_web::{open_browser, Paths};
 
@@ -14,8 +17,39 @@ fn print_usage() {
            bitcubo-web install-window <app_id> [--name <nome>] [--json]\n\
            bitcubo-web uninstall <slug|app_id>\n\
            bitcubo-web apps [--json]\n\
-           bitcubo-web windows [--json]\n"
+           bitcubo-web windows [--json]\n\
+           bitcubo-web watch [--interval-ms N]\n"
     );
+}
+
+fn watch_windows(paths: &Paths, interval: Duration) -> Result<(), String> {
+    let mut last = String::new();
+    let stdout = std::io::stdout();
+    loop {
+        let windows = match bitcubo_web::list_windows(paths) {
+            Ok(windows) => windows,
+            Err(_) => {
+                thread::sleep(Duration::from_millis(250));
+                continue;
+            }
+        };
+        let line = serde_json::to_string(&windows).map_err(|err| err.to_string())?;
+        if line != last {
+            let mut out = stdout.lock();
+            if writeln!(out, "{line}").is_err() || out.flush().is_err() {
+                break;
+            }
+            drop(out);
+            last = line;
+        }
+        let sleep_ms = if windows.is_empty() {
+            (interval.as_millis() as u64).max(250)
+        } else {
+            interval.as_millis() as u64
+        };
+        thread::sleep(Duration::from_millis(sleep_ms));
+    }
+    Ok(())
 }
 
 fn main() -> ExitCode {
@@ -216,6 +250,30 @@ fn main() -> ExitCode {
                     }
                 }
             })
+        }
+        "watch" => {
+            let mut interval_ms: u64 = 120;
+            let mut i = 1;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--interval-ms" => {
+                        i += 1;
+                        if i >= args.len() {
+                            return ExitCode::from(2);
+                        }
+                        interval_ms = args[i]
+                            .parse::<u64>()
+                            .unwrap_or(120)
+                            .clamp(30, 2000);
+                    }
+                    _ => {
+                        eprintln!("argumento desconhecido: {}", args[i]);
+                        return ExitCode::from(2);
+                    }
+                }
+                i += 1;
+            }
+            watch_windows(&paths, Duration::from_millis(interval_ms))
         }
         other => {
             eprintln!("comando desconhecido: {other}");

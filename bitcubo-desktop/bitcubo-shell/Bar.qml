@@ -166,7 +166,10 @@ PanelWindow {
 
     onConfiguredPinsChanged: bar.syncPinsModel()
 
-    Component.onCompleted: bar.syncPinsModel()
+    Component.onCompleted: {
+        bar.syncPinsModel();
+        bar.syncWebWatch();
+    }
 
     onColumnsChanged: {
         bar.syncTabsModel();
@@ -176,11 +179,10 @@ PanelWindow {
 
     onHasWebTabsChanged: {
         if (bar.hasWebTabs) {
-            bar.refreshWebWindows();
+            bar.syncWebWatch();
         } else {
             bar.webWindowMap = ({});
-            if (webWindowsProc.running)
-                webWindowsProc.running = false;
+            bar.syncWebWatch();
         }
     }
 
@@ -226,19 +228,30 @@ PanelWindow {
     }
 
     Timer {
-        id: webWindowsTimer
-        interval: 1000
-        running: bar.hasWebTabs
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: bar.refreshWebWindows()
+        id: webWatchRestart
+        interval: 800
+        repeat: false
+        onTriggered: {
+            if (bar.hasWebTabs && !webWatchProc.running)
+                webWatchProc.running = true;
+        }
     }
 
+    // Stream de janelas do Bit Cubo Web: `bitcubo-web watch` imprime uma linha
+    // JSON (compacta) sempre que título/URL/favicon/loading/progresso mudam.
     Process {
-        id: webWindowsProc
-        command: [bar.webCli, "windows", "--json"]
-        stdout: StdioCollector {
-            onStreamFinished: bar.applyWebWindows(String(text || ""))
+        id: webWatchProc
+        command: [bar.webCli, "watch", "--interval-ms", "120"]
+        stdout: SplitParser {
+            onRead: function(line) {
+                var text = String(line || "").trim();
+                if (text.length > 0)
+                    bar.applyWebWindows(text);
+            }
+        }
+        onExited: function(exitCode) {
+            if (bar.hasWebTabs)
+                webWatchRestart.restart();
         }
     }
 
@@ -764,12 +777,21 @@ PanelWindow {
         return "";
     }
 
+    function syncWebWatch() {
+        if (bar.hasWebTabs) {
+            if (!webWatchProc.running) {
+                webWatchRestart.stop();
+                webWatchProc.running = true;
+            }
+        } else {
+            webWatchRestart.stop();
+            if (webWatchProc.running)
+                webWatchProc.running = false;
+        }
+    }
+
     function refreshWebWindows() {
-        if (!bar.hasWebTabs)
-            return;
-        if (webWindowsProc.running)
-            return;
-        webWindowsProc.running = true;
+        bar.syncWebWatch();
     }
 
     function applyWebWindows(raw) {
@@ -787,12 +809,17 @@ PanelWindow {
             var id = String(w.app_id || "");
             if (id.length === 0)
                 continue;
+            var prog = Number(w.progress);
+            if (!isFinite(prog))
+                prog = 0;
             next[id] = {
                 "id": w.id,
                 "url": String(w.url || ""),
                 "title": String(w.title || ""),
                 "favicon": String(w.favicon_path || ""),
-                "appMode": w.app_mode === true
+                "appMode": w.app_mode === true,
+                "loading": w.loading === true,
+                "progress": Math.max(0, Math.min(1, prog))
             };
         }
         bar.webWindowMap = next;
@@ -1818,6 +1845,50 @@ PanelWindow {
         readonly property bool showActions: tab.focused
         readonly property bool dragging: bar.dragActive && bar.dragKind === "tab" && bar.dragKey === tab.key
         readonly property int notifyCount: Notifier.countForApp(tab.appId)
+        // Estado de carregamento da janela do Bit Cubo Web correspondente
+        // (vem do CEF pelo `bitcubo-web watch`).
+        readonly property var webInfo: bar.webWindowFor(tab.appId)
+        readonly property bool webLoading: !!(tab.webInfo && tab.webInfo.loading === true)
+        readonly property real webProgress: {
+            var p = tab.webInfo ? Number(tab.webInfo.progress) : 0;
+            return isFinite(p) ? Math.max(0, Math.min(1, p)) : 0;
+        }
+        property real loadFill: 0
+        property bool loadActive: false
+
+        Timer {
+            id: loadHideTimer
+            interval: 280
+            repeat: false
+            onTriggered: tab.loadActive = false
+        }
+
+        onWebLoadingChanged: {
+            if (tab.webLoading) {
+                loadHideTimer.stop();
+                tab.loadActive = true;
+                tab.loadFill = Math.max(0.06, tab.webProgress);
+            } else if (tab.loadActive) {
+                tab.loadFill = 1.0;
+                loadHideTimer.restart();
+            }
+        }
+        onWebProgressChanged: {
+            if (tab.webLoading)
+                tab.loadFill = Math.max(0.06, tab.webProgress);
+        }
+        Component.onCompleted: {
+            if (tab.webLoading) {
+                tab.loadActive = true;
+                tab.loadFill = Math.max(0.06, tab.webProgress);
+            }
+        }
+        Behavior on loadFill {
+            NumberAnimation {
+                duration: 160
+                easing.type: Easing.OutCubic
+            }
+        }
 
         FontMetrics {
             id: titleMetrics
@@ -2048,7 +2119,7 @@ PanelWindow {
             height: 2
             radius: 1
             color: Theme.accent
-            opacity: tab.focused ? 0.9 : 0.0
+            opacity: tab.focused && !tab.loadActive ? 0.9 : 0.0
             z: 2
 
             Behavior on width {
@@ -2059,6 +2130,42 @@ PanelWindow {
                 }
             }
             Behavior on opacity { NumberAnimation { duration: Theme.effectiveDurBase } }
+        }
+
+        // Barra de carregamento (abas do Bit Cubo Web): trilha fina na base
+        // da aba com preenchimento acompanhando o progresso real do CEF;
+        // completa e some suavemente quando a página termina.
+        Rectangle {
+            id: loadTrack
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 7
+            anchors.rightMargin: 7
+            anchors.bottomMargin: 2
+            height: 2
+            radius: 1
+            color: Theme.withAlpha(Theme.accent, 0.22)
+            opacity: tab.loadActive ? 1.0 : 0.0
+            visible: opacity > 0.001
+            z: 3
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: tab.loadActive ? Theme.effectiveDurFast : Theme.effectiveDurBase
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: tab.loadActive ? Theme.curveDecelerate : Theme.curveAccelerate
+                }
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: Math.max(2, parent.width * Math.min(1, tab.loadFill))
+                radius: 1
+                color: Theme.accent
+            }
         }
 
         MouseArea {

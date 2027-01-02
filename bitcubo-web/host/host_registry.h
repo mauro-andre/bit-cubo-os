@@ -17,6 +17,8 @@ struct WindowInfo {
   std::string title;
   std::string favicon_url;
   std::string favicon_path;
+  bool loading = false;
+  double progress = 0.0;
 };
 
 class HostRegistry {
@@ -30,6 +32,8 @@ class HostRegistry {
   void SetUrl(int id, const std::string& url);
   void SetFaviconUrl(int id, const std::string& url);
   void SetFaviconPath(int id, const std::string& path);
+  void SetLoadingState(int id, bool loading);
+  void SetLoadProgress(int id, double progress);
   std::string GetFaviconUrl(int id) const;
   std::optional<int> FindAppWindow(const std::string& app_id) const;
   std::vector<WindowInfo> Snapshot() const;
