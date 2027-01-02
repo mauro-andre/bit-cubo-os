@@ -478,6 +478,7 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   clipboard, control center, central de notificações, settings/sidebar e dropdowns
   `BitSelect`) usam o mesmo `KineticScroll` (rodinha + touchpad com mola criticamente
   amortecida, `flickDeceleration: 1200` e `maximumFlickVelocity: 3200` padronizados);
+  entalhes de roda usam `angleDelta` e touchpad com fase de scroll usa `pixelDelta`;
   listas aninhadas deixam o wheel seguir para o painel pai ao atingir o topo/fim.
 - **Drag reorder**: arraste pins para reordenar; arraste abas para reordenar as colunas no
   niri (`move-column-to-index`), com transição dos itens deslocados. Janelas flutuantes não

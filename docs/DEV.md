@@ -23,8 +23,19 @@
   (WheelHandler com mola criticamente amortecida, `responsiveness: 18`, `wheelStep: 72`)
   aplicado em Bar tabs, Launcher, Clipboard, ControlCenter (painel + listas Wi-Fi/BT),
   NotificationCenter, Settings (sidebar, página, listas Wi-Fi/BT) e BitSelect; também
-  padroniza `flickDeceleration`/`maximumFlickVelocity` para flick por arrasto. Validado
-  na VM com eventos de roda via QMP (Settings rolou suave com cauda de inércia).
+  padroniza `flickDeceleration`/`maximumFlickVelocity` para flick por arrasto.
+- **Correções da rolagem inercial (02/01/2027):** o handler usava
+  `PointerDevice.Touchpad` (inexistente; o enum é `PointerDevice.TouchPad`), então
+  `acceptedDevices` ficava só com Mouse e o touchpad caía sempre na rolagem nativa;
+  além disso `blocking: false` deixava o Flickable processar a mesma roda em paralelo à
+  mola (rolagem dupla/saltos no mouse) e o pixelDelta sintético de 15px de entalhes de
+  roda era usado no lugar do angleDelta 120. Agora: `blocking: true` (sem rolagem nativa
+  concorrente; propagação ao Flickable pai é feita pela própria mola, inclusive quando a
+  lista interna não tem overflow), entalhes sem fase usam `angleDelta` (72px) e scroll
+  contínuo com fase de touchpad usa `pixelDelta`; mudanças externas de contentX/contentY
+  (ex.: `positionViewAtIndex`) cancelam a animação em vez de brigar com ela. Validado na
+  VM via QMP (Device TouchPad): handler aceita o evento, `flickable.wheel` nativo não roda
+  e a mola converge suave de 0→72px.
 - **Instalar como app nas abas (01/01/2027):** menu de contexto da aba do Bit Cubo Web
   ganhou "Instalar como app" (`bitcubo-web install-window --name <título> --json`),
   visível apenas para janelas de navegador (`bitcubo-web-browser-*`) com URL http/https
