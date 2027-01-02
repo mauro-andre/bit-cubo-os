@@ -224,6 +224,115 @@ PY
   : > "$binds_marker"
 fi
 
+# Binds essenciais do Bit Cubo Shell: a migração DMS->bitcubo antiga removia
+# blocos que chamavam "dms" (launcher, control center, settings, lock...) sem
+# equivalente no REPL do cleanup. Restaura só as teclas ausentes, uma vez,
+# sem sobrescrever binds personalizados definidos em qualquer fragmento niri.
+ess_marker="$state/bit-cubo-binds-essentials"
+if [ ! -e "$ess_marker" ]; then
+  uf="$cfg/niri/bitcubo/binds.kdl"
+  sf="$share/niri/bitcubo/binds.kdl"
+  if [ -f "$uf" ] && [ -f "$sf" ] && command -v python3 >/dev/null 2>&1; then
+    python3 - "$uf" "$sf" "$cfg/niri" <<'PY' || true
+import re, sys
+from pathlib import Path
+
+user_path, sys_path, niri_dir = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+wanted = [
+    "Mod+Space", "Mod+X", "Mod+A", "Mod+Comma", "Mod+Ctrl+N",
+    "Mod+Alt+L", "Mod+Alt+I", "Mod+Shift+Slash", "Mod+V",
+    "Mod+Shift+C", "Mod+Y",
+]
+
+def parse_blocks(text):
+    lines = text.splitlines()
+    blocks = {}
+    in_binds = False
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not in_binds:
+            if line.strip() == "binds {":
+                in_binds = True
+            i += 1
+            continue
+        if line.startswith("}"):
+            break
+        stripped = line.strip()
+        if not stripped or stripped.startswith("//"):
+            i += 1
+            continue
+        if "{" in line and line.startswith("    ") and not line.startswith("        "):
+            block = [line]
+            depth = line.count("{") - line.count("}")
+            j = i + 1
+            while depth > 0 and j < len(lines):
+                block.append(lines[j])
+                depth += lines[j].count("{") - lines[j].count("}")
+                j += 1
+            key = stripped.split()[0]
+            blocks[key] = "\n".join(block)
+            i = j
+            continue
+        i += 1
+    return blocks
+
+user_text = user_path.read_text(encoding="utf-8", errors="replace")
+sys_blocks = parse_blocks(sys_path.read_text(encoding="utf-8", errors="replace"))
+# Considera binds do usuário em qualquer .kdl da árvore niri (config principal e
+# outros fragmentos) para não duplicar uma tecla personalizada.
+other_texts = [user_text]
+try:
+    for path in sorted(niri_dir.rglob("*.kdl")):
+        try:
+            if path.resolve() == user_path.resolve():
+                continue
+            other_texts.append(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            pass
+except OSError:
+    pass
+all_text = "\n".join(other_texts)
+missing = []
+for key in wanted:
+    if re.search(r'^\s*' + re.escape(key) + r'(?=\s|\{|$)', all_text, re.M):
+        continue
+    blk = sys_blocks.get(key)
+    if blk:
+        missing.append(blk)
+if missing:
+    lines = user_text.splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        if line.strip() == "binds {":
+            start = i
+            break
+    if start is not None:
+        depth = 0
+        close_idx = None
+        for i in range(start, len(lines)):
+            depth += lines[i].count("{") - lines[i].count("}")
+            if depth <= 0:
+                close_idx = i
+                break
+        if close_idx is not None:
+            block_lines = []
+            for blk in missing:
+                block_lines.extend(blk.splitlines())
+            lines[close_idx:close_idx] = block_lines
+            user_path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+    else:
+        block_lines = ["binds {"]
+        for blk in missing:
+            block_lines.extend(blk.splitlines())
+        block_lines.append("}")
+        user_path.write_text(user_text.rstrip("\n") + "\n\n" + "\n".join(block_lines) + "\n", encoding="utf-8")
+PY
+  fi
+  mkdir -p "$state"
+  : > "$ess_marker"
+fi
+
 # Regras do Bit Cubo Web em configs niri existentes (aditivo, não sobrescreve).
 if [ ! -e "$cfg/niri/bitcubo-web.kdl" ]; then
   cp "$share/niri/bitcubo-web.kdl" "$cfg/niri/bitcubo-web.kdl"

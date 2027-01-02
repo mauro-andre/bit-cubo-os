@@ -309,6 +309,10 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   “Reaplicar tema”.
 - **Atalhos**: grupos Shell / Sistema / Teclas de mídia e brilho, mais os **layouts de
   teclado** informados pelo niri (chips clicáveis para trocar via `switch-layout`).
+  Em niri, `Mod` é a tecla **Super/Windows** por padrão (`Mod+Space` = launcher,
+  `Mod+A` = control center, `Mod+Comma` = configurações, `Mod+Alt+L` = lock); o
+  `niri-binds-cleanup` e o `seed.sh` restauram binds essenciais do shell que a migração
+  antiga do DMS removia (sem sobrescrever binds personalizados).
 - **Sessão e bloqueio**: página aponta para **Energia**, onde os tempos de bloqueio,
   desligar telas e suspender ficam por fonte de energia; o bloqueio manual segue em
   `Mod+Alt+L`.

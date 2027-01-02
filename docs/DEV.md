@@ -59,6 +59,16 @@
   expiração dos 100 ms). Validado na VM via QMP (cujos eventos são
   `pixelDelta` + fase 0): 2 notches resultaram em `finish vel 2500` e fling até o fim da
   lista do launcher; o caminho sintético de touchpad segue coberto.
+- **Correção de atalhos removidos na migração DMS→bitcubo (02/01/2027):** usuários
+  migrados de um `dms/binds.kdl` antigo perderam binds que chamavam `dms` porque o
+  `niri-binds-cleanup` só tinha REPL para alguns deles (faltavam Mod+Space, Mod+X, Mod+A,
+  Mod+Comma, Mod+Ctrl+N, Mod+Alt+L, Mod+Y). Adicionadas as substituições no cleanup e
+  um reparo idempotente no `seed.sh` (marcador `bit-cubo-binds-essentials`) que insere
+  os blocos essenciais do `share/niri/bitcubo/binds.kdl` quando a tecla não existe em
+  nenhum `.kdl` da árvore niri, preservando binds personalizados. Validado em config
+  temporária: binds custom preservados (Mod+Shift+Z), Mod+Space/Mod+A/Mod+Comma/Mod+Alt+L
+  restaurados e cleanup convertendo blocos `dms` nesses mesmos atalhos. No niri, `Mod` é
+  Super/Windows; se todos os binds pararem, `Mod+Escape` alterna o inibidor de atalhos.
 - **Configurações: Energia, Wi-Fi/MAC e Mouse/Touchpad (02/01/2027):**
   - **Energia:** novo `power` no `settings.json` (AC/bateria com `lockSeconds`,
     `displayOffSeconds`, `displayOffAfterLockSeconds`, `suspendSeconds`,

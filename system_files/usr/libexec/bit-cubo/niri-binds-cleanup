@@ -9,6 +9,41 @@ import sys
 from pathlib import Path
 
 REPL = {
+    "Mod+Space": (
+        '    Mod+Space hotkey-overlay-title="Application Launcher" {\n'
+        '        spawn "bitcubo-shell" "launcher" "toggle";\n'
+        '    }'
+    ),
+    "Mod+X": (
+        '    Mod+X hotkey-overlay-title="Power Menu: Toggle" {\n'
+        '        spawn "bitcubo-shell" "ipc" "session-menu" "toggle";\n'
+        '    }'
+    ),
+    "Mod+A": (
+        '    Mod+A hotkey-overlay-title="Control Center" {\n'
+        '        spawn "bitcubo-shell" "control-center" "toggle";\n'
+        '    }'
+    ),
+    "Mod+Comma": (
+        '    Mod+Comma hotkey-overlay-title="Settings" {\n'
+        '        spawn "bitcubo-shell" "settings" "toggle";\n'
+        '    }'
+    ),
+    "Mod+Ctrl+N": (
+        '    Mod+Ctrl+N hotkey-overlay-title="Notification Center" {\n'
+        '        spawn "bitcubo-shell" "notifications" "toggle";\n'
+        '    }'
+    ),
+    "Mod+Alt+L": (
+        '    Mod+Alt+L hotkey-overlay-title="Lock Screen" {\n'
+        '        spawn "bitcubo-shell" "session" "lock";\n'
+        '    }'
+    ),
+    "Mod+Y": (
+        '    Mod+Y hotkey-overlay-title="Browse Wallpapers" {\n'
+        '        spawn "bitcubo-shell" "settings" "open" "wallpaper";\n'
+        '    }'
+    ),
     "Mod+Shift+Slash": (
         '    Mod+Shift+Slash hotkey-overlay-title="Keyboard Shortcuts" {\n'
         '        spawn "bitcubo-shell" "settings" "open" "shortcuts";\n'
