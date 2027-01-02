@@ -22,10 +22,24 @@ Item {
     property bool inputEnabled: true
     property int failedAttempts: 0
     property int resetNonce: 0
+    // Somente no greeter: lista de usuários/sessões para troca sem sair da tela.
+    property var userOptions: []
+    property var sessionOptions: []
+    property int sessionIndex: 0
 
     signal submitted(string password)
+    signal userSelected(string username)
+    signal sessionSelected(int index)
 
     readonly property bool isGreeter: root.mode === "greeter"
+    readonly property bool canChooseUser: root.isGreeter && root.userOptions.length > 1
+    readonly property bool canChooseSession: root.isGreeter && root.sessionOptions.length > 1
+    property bool userMenuOpen: false
+    property bool sessionMenuOpen: false
+    function closeMenus() {
+        root.userMenuOpen = false;
+        root.sessionMenuOpen = false;
+    }
     readonly property string shownName: root.displayName.length > 0 ? root.displayName : root.userName
     readonly property string initial: {
         var n = root.shownName.length > 0 ? root.shownName : root.userName;
@@ -76,11 +90,17 @@ Item {
         target: root
         function onResetNonceChanged() {
             passwordInput.text = "";
+            root.closeMenus();
             Qt.callLater(root.focusInput);
         }
         function onBusyChanged() {
-            if (!root.busy)
+            if (root.busy)
+                root.closeMenus();
+            else
                 Qt.callLater(root.focusInput);
+        }
+        function onUserNameChanged() {
+            root.closeMenus();
         }
         function onInputEnabledChanged() {
             if (root.inputEnabled)
@@ -143,10 +163,13 @@ Item {
         }
     }
 
-    // Clique em qualquer área vazia devolve o foco ao campo de senha.
+    // Clique em qualquer área vazia fecha menus e devolve o foco ao campo de senha.
     MouseArea {
         anchors.fill: parent
-        onClicked: root.focusInput()
+        onClicked: {
+            root.closeMenus();
+            root.focusInput();
+        }
     }
 
     // ── Relógio + data ─────────────────────────────────────────────────
@@ -239,6 +262,39 @@ Item {
                         font.weight: Theme.weightSemibold
                     }
                 }
+
+                // Afordância de troca de usuário (só aparece com >1 usuário no greeter).
+                Rectangle {
+                    visible: root.canChooseUser && root.inputEnabled && !root.busy
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.horizontalCenterOffset: 30
+                    anchors.verticalCenterOffset: 30
+                    width: 24
+                    height: 24
+                    radius: 12
+                    color: Theme.accentContainer
+                    border.width: 1
+                    border.color: Theme.tabActiveBorder
+
+                    BitIcon {
+                        anchors.centerIn: parent
+                        name: "chevron-down"
+                        size: 12
+                        color: Theme.accentContainerText
+                    }
+                }
+
+                MouseArea {
+                    visible: root.canChooseUser && root.inputEnabled && !root.busy
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        root.sessionMenuOpen = false;
+                        root.userMenuOpen = !root.userMenuOpen;
+                    }
+                }
             }
 
             Text {
@@ -251,6 +307,71 @@ Item {
                 font.weight: Theme.weightSemibold
                 elide: Text.ElideRight
                 maximumLineCount: 1
+            }
+
+            // Lista de usuários do greeter (abre ao clicar no avatar).
+            Column {
+                visible: root.userMenuOpen && root.canChooseUser
+                width: parent.width
+                spacing: 4
+
+                Repeater {
+                    model: root.userOptions
+
+                    delegate: Rectangle {
+                        id: userOptionRow
+                        required property var modelData
+                        required property int index
+                        width: parent.width
+                        height: 38
+                        radius: 12
+                        color: String(modelData.username) === root.userName
+                            ? Theme.accentContainer
+                            : (userOptionMouse.containsMouse
+                                ? Theme.withAlpha(Theme.textPrimary, 0.08)
+                                : "transparent")
+                        border.width: String(modelData.username) === root.userName ? 1 : 0
+                        border.color: Theme.tabActiveBorder
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Theme.effectiveDurFast
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.curveStandard
+                            }
+                        }
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 14
+                            anchors.right: parent.right
+                            anchors.rightMargin: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: String(userOptionRow.modelData.name || userOptionRow.modelData.username || "")
+                            color: String(userOptionRow.modelData.username) === root.userName
+                                ? Theme.accentContainerText
+                                : Theme.textPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.compactStrongSize
+                            font.weight: Theme.compactStrongWeight
+                            elide: Text.ElideRight
+                        }
+
+                        MouseArea {
+                            id: userOptionMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.userMenuOpen = false;
+                                if (String(userOptionRow.modelData.username) !== root.userName)
+                                    root.userSelected(String(userOptionRow.modelData.username));
+                                else
+                                    root.focusInput();
+                            }
+                        }
+                    }
+                }
             }
 
             Rectangle {
@@ -306,6 +427,7 @@ Item {
                             onAccepted: root.submit()
                             Keys.onEscapePressed: function(event) {
                                 event.accepted = true;
+                                root.closeMenus();
                             }
                         }
 
@@ -406,8 +528,77 @@ Item {
         }
     }
 
+    // Seletor de sessão do greeter (pílula acima do canto; só com >1 sessão).
+    GlassSurface {
+        id: sessionMenu
+        visible: root.sessionMenuOpen && root.canChooseSession
+        anchors.right: cornerPill.right
+        anchors.bottom: cornerPill.top
+        anchors.bottomMargin: 8
+        width: Math.max(cornerPill.width, 210)
+        height: sessionMenuCol.implicitHeight + 16
+        glassRadius: 16
+        tint: Theme.glassPopup
+        z: 20
+
+        Column {
+            id: sessionMenuCol
+            x: 8
+            y: 8
+            width: parent.width - 16
+            spacing: 2
+
+            Repeater {
+                model: root.sessionOptions
+
+                delegate: Rectangle {
+                    id: sessionOptionRow
+                    required property var modelData
+                    required property int index
+                    width: parent.width
+                    height: 36
+                    radius: 10
+                    color: index === root.sessionIndex
+                        ? Theme.accentContainer
+                        : (sessionOptionMouse.containsMouse
+                            ? Theme.withAlpha(Theme.textPrimary, 0.08)
+                            : "transparent")
+
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: String(sessionOptionRow.modelData)
+                        color: sessionOptionRow.index === root.sessionIndex
+                            ? Theme.accentContainerText
+                            : Theme.textPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.compactStrongSize
+                        font.weight: Theme.compactStrongWeight
+                        elide: Text.ElideRight
+                    }
+
+                    MouseArea {
+                        id: sessionOptionMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.sessionMenuOpen = false;
+                            root.sessionSelected(sessionOptionRow.index);
+                            root.focusInput();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Pílula inferior direita: layout de teclado no lock; sessão no greeter.
     GlassSurface {
+        id: cornerPill
         visible: root.cornerLabel.length > 0
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -438,6 +629,25 @@ Item {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.compactStrongSize
                 font.weight: Theme.compactStrongWeight
+            }
+
+            BitIcon {
+                visible: root.canChooseSession
+                anchors.verticalCenter: parent.verticalCenter
+                name: "chevron-down"
+                size: 12
+                color: Theme.textSecondary
+            }
+        }
+
+        MouseArea {
+            visible: root.canChooseSession && root.inputEnabled && !root.busy
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                root.userMenuOpen = false;
+                root.sessionMenuOpen = !root.sessionMenuOpen;
             }
         }
     }

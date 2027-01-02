@@ -107,7 +107,7 @@ ShellRoot {
         }
         function onThemeChanged() {
             if (Config.loaded)
-                root.applySystemTheme();
+                themeSyncDebounce.restart();
         }
         function onBlurStrengthChanged() {
             if (Config.loaded)
@@ -122,6 +122,14 @@ ShellRoot {
                 themeSyncDebounce.restart();
         }
         function onWallpaperLightChanged() {
+            if (Config.loaded)
+                themeSyncDebounce.restart();
+        }
+        function onLanguageChanged() {
+            if (Config.loaded)
+                themeSyncDebounce.restart();
+        }
+        function onReduceMotionChanged() {
             if (Config.loaded)
                 themeSyncDebounce.restart();
         }

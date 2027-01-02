@@ -1,0 +1,13 @@
+// Bit Cubo OS — troca do greeter (Bit Cubo Greeter <-> Dux Greeter) pelo shell.
+// Só wheel ativo, só o subcomando greeter-mode com bitcubo|dms.
+polkit.addRule(function(action, subject) {
+  if (action.id == "org.freedesktop.policykit.exec" &&
+      subject.active && subject.isInGroup("wheel")) {
+    var program = action.lookup("program");
+    var cmdline = action.lookup("command_line") || "";
+    if (program == "/usr/bin/bitcubo-shell" &&
+        /^\/usr\/bin\/bitcubo-shell greeter-mode (bitcubo|dms)$/.test(cmdline)) {
+      return polkit.Result.YES;
+    }
+  }
+});

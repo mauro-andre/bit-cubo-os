@@ -333,6 +333,8 @@
     "auth.tooManyAttempts": "Too many incorrect attempts",
     "auth.pamError": "Could not authenticate. Try again.",
     "auth.capsLock": "Caps Lock is on",
+    "auth.sessionFailed": "Could not start the session. Try again.",
+    "auth.greetdUnavailable": "Login service unavailable.",
     "actions.installWebApp": "Install as app",
     "webapp.installedTitle": "App installed",
     "webapp.installedBody": "%1 is now available in the launcher",

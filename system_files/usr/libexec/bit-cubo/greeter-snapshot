@@ -1,0 +1,10 @@
+#!/usr/bin/python3
+"""CLI do snapshot de tema/wallpaper/idioma/teclado do Bit Cubo Greeter."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import greeter_snapshot  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(greeter_snapshot.main(sys.argv[1:]))

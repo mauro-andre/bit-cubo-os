@@ -1,13 +1,13 @@
 #!/bin/bash
-# Bit Cubo OS — seed da marca + sincronização ao vivo do Dux Greeter.
+# Bit Cubo OS — seed da marca + sincronização do Bit Cubo Greeter e do Dux Greeter (fallback).
 # /var não propaga em rebase bootc; roda como oneshot de sistema antes do greetd.
-# Se houver DMS configurado no home, aponta /var/cache/dms-greeter para os
-# arquivos do usuário (settings/session/colors) por symlink, espelhando tema
-# claro/escuro, wallpaper e widgets do lock screen sem sync manual. Sem usuário
-# DMS ainda, mantém o fallback da marca em /usr/share/bit-cubo/dms-greeter.
+# O Bit Cubo Greeter lê snapshots por usuário em /var/cache/bit-cubo/greeter/users/<user>/
+# (tema, wallpaper, idioma e layout de teclado); o DMS Greeter de rollback continua
+# recebendo /var/cache/dms-greeter como antes.
 set -euo pipefail
 cache="/var/cache/dms-greeter"
 share="/usr/share/bit-cubo/dms-greeter"
+libexec="/usr/libexec/bit-cubo"
 greeter_user="greeter"
 greeter_group="greeter"
 
@@ -155,3 +155,16 @@ fi
 # Não usar chown -R: os symlinks acima apontam para arquivos do usuário real.
 chown "$greeter_user:$greeter_group" "$cache" "$cache/users" 2>/dev/null || true
 chmod 0750 "$cache" "$cache/users" 2>/dev/null || true
+
+# Bit Cubo Greeter: base própria em /var/cache/bit-cubo/greeter e snapshots por
+# usuário (o state.json do greeter é preservado; nunca sobrescrevemos settings).
+bitcubo_cache="/var/cache/bit-cubo/greeter"
+install -d -m 0755 -o "$greeter_user" -g "$greeter_group" "$bitcubo_cache" "$bitcubo_cache/users"
+if [ -x "$libexec/greeter-snapshot" ]; then
+  "$libexec/greeter-snapshot" --all || true
+fi
+# O greeter roda no domínio SELinux xdm_t, que só escreve no tipo cache_home_t
+# (como /var/cache/dms-greeter). Garante o tipo no cache do Bit Cubo Greeter.
+if command -v chcon >/dev/null 2>&1; then
+  chcon -R -t cache_home_t "$bitcubo_cache" 2>/dev/null || true
+fi

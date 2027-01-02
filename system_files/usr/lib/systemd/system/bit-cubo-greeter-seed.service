@@ -1,5 +1,5 @@
 [Unit]
-Description=Bit Cubo OS — seed do Dux Greeter (tema e wallpaper da marca)
+Description=Bit Cubo OS — seed do Bit Cubo Greeter e Dux Greeter (fallback)
 After=systemd-sysusers.service systemd-tmpfiles-setup.service
 Wants=systemd-sysusers.service
 Before=greetd.service

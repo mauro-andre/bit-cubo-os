@@ -24,6 +24,7 @@ bitcubo-desktop/
 ├── bitcubo-auth/
 │   └── AuthScreen.qml            # tela de autenticação compartilhada Lock/Greeter
 ├── lock.qml                      # Bit Cubo Lock (WlSessionLock + PAM, mesmo AuthScreen)
+├── greeter.qml                   # Bit Cubo Greeter (greetd + niri, mesmo AuthScreen)
 │   ├── SystemStatus.qml          # estado compartilhado (áudio, Bluetooth, rede, bateria)
 │   ├── Notifier.qml              # NotificationServer, histórico, DND, toasts, badges
 │   ├── NotificationCenter.qml    # central de notificações (overlay à direita)
@@ -317,8 +318,9 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
   desligar telas e suspender ficam por fonte de energia; o bloqueio manual segue em
   `Mod+Alt+L`.
   O bloqueio usa o **Bit Cubo Lock** próprio (`lock.qml` + `bitcubo-auth/AuthScreen.qml`):
-  `WlSessionLock`/`WlSessionLockSurface` do Quickshell + PAM (`login`), com a mesma tela
-  que o Bit Cubo Greeter usará. O processo roda num scope transitório do `systemd --user`
+  `WlSessionLock`/`WlSessionLockSurface` do Quickshell + PAM (`login`), literalmente o
+  mesmo `AuthScreen.qml` do **Bit Cubo Greeter** (`greeter.qml`, greetd + niri).
+  O processo roda num scope transitório do `systemd --user`
   (`systemd-run --scope`) com `flock` em `bitcubo-lock.lock`, então sobrevive a
   restart/crash do `bitcubo-shell.service`; `swaylock` fica apenas como fallback legado
   se o runtime/config QML não existir. A tela mostra relógio + data locale, wallpaper
@@ -329,11 +331,18 @@ bitcubo-shell ipc theme toggle      # IPC local (socket ~/run/user/<uid>/bitcubo
 - **Sobre** (versão, runtime, compositor, caminho do settings).
 - Tudo persiste em `settings.json` via `Config` e reflete ao vivo no shell (display
   persiste no niri).
+- **Bit Cubo Greeter:** padrão no greetd (`/etc/greetd/config.toml` → `/usr/bin/bitcubo-greeter`),
+  rodando sobre niri com a mesma tela `AuthScreen.qml` do lock. Login via
+  `Quickshell.Services.Greetd`, seletor de usuário/sessão (quando há mais de um),
+  relógio/data no locale do último usuário, Caps Lock, tema/wallpaper/idioma/layout de
+  teclado sincronizados por snapshots em `/var/cache/bit-cubo/greeter/users/<usuário>/`
+  (o `sync-theme`, `keyboard set` e o seed atualizam sem tocar no `settings.json`), memória
+  de último usuário/sessão em `state.json` e retorno automático ao greeter após logout.
+  O Dux Greeter continua instalado como rollback (`bitcubo-shell greeter-mode dms`, voltar
+  com `greeter-mode bitcubo`).
 - Ainda não cobre: HDR/custom modelines, acervo/criador de wallpapers (hoje há os dois
-  da marca + imagens colocadas nas pastas do usuário), greeter próprio (hoje usa Dux
-  Greeter; o lock já é o Bit Cubo Lock) e editor de binds do niri. O arranjo usa
-  posições lógicas do niri; não há
-  espelhamento de monitores (o niri não suporta mirror).
+  da marca + imagens colocadas nas pastas do usuário) e editor de binds do niri. O arranjo
+  usa posições lógicas do niri; não há espelhamento de monitores (o niri não suporta mirror).
 
 ## Tray SNI (Fase 3)
 
@@ -582,8 +591,9 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   `brightnessctl`/`/sys/class/leds` (passos de ~20% e toggle).
 - O frame usa o runner próprio `bitcubo-qt-runtime` sobre `libdux-qt-runtime` (sem
   `dms`); blur dos cartões usa `ext-background-effect-v1` via `BackgroundEffect` do
-  runtime. O pacote DMS permanece apenas para rollback/fallback (e o Dux Greeter segue
-  lendo seu estado legado, mantido em sincronia pelo `sync-theme`).
+  runtime. O pacote DMS permanece apenas para rollback/fallback (e o Dux Greeter de
+  rollback segue lendo seu estado legado, mantido em sincronia pelo `sync-theme`; o Bit
+  Cubo Greeter padrão usa os snapshots em `/var/cache/bit-cubo/greeter/`).
 - `sync-theme` cobre apps GTK/Qt via portal/gsettings, kitty, Alacritty, Dux, VSCodium,
   Chromium, cores do niri e estado legado do greeter/DMS; apps que ignoram o modo do
   sistema (ou têm tema próprio fixo) continuam precisando de configuração no próprio app.

@@ -108,6 +108,36 @@
   mantendo `battery-charge` durante carga/carregado; a barra e o card de bateria do
   Control Center usam `SystemStatus.batteryIcon`. Validado na VM com percentual forçado:
   98% exibiu `battery-10` cheio e 42% exibiu `battery-4`.
+- **Bit Cubo Greeter próprio (02/01/2027):** `/etc/greetd/config.toml` agora chama
+  `/usr/bin/bitcubo-greeter`, que gera `niri-active.kdl` no cache com o layout de
+  teclado do último usuário e `spawn-at-startup "/usr/bin/bitcubo-greeter-ui"`; a UI
+  (`greeter.qml`) usa **literalmente o mesmo `bitcubo-auth/AuthScreen.qml`** do lock
+  (modo `greeter`) e o backend `Quickshell.Services.Greetd` (createSession/respond/launch
+  com `niri-session` + env XDG de sessão, `quit=true` para encerrar o runtime e o wrapper
+  encerrar o niri do greeter). Recursos: usuário/sessão lembrados em
+  `/var/cache/bit-cubo/greeter/state.json` (`lastUser`, `lastSessionId`, `userSessions`),
+  seletor de usuário (avatar com chevron quando há >1 usuário humano) e de sessão (pílula
+  inferior quando há >1 `.desktop` em `wayland-sessions`), theme dark/light + wallpaper +
+  idioma + `reduceMotion` + layout/opções xkb por usuário via snapshots
+  `/var/cache/bit-cubo/greeter/users/<user>/theme.json` gerados por
+  `greeter_snapshot.py`/`greeter-snapshot --all` (chamado pelo `greeter-seed.sh`) e
+  atualizados ao vivo por `bitcubo-shell sync-theme` (inclui troca de idioma/
+  reduceMotion via shell.qml) e `keyboard set`; wallpapers personalizados são copiados
+  para o snapshot, nunca alterando `settings.json`. `niri-active.kdl` é reescrito sem
+  spawn e recarregado por `niri msg action load-config-file --path` ao trocar de usuário
+  (validado: não duplica a UI). SELinux: o cache recebe `chcon -R -t cache_home_t` no
+  seed (xdm_t só escreve nesse tipo, como no cache do DMS). Rollback: `bitcubo-shell
+  greeter-mode dms|bitcubo|status` reescreve a linha `command` de
+  `/etc/greetd/config.toml` (backup `.bitcubo-bak`, pkexec liberado pela regra polkit
+  `50-bitcubo-greeter.rules` para wheel) mantendo o Dux Greeter e `/etc/greetd/niri.kdl`
+  intactos. Validado na VM com greetd real (sem autologin): senha errada → erro/tentativa
+  e campo limpo; senha certa → `niri-session` inicia e o Bit Cubo Shell volta ativo;
+  logout (`niri msg action quit --skip-confirmation`) → greeter reaparece com último
+  usuário/sessão; troca para tema light + pt_BR + wallpaper custom + layout `us` apareceu
+  no greeter (cache de wallpaper lido) e `niri msg keyboard-layouts` confirmou o xkb;
+  seletor de usuário alternou mauro→teste com snapshot default; lock com o AuthScreen
+  atualizado continua igual e desbloqueia (sem mudança visual com 1 usuário/sessão).
+  Superfícies em todas as saídas via `Variants(Quickshell.screens)` (VM tem 1 tela).
 - **Configurações: Energia, Wi-Fi/MAC e Mouse/Touchpad (02/01/2027):**
   - **Energia:** novo `power` no `settings.json` (AC/bateria com `lockSeconds`,
     `displayOffSeconds`, `displayOffAfterLockSeconds`, `suspendSeconds`,
@@ -178,8 +208,9 @@
   `flock` contra locks duplicados e feedback claro no `swaylock` (`-e` ignora Enter vazio,
   `-F` conta tentativas falhas, `-l` destaca Caps Lock em dourado, anel sempre visível;
   testado ao vivo com Enter vazio, Caps Lock e senha errada/certa).
-- **Greeter:** continua Dux Greeter (`dms-greeter`), lendo o estado legado mantido pelo
-  `sync-theme` até o Bit Cubo Greeter (pós-MVP).
+- **Greeter:** Bit Cubo Greeter próprio desde 02/01/2027 (`greeter.qml`, greetd + niri,
+  mesmo `AuthScreen.qml` do lock); Dux Greeter segue instalado como rollback
+  (`bitcubo-shell greeter-mode status|bitcubo|dms`).
 - **Bit Cubo Lock (01/01/2027):** lock próprio em `bitcubo-desktop/lock.qml` usando
   `WlSessionLock`/`WlSessionLockSurface` + `Quickshell.Services.Pam` (`config: "login"`),
   com a tela compartilhada `bitcubo-auth/AuthScreen.qml` (mesmo código que o futuro

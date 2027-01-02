@@ -1,10 +1,12 @@
-# Bit Cubo OS — greetd + Dux Greeter sobre niri.
-# A conta "greeter" e os diretórios vêm do pacote dux-greeter (sysusers/tmpfiles).
-# O estado/tema da marca é semeado em /var/cache/dms-greeter por bit-cubo-greeter-seed.service.
+# Bit Cubo OS — greetd + Bit Cubo Greeter sobre niri.
+# A UI reutiliza o mesmo AuthScreen do lock (bitcubo-desktop/greeter.qml).
+# O estado/tema/wallpaper/idioma/teclado vem dos snapshots em
+# /var/cache/bit-cubo/greeter (bit-cubo-greeter-seed.service).
+# Rollback para o Dux Greeter (preservado): bitcubo-shell greeter-mode dms
 
 [terminal]
 vt = 1
 
 [default_session]
 user = "greeter"
-command = "/usr/bin/dms-greeter --command niri -C /etc/greetd/niri.kdl"
+command = "/usr/bin/bitcubo-greeter"

@@ -131,7 +131,7 @@ MESSAGES = {
         "bad_value": "Invalid value for {key}: {value}",
         "keys": "Keys: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (image path or 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (comma-separated app ids), session.idleLockMinutes (0..1440; 0=never), power.<ac|battery>.lockSeconds/displayOffSeconds/displayOffAfterLockSeconds/suspendSeconds (0..86400), power.<ac|battery>.suspendBehavior (suspend|hibernate|suspend-then-hibernate), power.lockBeforeSuspend (true|false), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake/showColor (true|false)",
         "current": "Current settings",
-        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|clipboard|notifications|control-center|settings|display|keyboard|input|wifi|session|session-mode|osd|color-pick|sync-theme|sync-blur> [args]",
+        "help": "Usage: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|clipboard|notifications|control-center|settings|display|keyboard|input|wifi|session|session-mode|greeter-mode|osd|color-pick|sync-theme|sync-blur> [args]",
         "not_found": "Key not found: {key}",
         "ipc_unavailable": "Bit Cubo Shell is not running (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -143,6 +143,11 @@ MESSAGES = {
         "session_mode_status": "Shell session: bitcubo-shell enabled={bitcubo_enabled}, active={bitcubo_active}; dms enabled={dms_enabled}, active={dms_active}",
         "session_mode_done": "Default shell session switched to {mode} (rollback: bitcubo-shell session-mode {other})",
         "session_mode_failed": "Failed to run 'systemctl --user {step}': {error}",
+        "greeter_mode_usage": "Usage: bitcubo-shell greeter-mode <status|bitcubo|dms>",
+        "greeter_mode_status": "Greetd session: {mode} (command: {command})",
+        "greeter_mode_unknown": "other",
+        "greeter_mode_done": "Greeter switched to {mode} (rollback: bitcubo-shell greeter-mode {other})",
+        "greeter_mode_failed": "Could not update {path}: {error}",
         "color_missing": "Color picker requires slurp, grim and wl-copy",
         "color_failed": "Could not capture the selected pixel",
         "keyboard_usage": "Usage: bitcubo-shell keyboard set <layouts> (e.g. br,us | us,br | br | us)",
@@ -166,7 +171,7 @@ MESSAGES = {
         "bad_value": "Valor inválido para {key}: {value}",
         "keys": "Chaves: theme (dark|light), language (auto|en_US|pt_BR), reduceMotion (true|false), appearance.blurStrength (16..160), appearance.wallpaperDark/wallpaperLight (caminho de imagem ou 'default'), launcher.showWebApps (true|false), terminal.opacity (50..100), notifications.dnd (true|false), bar.wideColumnPercent (55..90), bar.pins (ids de apps separados por vírgula), session.idleLockMinutes (0..1440; 0=nunca), power.<ac|battery>.lockSeconds/displayOffSeconds/displayOffAfterLockSeconds/suspendSeconds (0..86400), power.<ac|battery>.suspendBehavior (suspend|hibernate|suspend-then-hibernate), power.lockBeforeSuspend (true|false), osd.position (bottom-center|top-center|bottom-right|bottom-left), osd.durationMs (800..5000), osd.showVolume/showMic/showBrightness/showKeyboard/showKeepAwake/showColor (true|false)",
         "current": "Configuração atual",
-        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|clipboard|notifications|control-center|settings|display|keyboard|input|wifi|session|session-mode|osd|color-pick|sync-theme|sync-blur> [args]",
+        "help": "Uso: bitcubo-shell <ensure|status|get|set|theme|language|ipc|launcher|clipboard|notifications|control-center|settings|display|keyboard|input|wifi|session|session-mode|greeter-mode|osd|color-pick|sync-theme|sync-blur> [args]",
         "not_found": "Chave não encontrada: {key}",
         "ipc_unavailable": "Bit Cubo Shell não está rodando (socket {path})",
         "ipc_sent": "IPC: {message}",
@@ -178,6 +183,11 @@ MESSAGES = {
         "session_mode_status": "Sessão do shell: bitcubo-shell enabled={bitcubo_enabled}, active={bitcubo_active}; dms enabled={dms_enabled}, active={dms_active}",
         "session_mode_done": "Sessão padrão do shell trocada para {mode} (rollback: bitcubo-shell session-mode {other})",
         "session_mode_failed": "Falha ao executar 'systemctl --user {step}': {error}",
+        "greeter_mode_usage": "Uso: bitcubo-shell greeter-mode <status|bitcubo|dms>",
+        "greeter_mode_status": "Sessão do greetd: {mode} (comando: {command})",
+        "greeter_mode_unknown": "outro",
+        "greeter_mode_done": "Greeter trocado para {mode} (rollback: bitcubo-shell greeter-mode {other})",
+        "greeter_mode_failed": "Não foi possível atualizar {path}: {error}",
         "color_missing": "O seletor de cor requer slurp, grim e wl-copy",
         "color_failed": "Não foi possível capturar o pixel selecionado",
         "keyboard_usage": "Uso: bitcubo-shell keyboard set <layouts> (ex.: br,us | us,br | br | us)",
@@ -1065,6 +1075,101 @@ def sync_system_theme(data: dict, quiet: bool = True) -> None:
     _sync_niri_colors(theme, pal or {})
     _sync_dms_session(is_light, data)
     _sync_dms_colors(theme)
+    sync_greeter_snapshot(data)
+
+
+def sync_greeter_snapshot(data: dict | None = None) -> None:
+    """Atualiza o snapshot do Bit Cubo Greeter para o usuário atual (silencioso)."""
+    module_path = Path(
+        os.environ.get("BITCUBO_GREETER_SNAPSHOT_MODULE")
+        or "/usr/libexec/bit-cubo/greeter_snapshot.py"
+    )
+    if not module_path.is_file():
+        return
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("bitcubo_greeter_snapshot", module_path)
+        if spec is None or spec.loader is None:
+            return
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.sync_current(data)
+    except Exception:
+        pass
+
+
+def _greeter_config_path() -> Path:
+    return Path(os.environ.get("BITCUBO_GREETD_CONFIG") or "/etc/greetd/config.toml")
+
+
+GREETER_COMMANDS = {
+    "bitcubo": "/usr/bin/bitcubo-greeter",
+    "dms": "/usr/bin/dms-greeter --command niri -C /etc/greetd/niri.kdl",
+}
+
+
+def _detect_greeter_mode(command: str) -> str:
+    if "bitcubo-greeter" in command:
+        return "bitcubo"
+    if "dms-greeter" in command:
+        return "dms"
+    return "other"
+
+
+def run_greeter_mode(action: str, lang: str) -> int:
+    action = action.strip().lower()
+    if action == "status":
+        cfg = _greeter_config_path()
+        try:
+            text = cfg.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise SettingsError(msg(lang, "greeter_mode_failed", path=str(cfg), error=str(exc)))
+        m = re.search(r'(?ms)^\[default_session\].*?^\s*command\s*=\s*"([^"]*)"', text)
+        command = m.group(1) if m else ""
+        mode = _detect_greeter_mode(command)
+        label = mode if mode != "other" else msg(lang, "greeter_mode_unknown")
+        print(msg(lang, "greeter_mode_status", mode=label, command=command))
+        return 0
+    if action not in GREETER_COMMANDS:
+        raise SettingsError(msg(lang, "greeter_mode_usage"))
+    if os.geteuid() != 0:
+        self_path_obj = Path(sys.argv[0]).resolve()
+        if not self_path_obj.is_file():
+            found = shutil.which("bitcubo-shell")
+            self_path_obj = Path(found) if found else Path("/usr/bin/bitcubo-shell")
+        self_path = str(self_path_obj)
+        try:
+            r = subprocess.run(["pkexec", self_path, "greeter-mode", action])
+        except OSError as exc:
+            raise SettingsError(msg(lang, "greeter_mode_failed", path=str(_greeter_config_path()), error=str(exc)))
+        return r.returncode
+    cfg = _greeter_config_path()
+    try:
+        text = cfg.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SettingsError(msg(lang, "greeter_mode_failed", path=str(cfg), error=str(exc)))
+    command = GREETER_COMMANDS[action]
+    new_text, count = re.subn(
+        r'(?ms)(^\[default_session\].*?^\s*command\s*=\s*)"[^"]*"',
+        lambda m: m.group(1) + '"' + command + '"',
+        text,
+        count=1,
+    )
+    if count == 0:
+        raise SettingsError(msg(lang, "greeter_mode_failed", path=str(cfg), error="[default_session] command not found"))
+    if new_text != text:
+        backup = cfg.with_name(cfg.name + ".bitcubo-bak")
+        try:
+            mode = cfg.stat().st_mode & 0o777
+            if not backup.exists():
+                shutil.copy2(cfg, backup)
+            atomic_write_text(cfg, new_text)
+            os.chmod(cfg, mode)
+        except OSError as exc:
+            raise SettingsError(msg(lang, "greeter_mode_failed", path=str(cfg), error=str(exc)))
+    other = "dms" if action == "bitcubo" else "bitcubo"
+    print(msg(lang, "greeter_mode_done", mode=action, other=other))
+    return 0
 
 
 def _niri_env() -> dict:
@@ -1774,6 +1879,7 @@ def run_keyboard_action(action: str, value: str, lang: str) -> int:
         set_niri_keyboard_layout(value)
     except OSError as exc:
         raise SettingsError(msg(lang, "keyboard_bad", value=str(exc)))
+    sync_greeter_snapshot()
     print(msg(lang, "keyboard_done", value=value))
     return 0
 
@@ -3087,6 +3193,15 @@ def main(argv) -> int:
                 print(msg(lang, "session_mode_usage"), file=sys.stderr)
                 return 2
             return run_session_mode(action, lang)
+
+        if cmd == "greeter-mode":
+            env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()
+            lang = "pt_BR" if env_lang.startswith("pt") else "en_US"
+            action = args[1] if len(args) > 1 else "status"
+            if action.strip().lower() not in ("status", "bitcubo", "dms"):
+                print(msg(lang, "greeter_mode_usage"), file=sys.stderr)
+                return 2
+            return run_greeter_mode(action, lang)
 
         if cmd == "keyboard":
             env_lang = (os.environ.get("BITCUBO_LANG") or os.environ.get("LANG") or "").lower()

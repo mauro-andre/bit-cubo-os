@@ -1,0 +1,194 @@
+#!/usr/bin/python3
+"""Bit Cubo Greeter — inicia o niri do login e aplica o layout de teclado do usuário.
+
+Roda como o usuário de sistema `greeter` (via greetd). Gera a config do niri em
+/var/cache/bit-cubo/greeter/niri-active.kdl a partir de /etc/greetd/niri.kdl,
+incluindo o layout de teclado do último usuário (ou do primeiro snapshot
+disponível) e o spawn da UI própria. O Dux Greeter de rollback continua usando
+/etc/greetd/niri.kdl sem esse spawn.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+BASE_CONFIG = Path(os.environ.get("BITCUBO_GREETER_NIRI_BASE", "/etc/greetd/niri.kdl"))
+CACHE_BASE = Path(os.environ.get("BITCUBO_GREETER_CACHE", "/var/cache/bit-cubo/greeter"))
+USERS_DIR = CACHE_BASE / "users"
+STATE_PATH = CACHE_BASE / "state.json"
+DEFAULT_UI = "/usr/bin/bitcubo-greeter-ui"
+LAYOUT_RE = re.compile(r"^[a-z0-9_*-]+(?:,[a-z0-9_*-]+)*$")
+
+
+def _kdl_string(value: str) -> str:
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+
+def _load_json(path: Path) -> dict:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _snapshot_for(username: str) -> dict:
+    if not username:
+        return {}
+    return _load_json(USERS_DIR / username / "theme.json")
+
+
+def _candidate_users() -> list[str]:
+    names: list[str] = []
+    state = _load_json(STATE_PATH)
+    last = str(state.get("lastUser") or "").strip()
+    if last:
+        names.append(last)
+    try:
+        for entry in sorted(USERS_DIR.iterdir(), key=lambda p: p.name):
+            if entry.is_dir() and entry.name not in names:
+                names.append(entry.name)
+    except OSError:
+        pass
+    return names
+
+
+def _keyboard_for_start() -> tuple[str, str]:
+    for name in _candidate_users():
+        snap = _snapshot_for(name)
+        layout = str(snap.get("keyboardLayout") or "").strip()
+        options = str(snap.get("keyboardOptions") or "").strip()
+        if layout and LAYOUT_RE.fullmatch(layout):
+            return layout, options
+    # Sem snapshot: usa um layout básico coerente com o locale do sistema.
+    lang = os.environ.get("LANG") or ""
+    try:
+        for line in Path("/etc/locale.conf").read_text(encoding="utf-8").splitlines():
+            if line.strip().startswith("LANG="):
+                lang = line.split("=", 1)[1].strip().strip('"')
+                break
+    except OSError:
+        pass
+    return ("br,us", "grp:alt_shift_toggle") if lang.lower().startswith("pt") else ("us", "")
+
+
+def _write_config(active_path: Path, layout: str, options: str, spawn: bool) -> bool:
+    try:
+        base = BASE_CONFIG.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    parts = [base.rstrip("\n")]
+    if layout and LAYOUT_RE.fullmatch(layout):
+        lines = [
+            "input {",
+            "    keyboard {",
+            "        xkb {",
+            f'            layout "{_kdl_string(layout)}"',
+        ]
+        if options:
+            lines.append(f'            options "{_kdl_string(options)}"')
+        lines += ["        }", "    }", "}"]
+        parts.append("\n".join(lines))
+    if spawn:
+        ui = os.environ.get("BITCUBO_GREETER_UI") or DEFAULT_UI
+        parts.append(f'spawn-at-startup "{_kdl_string(ui)}"')
+    text = "\n\n".join(parts) + "\n"
+    try:
+        active_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = active_path.with_name(active_path.name + ".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, active_path)
+        return True
+    except OSError:
+        return False
+
+
+def _active_config_path() -> Path:
+    preferred = CACHE_BASE / "niri-active.kdl"
+    try:
+        preferred.parent.mkdir(parents=True, exist_ok=True)
+        if os.access(preferred.parent, os.W_OK):
+            return preferred
+    except OSError:
+        pass
+    fallback = Path("/tmp") / f"bitcubo-greeter-niri-{os.getuid()}.kdl"
+    return fallback
+
+
+def cmd_start() -> int:
+    home = os.environ.get("HOME") or "/var/lib/greeter"
+    env = dict(os.environ)
+    env.setdefault("HOME", home)
+    env["XDG_SESSION_TYPE"] = "wayland"
+    env["QT_QPA_PLATFORM"] = "wayland"
+    env["QT_NO_XDG_DESKTOP_PORTAL"] = "1"
+    env["EGL_PLATFORM"] = "gbm"
+    env["BITCUBO_RUN_GREETER"] = "1"
+    # Runtime dir: usa o do greetd/logind; se ausente, cria um próprio.
+    runtime_dir = env.get("XDG_RUNTIME_DIR", "")
+    if not runtime_dir or not os.path.isdir(runtime_dir):
+        fallback = Path(home) / "run"
+        try:
+            fallback.mkdir(parents=True, exist_ok=True)
+            os.chmod(fallback, 0o700)
+            runtime_dir = str(fallback)
+        except OSError:
+            runtime_dir = "/tmp"
+        env["XDG_RUNTIME_DIR"] = runtime_dir
+    # Diretórios XDG sob a home do greeter (gravável pelo usuário greeter).
+    env.setdefault("XDG_CONFIG_HOME", os.path.join(home, ".config"))
+    env.setdefault("XDG_DATA_HOME", os.path.join(home, ".local", "share"))
+    env.setdefault("XDG_STATE_HOME", os.path.join(home, ".local", "state"))
+    env.setdefault("XDG_CACHE_HOME", os.path.join(home, ".cache"))
+
+    layout, options = _keyboard_for_start()
+    active = _active_config_path()
+    if not _write_config(active, layout, options, spawn=True):
+        print("bitcubo-greeter: falha ao gerar config do niri", file=sys.stderr)
+        return 1
+    os.execvpe("niri", ["niri", "-c", str(active)], env)
+    return 0
+
+
+def cmd_apply_keyboard(username: str) -> int:
+    snap = _snapshot_for(username)
+    layout = str(snap.get("keyboardLayout") or "").strip()
+    options = str(snap.get("keyboardOptions") or "").strip()
+    if layout and not LAYOUT_RE.fullmatch(layout):
+        layout = ""
+    active = _active_config_path()
+    # Recarrega sem spawn-at-startup para nunca duplicar a UI.
+    if not _write_config(active, layout, options, spawn=False):
+        return 1
+    env = dict(os.environ)
+    runtime_dir = env.get("XDG_RUNTIME_DIR", "")
+    if not runtime_dir or not os.path.isdir(runtime_dir):
+        fallback = Path(env.get("HOME") or "/var/lib/greeter") / "run"
+        if fallback.is_dir():
+            env["XDG_RUNTIME_DIR"] = str(fallback)
+    try:
+        r = subprocess.run(
+            ["niri", "msg", "action", "load-config-file", "--path", str(active)],
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        )
+        return r.returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return 1
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) >= 2 and argv[1] == "apply-keyboard":
+        return cmd_apply_keyboard(argv[2] if len(argv) > 2 else "")
+    return cmd_start()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Bit Cubo Greeter — spawn da UI pelo niri do login. Roda como usuário greeter.
+# Quando a UI sai (sessão iniciada, erro ou crash), encerra o niri do greeter
+# para o greetd retomar o login ou entregar a sessão.
+set -u
+
+if [ -n "${BITCUBO_GREETER_UI_LOG:-}" ]; then
+    exec >>"$BITCUBO_GREETER_UI_LOG" 2>&1
+fi
+
+runner="${BITCUBO_QT_RUNTIME:-/usr/bin/bitcubo-qt-runtime}"
+if [ ! -x "$runner" ]; then
+    runner="$(command -v bitcubo-qt-runtime 2>/dev/null || true)"
+fi
+config="${BITCUBO_GREETER_QML:-/usr/share/bit-cubo/shell/greeter.qml}"
+
+if [ -n "$runner" ] && [ -x "$runner" ] && [ -f "$config" ]; then
+    "$runner" -p "$config"
+else
+    echo "bitcubo-greeter-ui: runtime ou config ausente (runner=$runner config=$config)" >&2
+fi
+
+niri msg action quit --skip-confirmation >/dev/null 2>&1 || true
