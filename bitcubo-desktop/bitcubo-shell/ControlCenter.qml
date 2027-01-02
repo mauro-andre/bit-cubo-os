@@ -1287,7 +1287,7 @@ PanelWindow {
                     spacing: 10
 
                     BitIcon {
-                        name: SystemStatus.batteryCharging ? "battery-charge" : "battery"
+                        name: SystemStatus.batteryIcon
                         size: 18
                         color: SystemStatus.batteryCharging ? Theme.success : Theme.textPrimary
                     }

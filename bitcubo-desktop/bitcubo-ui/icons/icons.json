@@ -16,9 +16,64 @@
       "filled": "apps-filled.svg"
     },
     "battery": {
+      "asset": "Battery 10",
+      "slug": "battery_10",
+      "regular": "battery.svg"
+    },
+    "battery-0": {
+      "asset": "Battery 0",
+      "slug": "battery_0",
+      "regular": "battery-0.svg"
+    },
+    "battery-1": {
+      "asset": "Battery 1",
+      "slug": "battery_1",
+      "regular": "battery-1.svg"
+    },
+    "battery-2": {
+      "asset": "Battery 2",
+      "slug": "battery_2",
+      "regular": "battery-2.svg"
+    },
+    "battery-3": {
+      "asset": "Battery 3",
+      "slug": "battery_3",
+      "regular": "battery-3.svg"
+    },
+    "battery-4": {
+      "asset": "Battery 4",
+      "slug": "battery_4",
+      "regular": "battery-4.svg"
+    },
+    "battery-5": {
+      "asset": "Battery 5",
+      "slug": "battery_5",
+      "regular": "battery-5.svg"
+    },
+    "battery-6": {
       "asset": "Battery 6",
       "slug": "battery_6",
-      "regular": "battery.svg"
+      "regular": "battery-6.svg"
+    },
+    "battery-7": {
+      "asset": "Battery 7",
+      "slug": "battery_7",
+      "regular": "battery-7.svg"
+    },
+    "battery-8": {
+      "asset": "Battery 8",
+      "slug": "battery_8",
+      "regular": "battery-8.svg"
+    },
+    "battery-9": {
+      "asset": "Battery 9",
+      "slug": "battery_9",
+      "regular": "battery-9.svg"
+    },
+    "battery-10": {
+      "asset": "Battery 10",
+      "slug": "battery_10",
+      "regular": "battery-10.svg"
     },
     "bell": {
       "asset": "Alert",

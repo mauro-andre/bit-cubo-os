@@ -284,6 +284,13 @@ QtObject {
         && (root.battery.state === UPowerDeviceState.Charging || root.battery.state === UPowerDeviceState.FullyCharged)
     // 0 = normal, 1 = baixa (<=30%), 2 = crítica (<=15%)
     readonly property int batteryLevel: root.batteryPercent <= 15 ? 2 : (root.batteryPercent <= 30 ? 1 : 0)
+    // Nível visual do ícone (Fluent Battery 0..10), como os níveis do Wi-Fi:
+    // 98% -> battery-10 (cheio), 4% -> battery-0 (vazio).
+    readonly property int batteryFillLevel: Math.max(0, Math.min(10,
+        Math.round(root.batteryPercent / 10)))
+    readonly property string batteryIcon: root.batteryCharging
+        ? "battery-charge"
+        : "battery-" + String(root.batteryFillLevel)
     readonly property bool onBattery: root.batteryVisible && root.battery !== null
         && root.battery.state === UPowerDeviceState.Discharging
 

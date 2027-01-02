@@ -1640,7 +1640,7 @@ PanelWindow {
 
                     BitIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: SystemStatus.batteryCharging ? "battery-charge" : "battery"
+                        name: SystemStatus.batteryIcon
                         size: 17
                         color: cluster.batteryColor
                     }

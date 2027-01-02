@@ -99,6 +99,15 @@
   niri/libinput/Qt: `phase=2`, `pixelDelta`, `ScrollEnd`): partindo de `131.43 px` o fling
   seguiu até o fim da lista/página (antes parava em `131.00`), e 1 entalhe de roda animou
   suavemente até 60 px; log opcional `BITCUBO_KINETIC_DEBUG=1`.
+- **Ícones de bateria por nível (02/01/2027):** o ícone da bateria era sempre Fluent
+  `Battery 6` (~60% de preenchimento), então em 98% parecia descarregada. Adicionados os
+  11 ícones Fluent `Battery 0`..`Battery 10` (`battery-0`..`battery-10`, SVG normalizado
+  em `#ffffff`) e o ícone genérico `battery` passou a ser o `Battery 10` (cheio).
+  `SystemStatus.batteryFillLevel` mapeia `round(percent/10)` para 0..10 e
+  `SystemStatus.batteryIcon` devolve `battery-10` em 98% (ou `battery-4` em 42%),
+  mantendo `battery-charge` durante carga/carregado; a barra e o card de bateria do
+  Control Center usam `SystemStatus.batteryIcon`. Validado na VM com percentual forçado:
+  98% exibiu `battery-10` cheio e 42% exibiu `battery-4`.
 - **Configurações: Energia, Wi-Fi/MAC e Mouse/Touchpad (02/01/2027):**
   - **Energia:** novo `power` no `settings.json` (AC/bateria com `lockSeconds`,
     `displayOffSeconds`, `displayOffAfterLockSeconds`, `suspendSeconds`,
