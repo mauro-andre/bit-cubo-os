@@ -48,6 +48,17 @@
   `maximumFlickVelocity: 2000`. Validado na VM com sequência sintética de 8 eventos de
   touchpad + release: posição acelerou 0→243 px, velocidade de fling 1615 px/s e o
   conteúdo continuou deslizando após soltar (log `KIN_TEST`), sem warnings QML.
+- **Rolagem inercial — detecção robusta do gesto (02/01/2027):** no build anterior o
+  touchpad só era reconhecido com `phase != NoScrollPhase` (falha se o Qt/niri entrega
+  `pixelDelta` com `NoScrollPhase`/source contínuo) e o fling dependia só de
+  `onActiveChanged`/ScrollEnd; sem ScrollEnd o `active` do WheelHandler ficava preso em
+  true e o momentum nunca começava. Agora qualquer evento com `pixelDelta` é tratado como
+  scroll contínuo (speed/momentum/fling), há um `settleTimer` de 80 ms como fim de gesto
+  alternativo, `ScrollEnd` é tratado direto em `onWheel`, e o cálculo de velocidade por
+  timeout usa a janela de amostras relativa ao último evento (evita velocidade zero por
+  expiração dos 100 ms). Validado na VM via QMP (cujos eventos são
+  `pixelDelta` + fase 0): 2 notches resultaram em `finish vel 2500` e fling até o fim da
+  lista do launcher; o caminho sintético de touchpad segue coberto.
 - **Barra de carregamento nas abas do Bit Cubo Web (02/01/2027):** host CEF passou a
   implementar `OnLoadingStateChange` e `OnDisplayHandler::OnLoadingProgressChange`
   (0.0–1.0), expostos no `LIST`/`windows --json` como `loading` e `progress`; novo

@@ -53,6 +53,7 @@ WheelHandler {
     property real _lastWheelTime: 0
     property var _velocitySamples: []
     property bool _sessionUsedMouseWheel: false
+    property bool _touchGestureActive: false
     property bool _writing: false
     property real _lastTick: 0
     // Flickables ancestrais rolados por tabela quando esta lista chega ao limite.
@@ -63,6 +64,14 @@ WheelHandler {
         repeat: true
         running: false
         onTriggered: root._tick()
+    }
+
+    // Fim do gesto de touchpad caso o compositor/Qt não entregue ScrollEnd.
+    property Timer settleTimer: Timer {
+        interval: 80
+        repeat: false
+        running: false
+        onTriggered: root._finishGesture(true)
     }
 
     Component.onCompleted: {
@@ -76,7 +85,7 @@ WheelHandler {
     }
     onActiveChanged: {
         if (!root.active)
-            root._finishGesture();
+            root._finishGesture(true);
     }
 
     property Connections flickConnections: Connections {
@@ -197,6 +206,8 @@ WheelHandler {
         root._lastWheelTime = 0;
         root._velocitySamples = [];
         root._sessionUsedMouseWheel = false;
+        root._touchGestureActive = false;
+        root.settleTimer.stop();
         root._forwards = [];
         root._target = root._pos();
         root.animTimer.stop();
@@ -204,8 +215,11 @@ WheelHandler {
     }
 
     function _isTouchpadEvent(event) {
-        if (event.phase === undefined || event.phase === Qt.NoScrollPhase)
-            return false;
+        // Touchpad/scroll contínuo no Wayland: sempre vem pixelDelta real
+        // (fase ScrollUpdate quando axis_source=finger, ou NoScrollPhase quando
+        // continuous). Rodinha "clicável" em Wayland tem pixelDelta zero.
+        // Em plataformas que mandam pixelDelta junto com entalhe, ele também
+        // é tratado como deslocamento contínuo (com momentum).
         var pdx = event.pixelDelta ? event.pixelDelta.x : 0;
         var pdy = event.pixelDelta ? event.pixelDelta.y : 0;
         return Math.abs(pdx) > 0.001 || Math.abs(pdy) > 0.001;
@@ -258,14 +272,25 @@ WheelHandler {
                         Math.min(root.maxMomentumVelocity, velocity));
     }
 
-    function _finishGesture() {
+    function _finishGesture(fromTimeout) {
+        root.settleTimer.stop();
         if (root._sessionUsedMouseWheel) {
             root._velocitySamples = [];
             root._momentum = 0;
             root._momentumVelocity = 0;
+            root._touchGestureActive = false;
             return;
         }
-        var velocity = root._flingVelocity(Date.now());
+        if (!root._touchGestureActive)
+            return;
+        root._touchGestureActive = false;
+        // Em timeout sem ScrollEnd, a soltura aconteceu junto do último evento
+        // recebido: usar a janela de amostras relativa a ele (senão as amostras
+        // já teriam expirado dos 100 ms e a velocidade daria zero).
+        var refNow = Date.now();
+        if (fromTimeout && root._lastWheelTime > 0)
+            refNow = Math.min(refNow, root._lastWheelTime + 16);
+        var velocity = root._flingVelocity(refNow);
         root._velocitySamples = [];
         root._momentum = 0;
         root._lastWheelTime = 0;
@@ -284,6 +309,8 @@ WheelHandler {
 
     function _handleTouchpad(delta) {
         root._sessionUsedMouseWheel = false;
+        root._touchGestureActive = true;
+        root.settleTimer.restart();
         if (root._momentumActive) {
             root._momentumActive = false;
             root._momentumVelocity = 0;
@@ -413,6 +440,10 @@ WheelHandler {
     onWheel: function(event) {
         if (!root.flickable)
             return;
+        if (event.phase !== undefined && event.phase === Qt.ScrollEnd) {
+            root._finishGesture(false);
+            return;
+        }
         var touchpad = root._isTouchpadEvent(event);
         var delta = root._rawDelta(event, touchpad);
         if (Math.abs(delta) < 0.001)
@@ -420,6 +451,8 @@ WheelHandler {
         if (touchpad) {
             root._handleTouchpad(delta);
         } else {
+            root.settleTimer.stop();
+            root._touchGestureActive = false;
             root._sessionUsedMouseWheel = true;
             root._velocitySamples = [];
             root._lastWheelTime = Date.now();
