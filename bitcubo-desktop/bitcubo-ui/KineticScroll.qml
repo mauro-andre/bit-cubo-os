@@ -1,18 +1,21 @@
 import QtQuick
 
 // Rolagem inercial padronizada para Flickable/ListView/GridView do Bit Cubo Shell.
-// Intercepta a rodinha e o scroll de touchpad e conduz contentX/contentY com uma
-// mola criticamente amortecida (resposta suave + cauda de inércia), mantendo o
-// mesmo toque em todos os painéis. Também uniformiza os parâmetros de flick por
-// arrasto do Flickable subjacente.
+//
+// - Touchpad (eventos com fase de scroll + pixelDelta): movimento direto com o
+//   mesmo ganho e momentum do DMS (touchpadSpeed 3.5, momentum 0.92/0.15) e,
+//   ao soltar os dedos, um fling que desacelera com atrito 0.96 até parar.
+// - Rodinha/high-res wheel: alvo animado por mola criticamente amortecida
+//   (resposta suave + cauda de inércia, wheelStep px por entalhe de 120).
+// - Também uniformiza flickDeceleration/maximumFlickVelocity para arrasto.
 WheelHandler {
     id: root
 
     property Flickable flickable: null
     property bool scrollHorizontal: false
     property bool scrollVertical: true
-    // Pixels lógicos por "notch" de 120 unidades de angleDelta.
-    property real wheelStep: 72
+    // Pixels lógicos por "notch" de 120 unidades de angleDelta (roda clicável).
+    property real wheelStep: 60
     // Em listas aninhadas, deixa o evento seguir para o Flickable pai ao atingir
     // o topo/fim (ou quando a lista não tem overflow).
     property bool propagateAtBounds: true
@@ -20,19 +23,36 @@ WheelHandler {
     // menor = cauda de inércia mais longa.
     property real responsiveness: 18
 
+    // Parâmetros de inércia do touchpad (mesmos valores do DMS).
+    property real touchpadSpeed: 3.5
+    property real momentumRetention: 0.92
+    property real momentumDeltaFactor: 0.15
+    property real maxMomentumVelocity: 2500
+    property real minMomentumVelocity: 50
+    property real momentumStopThreshold: 5
+    property real velocitySampleWindowMs: 100
+    property real momentumTimeThreshold: 50
+    property real friction: 0.96
+    property real flickDeceleration: 1500
+    property real maximumFlickVelocity: 2000
+
     signal scrollStarted()
 
     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-    // IMPORTANTE: com blocking true o WheelHandler marca o ponto como aceito
-    // antes de emitir `wheel`, então o Flickable não recebe o mesmo evento e não
-    // roda a rolagem nativa em paralelo (que brigava com a mola e causava saltos
-    // e velocidade dupla). A propagação para Flickables ancestrais é feita aqui,
-    // mexendo diretamente em contentX/contentY com a mesma mola.
+    // Com blocking true o WheelHandler marca o ponto como aceito antes de emitir
+    // `wheel`, impedindo o Flickable de processar a mesma roda em paralelo.
+    // A propagação para Flickables ancestrais é feita aqui, com a mesma mola.
     blocking: true
 
     property real _target: 0
     property real _velocity: 0
     property bool _animating: false
+    property bool _momentumActive: false
+    property real _momentumVelocity: 0
+    property real _momentum: 0
+    property real _lastWheelTime: 0
+    property var _velocitySamples: []
+    property bool _sessionUsedMouseWheel: false
     property bool _writing: false
     property real _lastTick: 0
     // Flickables ancestrais rolados por tabela quando esta lista chega ao limite.
@@ -54,12 +74,17 @@ WheelHandler {
         root._configure();
         root._retarget();
     }
+    onActiveChanged: {
+        if (!root.active)
+            root._finishGesture();
+    }
 
     property Connections flickConnections: Connections {
         target: root.flickable
 
         function onMovingChanged() {
-            if (root.flickable && root.flickable.moving && root._animating)
+            if (root.flickable && root.flickable.moving
+                    && (root._animating || root._momentumActive || root._forwards.length > 0))
                 root._stopAll();
         }
         function onContentHeightChanged() {
@@ -79,9 +104,8 @@ WheelHandler {
     function _configure() {
         if (!root.flickable)
             return;
-        // Mesmo amortecimento para arrasto/flick nativo em todos os painéis.
-        root.flickable.flickDeceleration = 1200;
-        root.flickable.maximumFlickVelocity = 3200;
+        root.flickable.flickDeceleration = root.flickDeceleration;
+        root.flickable.maximumFlickVelocity = root.maximumFlickVelocity;
     }
 
     function _isHorizontal() {
@@ -131,24 +155,27 @@ WheelHandler {
     function _retarget() {
         if (!root.flickable)
             return;
-        if (!root._animating)
+        if (!root._animating && !root._momentumActive)
             root._target = root._pos();
-        else
+        else if (root._animating)
             root._target = root._clamp(root._target, root._maxPos());
     }
 
     function _externalMove() {
         if (root._writing)
             return;
-        if (root._animating) {
+        if (root._animating || root._momentumActive) {
             root._animating = false;
             root._velocity = 0;
+            root._momentumActive = false;
+            root._momentumVelocity = 0;
+            root._target = root._pos();
             root._maybeStopTimer();
         }
     }
 
     function _maybeStopTimer() {
-        if (!root._animating && root._forwards.length === 0) {
+        if (!root._animating && !root._momentumActive && root._forwards.length === 0) {
             root.animTimer.stop();
             root._lastTick = 0;
         }
@@ -164,39 +191,131 @@ WheelHandler {
     function _stopAll() {
         root._animating = false;
         root._velocity = 0;
+        root._momentumActive = false;
+        root._momentumVelocity = 0;
+        root._momentum = 0;
+        root._lastWheelTime = 0;
+        root._velocitySamples = [];
+        root._sessionUsedMouseWheel = false;
         root._forwards = [];
+        root._target = root._pos();
         root.animTimer.stop();
         root._lastTick = 0;
     }
 
-    function _wheelDelta(event) {
+    function _isTouchpadEvent(event) {
+        if (event.phase === undefined || event.phase === Qt.NoScrollPhase)
+            return false;
+        var pdx = event.pixelDelta ? event.pixelDelta.x : 0;
+        var pdy = event.pixelDelta ? event.pixelDelta.y : 0;
+        return Math.abs(pdx) > 0.001 || Math.abs(pdy) > 0.001;
+    }
+
+    function _rawDelta(event, usePixel) {
         var pdx = event.pixelDelta ? event.pixelDelta.x : 0;
         var pdy = event.pixelDelta ? event.pixelDelta.y : 0;
         var adx = event.angleDelta ? event.angleDelta.x : 0;
         var ady = event.angleDelta ? event.angleDelta.y : 0;
-        var hasPixel = Math.abs(pdx) > 0.001 || Math.abs(pdy) > 0.001;
-        var hasAngle = Math.abs(adx) > 0.001 || Math.abs(ady) > 0.001;
-        var phase = event.phase !== undefined ? event.phase : Qt.NoScrollPhase;
-        // Entalhe de roda "clicável" chega sem fase de scroll, com angleDelta
-        // de ±120 e às vezes também um pixelDelta sintético pequeno (ex.: 15).
-        // Nesse caso usamos angleDelta (wheelStep px por entalhe). Já o scroll
-        // contínuo de touchpad chega com fase de scroll e pixelDelta em pixels
-        // reais, que deve ser aplicado direto.
-        var usePixel = hasPixel && (phase !== Qt.NoScrollPhase || !hasAngle);
+        if (usePixel) {
+            if (root._isHorizontal()) {
+                // Gesto vertical sobre a faixa de abas também rola na horizontal.
+                return Math.abs(pdy) >= Math.abs(pdx) ? -pdy : -pdx;
+            }
+            return -pdy;
+        }
         if (root._isHorizontal()) {
-            // Rodinha vertical sobre abas também rola na horizontal.
-            if (usePixel)
-                return -(Math.abs(pdy) >= Math.abs(pdx) ? pdy : pdx);
             var ang = ady !== 0 ? ady : adx;
             if (Math.abs(ang) < 0.001)
                 return 0;
             return -ang * (root.wheelStep / 120.0);
         }
-        if (usePixel && Math.abs(pdy) > 0.001)
-            return -pdy;
-        if (Math.abs(ady) < 0.001)
-            return hasPixel && Math.abs(pdy) > 0.001 ? -pdy : 0;
+        if (Math.abs(ady) < 0.001) {
+            // Fallback raro: pixelDelta sem fase de scroll.
+            if (Math.abs(pdy) > 0.001)
+                return -pdy * root.touchpadSpeed;
+            return 0;
+        }
         return -ady * (root.wheelStep / 120.0);
+    }
+
+    function _flingVelocity(now) {
+        var cutoff = now - root.velocitySampleWindowMs;
+        var first = 0;
+        while (first < root._velocitySamples.length
+               && root._velocitySamples[first].time <= cutoff) {
+            first++;
+        }
+        if (root._velocitySamples.length - first < 2)
+            return 0;
+        var span = now - root._velocitySamples[first].time;
+        if (span <= 0)
+            return 0;
+        var distance = 0;
+        for (var i = first; i < root._velocitySamples.length; i++)
+            distance += root._velocitySamples[i].delta;
+        var velocity = distance / span * 1000.0;
+        return Math.max(-root.maxMomentumVelocity,
+                        Math.min(root.maxMomentumVelocity, velocity));
+    }
+
+    function _finishGesture() {
+        if (root._sessionUsedMouseWheel) {
+            root._velocitySamples = [];
+            root._momentum = 0;
+            root._momentumVelocity = 0;
+            return;
+        }
+        var velocity = root._flingVelocity(Date.now());
+        root._velocitySamples = [];
+        root._momentum = 0;
+        root._lastWheelTime = 0;
+        if (Math.abs(velocity) >= root.minMomentumVelocity) {
+            root._momentumVelocity = velocity;
+            root._momentumActive = true;
+            root._animating = false;
+            root._velocity = 0;
+            root._startTimer();
+        } else {
+            root._momentumVelocity = 0;
+            root._momentumActive = false;
+            root._maybeStopTimer();
+        }
+    }
+
+    function _handleTouchpad(delta) {
+        root._sessionUsedMouseWheel = false;
+        if (root._momentumActive) {
+            root._momentumActive = false;
+            root._momentumVelocity = 0;
+        }
+        if (root._animating) {
+            root._animating = false;
+            root._velocity = 0;
+        }
+        var now = Date.now();
+        var timeDelta = now - root._lastWheelTime;
+        root._lastWheelTime = now;
+
+        var scaled = delta * root.touchpadSpeed;
+        root._velocitySamples.push({ "delta": scaled, "time": now });
+        var cutoff = now - root.velocitySampleWindowMs;
+        var kept = [];
+        for (var i = 0; i < root._velocitySamples.length; i++) {
+            var sample = root._velocitySamples[i];
+            if (sample.time > cutoff)
+                kept.push(sample);
+        }
+        root._velocitySamples = kept;
+
+        if (timeDelta < root.momentumTimeThreshold) {
+            root._momentum = root._momentum * root.momentumRetention
+                + scaled * root.momentumDeltaFactor;
+            scaled += root._momentum;
+        } else {
+            root._momentum = 0;
+        }
+
+        root._scrollImmediate(scaled);
     }
 
     function _forwardStateFor(flick, horizontal) {
@@ -240,7 +359,32 @@ WheelHandler {
         }
     }
 
+    function _scrollImmediate(delta) {
+        var maxPos = root._maxPos();
+        if (maxPos <= 0.5) {
+            root._target = root._pos();
+            if (root.propagateAtBounds)
+                root._forwardToAncestor(delta);
+            return;
+        }
+        var cur = root._pos();
+        var next = root._clamp(cur + delta, maxPos);
+        var residual = delta - (next - cur);
+        root._target = next;
+        if (Math.abs(next - cur) > 0.001) {
+            root._setPos(next);
+            root.scrollStarted();
+        }
+        if (root.propagateAtBounds && Math.abs(residual) > 0.01)
+            root._forwardToAncestor(residual);
+    }
+
     function _scrollBy(delta) {
+        if (root._momentumActive) {
+            root._momentumActive = false;
+            root._momentumVelocity = 0;
+        }
+        root._momentum = 0;
         var maxPos = root._maxPos();
         if (maxPos <= 0.5) {
             if (root.propagateAtBounds)
@@ -269,10 +413,18 @@ WheelHandler {
     onWheel: function(event) {
         if (!root.flickable)
             return;
-        var delta = root._wheelDelta(event);
-        if (Math.abs(delta) < 0.01)
+        var touchpad = root._isTouchpadEvent(event);
+        var delta = root._rawDelta(event, touchpad);
+        if (Math.abs(delta) < 0.001)
             return;
-        root._scrollBy(delta);
+        if (touchpad) {
+            root._handleTouchpad(delta);
+        } else {
+            root._sessionUsedMouseWheel = true;
+            root._velocitySamples = [];
+            root._lastWheelTime = Date.now();
+            root._scrollBy(delta);
+        }
     }
 
     function _tick() {
@@ -303,6 +455,31 @@ WheelHandler {
                 root._setPos(root._target);
                 root._animating = false;
                 root._velocity = 0;
+            }
+        }
+
+        if (root._momentumActive && root.flickable) {
+            var momMax = root._maxPos();
+            var momCur = root._pos();
+            var momNext = momCur + root._momentumVelocity * dt;
+            if (momNext <= 0) {
+                root._setPos(0);
+                root._target = 0;
+                root._momentumActive = false;
+                root._momentumVelocity = 0;
+            } else if (momNext >= momMax) {
+                root._setPos(momMax);
+                root._target = momMax;
+                root._momentumActive = false;
+                root._momentumVelocity = 0;
+            } else {
+                root._setPos(momNext);
+                root._target = momNext;
+                root._momentumVelocity *= Math.pow(root.friction, dt / 0.016);
+                if (Math.abs(root._momentumVelocity) < root.momentumStopThreshold) {
+                    root._momentumActive = false;
+                    root._momentumVelocity = 0;
+                }
             }
         }
 
@@ -341,7 +518,7 @@ WheelHandler {
             }
         }
 
-        if (!root._animating && root._forwards.length === 0) {
+        if (!root._animating && !root._momentumActive && root._forwards.length === 0) {
             root.animTimer.stop();
             root._lastTick = 0;
         }

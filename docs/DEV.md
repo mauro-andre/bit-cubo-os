@@ -36,6 +36,18 @@
   (ex.: `positionViewAtIndex`) cancelam a animação em vez de brigar com ela. Validado na
   VM via QMP (Device TouchPad): handler aceita o evento, `flickable.wheel` nativo não roda
   e a mola converge suave de 0→72px.
+- **Inércia real no touchpad (02/01/2027):** o KineticScroll anterior só seguia o alvo
+  com mola; no touchpad real (eventos `ScrollUpdate` com `pixelDelta`) isso acompanhava o
+  dedo sem fling, então parecia rolagem direta. Reimplementado no modelo do `DFlickable`
+  do DMS: touchpad direto com `touchpadSpeed: 3.5`, momentum acumulado
+  (`momentumRetention: 0.92`, `momentumDeltaFactor: 0.15` enquanto eventos < 50 ms),
+  amostras de velocidade em janela de 100 ms, fling ao fim do gesto (`active` do
+  WheelHandler / ScrollEnd) com `maxMomentumVelocity: 2500`, `minMomentumVelocity: 50`,
+  atrito `friction: 0.96` por 16 ms e parada em 5 px/s; entalhes de roda usam 60 px
+  (`wheelStep`) na mola amortecida; `flickDeceleration: 1500` e
+  `maximumFlickVelocity: 2000`. Validado na VM com sequência sintética de 8 eventos de
+  touchpad + release: posição acelerou 0→243 px, velocidade de fling 1615 px/s e o
+  conteúdo continuou deslizando após soltar (log `KIN_TEST`), sem warnings QML.
 - **Barra de carregamento nas abas do Bit Cubo Web (02/01/2027):** host CEF passou a
   implementar `OnLoadingStateChange` e `OnDisplayHandler::OnLoadingProgressChange`
   (0.0–1.0), expostos no `LIST`/`windows --json` como `loading` e `progress`; novo

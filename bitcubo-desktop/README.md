@@ -480,10 +480,13 @@ BITCUBO_SHELL_LIGHT=0 bitcubo-qt-runtime -p ~/bitcubo-desktop
   - fechar (também no botão do meio da aba).
 - **Rolagem com inércia:** todas as áreas roláveis (abas horizontais da barra, launcher,
   clipboard, control center, central de notificações, settings/sidebar e dropdowns
-  `BitSelect`) usam o mesmo `KineticScroll` (rodinha + touchpad com mola criticamente
-  amortecida, `flickDeceleration: 1200` e `maximumFlickVelocity: 3200` padronizados);
-  entalhes de roda usam `angleDelta` e touchpad com fase de scroll usa `pixelDelta`;
-  listas aninhadas deixam o wheel seguir para o painel pai ao atingir o topo/fim.
+  `BitSelect`) usam o mesmo `KineticScroll` com o mesmo toque do DMS: touchpad com
+  `pixelDelta` (fase de scroll) escala por 3.5, acumula momentum (0.92/0.15) e ao soltar
+  os dedos faz fling com velocidade calculada dos últimos 100 ms, atrito 0.96 por frame
+  de 16 ms, vel. máx. 2500 px/s e parada em 5 px/s; entalhes de roda usam `angleDelta`
+  (60 px por entalhe) animados por mola criticamente amortecida; `flickDeceleration:
+  1500` e `maximumFlickVelocity: 2000` para arrasto; listas aninhadas deixam o wheel
+  seguir para o painel pai ao atingir o topo/fim.
 - **Drag reorder**: arraste pins para reordenar; arraste abas para reordenar as colunas no
   niri (`move-column-to-index`), com transição dos itens deslocados. Janelas flutuantes não
   são arrastadas.
